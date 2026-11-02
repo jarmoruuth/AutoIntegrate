@@ -1989,7 +1989,8 @@ copySelectedFITSKeywords(sourceWindow, targetWindow)
             var keyword = keywords[i];
             if (keyword.name == 'AutoIntegrateDrizzle'
                 || keyword.name == 'AutoIntegrateMEDFWHM'
-                || keyword.name == 'AutoLinearfit')
+                || keyword.name == 'AutoLinearfit'
+                || keyword.name == 'AutoNBNormalization')
             {
                   // copy keyword
                   console.writeln("Copy keyword " + keyword.name + " to " + targetWindow.mainView.id);
@@ -5324,6 +5325,162 @@ linearFitArray(refimage, targetimages, add_to_flowchart = false)
       this.engine_end_process(node, null, "", false);
 }
 
+// Return statistics used by narrowband normalization.
+//
+// Average positive deviation from the median (apdev) is calculated from pixels
+// between the median and the 99.5th percentile. NarrowbandNormalization is normally
+// used on starless images but here channels still have stars. Stars are bright also
+// in OIII and they would dominate apdev, making OIII look almost as strong as Ha.
+// For example with Seestar dual-band data apdev O/H ratio was 0.85 with all pixels
+// and 0.67 when the brightest 0.5% of pixels were excluded. Results are stable
+// with values between 99.5 and 95.
+narrowbandNormalizationStats(id)
+{
+      var image = ImageWindow.windowById(id).mainView.image;
+      var samples = new Float32Array(image.width * image.height);
+      image.getSamples(samples, new Rect(0, 0, image.width, image.height), 0);
+      samples.sort();
+
+      var n = samples.length;
+      var median = samples[Math.floor(n / 2)];
+      var minimum = samples[0];
+      var high_index = Math.min(n - 1, Math.floor(n * 0.995));
+      // Half of the pixels are above the median so the mean of pixels
+      // above the median is two times the sum divided by all pixels.
+      var sum = 0;
+      for (var i = Math.floor(n / 2); i <= high_index; i++) {
+            sum += samples[i] - median;
+      }
+      var apdev = 2 * sum / n;
+      return { median: median, minimum: minimum, apdev: apdev, high: samples[high_index] };
+}
+
+// Background point and unscreened average positive deviation for narrowband normalization.
+narrowbandNormalizationUnscreened(stats, shadow_point)
+{
+      var bp = stats.minimum * (1 - shadow_point) + stats.median * shadow_point;
+      var U = ((stats.median + stats.apdev) - bp) / (1 - bp);
+      return { bp: bp, U: U };
+}
+
+/* Narrowband normalization of channel images. Based on the NarrowbandNormalization
+ * process by Bill Blanshan and Mike Cranfield, as described in its documentation.
+ * Unlike in the original, the brightest pixels are excluded from the statistics
+ * to reduce the effect of stars, see narrowbandNormalizationStats.
+ *
+ * O and S channels are balanced against the H channel. Values below the background
+ * point are left unchanged. Values above it are stretched with a midtones transfer
+ * function so that the average positive deviation from the median matches the H channel.
+ * Optional boost values adjust the result for O and S.
+ *
+ * With linear data channel sky backgrounds are first matched to the H channel sky
+ * background. Otherwise a linked stretch after combining would leave a color cast in
+ * the background. Sky background is used instead of the image median since the median
+ * includes nebula. For example with Seestar dual-band data Ha nebula covered more of
+ * the image than OIII, and matching medians left OIII background above Ha background
+ * which gave a cyan background after noise reduction and stretch.
+ * Stretched channels already have similar backgrounds.
+ */
+narrowbandNormalization(images, linear_data)
+{
+      var ref_id = null;
+      for (var i = 0; i < images.length; i++) {
+            if (images[i] != null && this.findChannelFromName(images[i]) == 'H') {
+                  ref_id = images[i];
+                  break;
+            }
+      }
+      if (ref_id == null) {
+            console.writeln("narrowbandNormalization, no H channel image, skip normalization");
+            return;
+      }
+      var targets = [];
+      for (var i = 0; i < images.length; i++) {
+            if (images[i] == null || images[i] == ref_id) {
+                  continue;
+            }
+            var channel = this.findChannelFromName(images[i]);
+            if (channel == 'O' || channel == 'S') {
+                  targets[targets.length] = images[i];
+            }
+      }
+      if (targets.length == 0) {
+            console.writeln("narrowbandNormalization, no O or S channel images, skip normalization");
+            return;
+      }
+
+      this.util.addProcessingStepAndStatusInfo("Narrowband normalization using " + ref_id + (linear_data ? ", linear data" : ", stretched data"));
+      var node = this.flowchart.flowchartOperation("NarrowbandNormalization");
+
+      if (this.global.get_flowchart_data) {
+            return;
+      }
+
+      var shadow_point = this.par.narrowband_normalization_shadow_point.val;
+      var ref_stats = this.narrowbandNormalizationStats(ref_id);
+      var ref_u = this.narrowbandNormalizationUnscreened(ref_stats, shadow_point);
+      var ref_sky = linear_data ? this.analyzeSkyFraction(ImageWindow.windowById(ref_id)) : null;
+      console.writeln("narrowbandNormalization, " + ref_id + " median " + ref_stats.median + ", min " + ref_stats.minimum +
+                      ", apdev " + ref_stats.apdev + ", p99.5 " + ref_stats.high + ", bp " + ref_u.bp + ", U " + ref_u.U +
+                      (ref_sky != null ? ", sky " + ref_sky.background : ""));
+
+      for (var i = 0; i < targets.length; i++) {
+            var id = targets[i];
+            var channel = this.findChannelFromName(id);
+            var stats = this.narrowbandNormalizationStats(id);
+            if (linear_data) {
+                  // Match the sky background to the reference sky background,
+                  // or the median if sky background is not available
+                  var sky = ref_sky != null ? this.analyzeSkyFraction(ImageWindow.windowById(id)) : null;
+                  if (sky != null) {
+                        var offset = ref_sky.background - sky.background;
+                        console.writeln("narrowbandNormalization, " + id + " sky " + sky.background);
+                  } else {
+                        console.writeln("narrowbandNormalization, " + id + " sky background not available, match medians");
+                        var offset = ref_stats.median - stats.median;
+                  }
+                  stats.median = stats.median + offset;
+                  stats.minimum = Math.max(0, stats.minimum + offset);
+            } else {
+                  var offset = 0;
+            }
+            var u = this.narrowbandNormalizationUnscreened(stats, shadow_point);
+            if (u.U <= 0 || ref_u.U <= 0 || u.bp >= 1) {
+                  console.writeln("narrowbandNormalization, " + id + " no signal above background, skip");
+                  continue;
+            }
+            var m = (u.U * (1 - ref_u.U)) / (u.U - 2 * u.U * ref_u.U + ref_u.U);
+            var boost = channel == 'O' ? this.par.narrowband_normalization_oiii_boost.val : this.par.narrowband_normalization_sii_boost.val;
+            if (boost > 0) {
+                  m = m / boost;
+            }
+            m = Math.min(Math.max(m, 0.00001), 0.99999);
+            console.writeln("narrowbandNormalization, " + id + " median " + stats.median + ", min " + stats.minimum +
+                            ", apdev " + stats.apdev + ", p99.5 " + stats.high + ", bp " + u.bp + ", U " + u.U + ", offset " + offset +
+                            ", boost " + boost + ", m " + m);
+
+            var P = new PixelMath;
+            var bp = "(" + u.bp + ")";
+            P.expression = "v = $T + (" + offset + "); " +
+                           "iif(v < " + bp + ", v, 1 - (1 - mtf((" + m + "), (v - " + bp + ") / (1 - " + bp + "))) * (1 - " + bp + "))";
+            P.symbols = "v";
+            P.useSingleExpression = true;
+            P.createNewImage = false;
+            P.truncate = true;
+
+            var win = ImageWindow.windowById(id);
+            win.mainView.beginProcess(UndoFlag.NoSwapFile);
+            P.executeOn(win.mainView);
+            win.mainView.endProcess();
+
+            this.printAndSaveProcessValues(P, "NBN_" + channel, id);
+            this.util.setFITSKeyword(win, "AutoNBNormalization", "true", "Narrowband normalization was done by AutoIntegrate");
+      }
+      this.util.setFITSKeyword(ImageWindow.windowById(ref_id), "AutoNBNormalization", "true", "Narrowband normalization was done by AutoIntegrate");
+
+      this.engine_end_process(node, null, "", false);
+}
+
 arrayFindImage(images, image)
 {
       for (var i = 0; i < images.length; i++) {
@@ -6546,6 +6703,10 @@ customMapping(RGBmapping, filtered_lights)
             }
 
             var narrowband_linear_fit = this.par.narrowband_linear_fit.val;
+            if (narrowband_linear_fit == "Auto" && this.par.narrowband_normalization.val) {
+                  console.writeln("Narrowband linear fit is Auto and narrowband normalization is used, do not use linear fit.");
+                  narrowband_linear_fit = "None";
+            }
             if (narrowband_linear_fit == "Auto") {
                   /* By default we do not do linear fit
                    * if we stretch with Auto STF or Histogram stretch. 
@@ -6595,6 +6756,9 @@ customMapping(RGBmapping, filtered_lights)
                   this.linearFitArray(refimage, images, true);
                   this.copyLinearFitReferenceImage(refimage);
             }
+            if (this.par.narrowband_normalization.val && !mapping_on_nonlinear_data) {
+                  this.narrowbandNormalization(images, true);
+            }
             if (this.checkNoiseReduction('RGB', 'channel')) {
                   // Do noise reduction after linear fit.
                   this.flowchart.flowchartParentBegin("Channels");
@@ -6639,6 +6803,9 @@ customMapping(RGBmapping, filtered_lights)
                   }
                   this.flowchart.flowchartParentEnd("Stretch channels");
                   RGBmapping.stretched = true;
+                  if (this.par.narrowband_normalization.val) {
+                        this.narrowbandNormalization(images, false);
+                  }
             }
 
             if (this.par.bxt_correct_channels.val && !bxt_run && this.par.use_blurxterminator.val) {
@@ -9064,9 +9231,13 @@ getRgbLinked(win, iscolor)
             var rgbLinked;
             if (this.process_narrowband) {
                   let linear_fit_done = this.util.findKeywordName(win, "AutoLinearfit");
+                  let nb_normalization_done = this.util.findKeywordName(win, "AutoNBNormalization");
                   let spcc_color_calibration_done = this.util.findKeywordName(win, "AutoSPCC");
                   if (linear_fit_done) {
                         console.writeln("Narrowband and linear fit done, use RGB channels linked");
+                        rgbLinked = true;
+                  } else if (nb_normalization_done) {
+                        console.writeln("Narrowband and narrowband normalization done, use RGB channels linked");
                         rgbLinked = true;
                   } else if (spcc_color_calibration_done && this.H_in_R_channel) {
                         console.writeln("Narrowband, SPCC and H mapped into red channel, use RGB channels linked");
@@ -12704,15 +12875,43 @@ bandingEngineForImages(fileNames)
       return newFileNames;
 }
 
+// True if channels are extracted from color camera dual-band images
+// into separate Ha and OIII files.
+isDualBandExtraction()
+{
+      return this.par.extract_channel_mapping.val == 'Dual-band (Ha/OIII)';
+}
+
+// Write extracted channel image to a file and add it to the file list.
+writeExtractedChannel(win, fileName, outputDir, outputExtension, filter, newFileNames)
+{
+      var filePath = this.generateNewFileName(fileName, outputDir, "_" + filter, outputExtension);
+      this.util.setFITSKeyword(win, "FILTER", filter, "AutoIntegrate extracted channel")
+      if (!this.writeImage(filePath, win)) {
+            this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
+            this.util.throwFatalError("*** extractChannels Error: Can't write output image: " + filePath);
+      }
+      newFileNames[newFileNames.length] = filePath;
+      this.util.closeOneWindow(win);
+}
+
 // Extract channels from color/OSC/DSLR files. As a result
 // we get a new file list with channel files.
+//
+// With dual-band option R channel is saved as H. G and B channels both
+// contain OIII so they are combined into one O channel as a weighted
+// average (2*G + B)/3. Green is weighted by two since there are two green
+// pixels for each blue pixel.
 extractChannels(fileNames)
 {
       var newFileNames = [];
       var outputDir = this.global.outputRootDir + this.global.AutoOutputDir;
       var outputExtension = ".xisf";
+      var dualband = this.isDualBandExtraction();
       if (this.par.extract_channel_mapping.val == 'LRGB') {
             var channel_map = "RGB";
+      } else if (dualband) {
+            var channel_map = "HO";
       } else {
             var channel_map = this.par.extract_channel_mapping.val;
       }
@@ -12735,10 +12934,12 @@ extractChannels(fileNames)
                   filePath = this.generateNewFileName(fileNames[i], outputDir, "_" + channel_map[1], outputExtension);
                   this.flowchartNewIntegrationImage(fileNames[i], this.util.ensure_win_prefix(File.extractName(filePath)));
                   newFileNames[newFileNames.length] = filePath;
-                  
-                  filePath = this.generateNewFileName(fileNames[i], outputDir, "_" + channel_map[2], outputExtension);
-                  newFileNames[newFileNames.length] = filePath;
-                  this.flowchartNewIntegrationImage(fileNames[i], this.util.ensure_win_prefix(File.extractName(filePath)));
+
+                  if (!dualband) {
+                        filePath = this.generateNewFileName(fileNames[i], outputDir, "_" + channel_map[2], outputExtension);
+                        newFileNames[newFileNames.length] = filePath;
+                        this.flowchartNewIntegrationImage(fileNames[i], this.util.ensure_win_prefix(File.extractName(filePath)));
+                  }
 
                   continue;
             }
@@ -12769,37 +12970,28 @@ extractChannels(fileNames)
             }
 
             var rId = this.extractRGBchannel(imageWindow.mainView.id, 'R', true);
-            var rWin = this.util.findWindow(rId);
-            var filePath = this.generateNewFileName(fileNames[i], outputDir, "_" + channel_map[0], outputExtension);
-            this.util.setFITSKeyword(rWin, "FILTER", channel_map[0], "AutoIntegrate extracted channel")
-            if (!this.writeImage(filePath, rWin)) {
-                  this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-                  this.util.throwFatalError("*** extractChannels Error: Can't write output image: " + filePath);
-            }
-            newFileNames[newFileNames.length] = filePath;
-            this.util.closeOneWindow(rWin);
+            this.writeExtractedChannel(this.util.findWindow(rId), fileNames[i], outputDir, outputExtension, channel_map[0], newFileNames);
 
             var gId = this.extractRGBchannel(imageWindow.mainView.id, 'G', true);
             var gWin = this.util.findWindow(gId);
-            var filePath = this.generateNewFileName(fileNames[i], outputDir, "_" + channel_map[1], outputExtension);
-            this.util.setFITSKeyword(gWin, "FILTER", channel_map[1], "AutoIntegrate extracted channel")
-            if (!this.writeImage(filePath, gWin)) {
-                  this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-                  this.util.throwFatalError("*** extractChannels Error: Can't write output image: " + filePath);
-            }
-            newFileNames[newFileNames.length] = filePath;
-            this.util.closeOneWindow(gWin);
-
             var bId = this.extractRGBchannel(imageWindow.mainView.id, 'B', true);
             var bWin = this.util.findWindow(bId);
-            var filePath = this.generateNewFileName(fileNames[i], outputDir, "_" + channel_map[2], outputExtension);
-            this.util.setFITSKeyword(bWin, "FILTER", channel_map[2], "AutoIntegrate extracted channel")
-            if (!this.writeImage(filePath, bWin)) {
-                  this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-                  this.util.throwFatalError("*** extractChannels Error: Can't write output image: " + filePath);
+
+            if (dualband) {
+                  // Combine G and B into OIII channel, keep G image and its keywords
+                  var P = new PixelMath;
+                  P.expression = "(2*$T + " + bId + ")/3";
+                  P.useSingleExpression = true;
+                  P.createNewImage = false;
+                  gWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+                  P.executeOn(gWin.mainView);
+                  gWin.mainView.endProcess();
+                  this.util.closeOneWindow(bWin);
+                  this.writeExtractedChannel(gWin, fileNames[i], outputDir, outputExtension, channel_map[1], newFileNames);
+            } else {
+                  this.writeExtractedChannel(gWin, fileNames[i], outputDir, outputExtension, channel_map[1], newFileNames);
+                  this.writeExtractedChannel(bWin, fileNames[i], outputDir, outputExtension, channel_map[2], newFileNames);
             }
-            newFileNames[newFileNames.length] = filePath;
-            this.util.closeOneWindow(bWin);
 
             // Close window
             this.util.closeOneWindow(imageWindow);

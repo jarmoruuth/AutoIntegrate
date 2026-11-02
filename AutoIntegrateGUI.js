@@ -196,7 +196,7 @@ this.blink_zoom_y = 0;
 this.filterSectionbars = [];
 this.filterSectionbarcontrols = [];
 
-this.extract_channel_mapping_values = [ "None", "LRGB", "HSO", "HOS" ];
+this.extract_channel_mapping_values = [ "None", "LRGB", "Dual-band (Ha/OIII)", "HSO", "HOS" ];
 this.RGBNB_mapping_values = [ 'H', 'S', 'O', '' ];
 this.use_weight_values = [ 'Generic', 'Noise', 'Stars', 'PSF Signal', 'PSF Signal scaled', 'FWHM scaled', 'Eccentricity scaled', 'SNR scaled', 'Star count' ];
 this.filter_limit_values = [ 'None', 'FWHM', 'Eccentricity', 'PSFSignal', 'PSFPower', 'SNR', 'Stars'];
@@ -876,9 +876,14 @@ lightsOptions(parent)
             "<p>Channel extraction is done right after debayering. After channels are extracted " + 
             "processing continues as mono processing with separate filter files.</p>" +
             "<p>Option LRGB extract lightness channels as L and color channels as separate R, G and B files.</p>" +
-            "<p>Option HOS extract channels as RGB=HOS and option HSO extract channels RGB=HSO. " + 
-            "Resulting channels can then be mixed as needed using PixMath expressions in <i>Settings / Narrowband processing</i> " + 
-            "section.</p>" +
+            "<p>Option Dual-band (Ha/OIII) is for color cameras with a dual-band filter, like Optolong L-eXtreme or Seestar LP filter. " +
+            "Red pixels are extracted as H channel. Green and blue pixels both contain OIII so they are combined into O channel " +
+            "as a weighted average (2*G + B)/3, green is weighted by two since there are two green pixels for each blue pixel. " +
+            "With the Auto narrowband palette the result is a HOO image.</p>" +
+            "<p>Option HOS extract channels as RGB=HOS and option HSO extract channels RGB=HSO. " +
+            "Resulting channels can then be mixed as needed using PixMath expressions in <i>Settings / Narrowband processing</i> " +
+            "section. With a dual-band filter the S channel contains OIII from the blue pixels, see for example " +
+            "L-eXtreme SHO palette.</p>" +
             "<p>Channel files have a channel name (_L, _R, etc.) at the end of the file name. Script " + 
             "can then automatically recognize files as filter files.</p>"
             ;
@@ -7292,7 +7297,7 @@ AutoIntegrateDialog()
       this.narrowbandLinearFit_Label.textAlignment = TextAlignment.Right|TextAlignment.VertCenter;
       this.narrowbandLinearFit_Label.toolTip = 
             "<p>Linear fit setting before running PixelMath to combine narrowband channel.</p>" +
-            "<p>Auto does not use linear if Auto STF or Histogram stretch is used for stretching. Otherwise it uses Min.<br>" +
+            "<p>Auto does not use linear fit if Auto STF or Histogram stretch is used for stretching, or if narrowband normalization is used. Otherwise it uses Min.<br>" +
             "<p>Min does linear fit using the channel with minimum median value as the reference image.</p>" + 
             "<p>Max does linear fit using the channel with maximum median value as the reference image.</p>" + 
             "<p>When a channel is selected it uses that channel as the the reference image.<p>" +
@@ -7307,6 +7312,33 @@ AutoIntegrateDialog()
       this.mapping_on_nonlinear_data_Sizer.add( this.force_narrowband_mapping_CheckBox );
       this.mapping_on_nonlinear_data_Sizer.add( this.mapping_on_nonlinear_data_CheckBox );
       this.mapping_on_nonlinear_data_Sizer.addStretch();
+
+      var narrowbandNormalizationToolTip =
+            "<p>Balance narrowband channels before running PixelMath to combine them. O and S channels are " +
+            "balanced against the H channel so that the signal above the background matches the H channel. " +
+            "The background is left unchanged. This usually gives more OIII colors, for example with HOO palette.</p>" +
+            "<p>The brightest 0.5% of pixels are excluded when calculating the signal level so that stars do not " +
+            "make OIII look stronger than it is.</p>" +
+            "<p>Normalization is done on linear channels, or on stretched channels if narrowband mapping uses " +
+            "non-linear data. With linear data channel backgrounds are matched to the H channel and RGB channels are " +
+            "stretched linked.</p>" +
+            "<p>When normalization is used and linear fit is Auto, linear fit is not done.</p>" +
+            "<p>Normalization requires H channel. For a color camera with a dual-band filter use the " +
+            "<i>Extract channels</i> option Dual-band (Ha/OIII) to get H and O channels.</p>" +
+            "<p>Based on the NarrowbandNormalization process by Bill Blanshan and Mike Cranfield.</p>";
+      this.narrowbandNormalization_CheckBox = this.guitools.newCheckBox(this, "Normalization", this.par.narrowband_normalization, narrowbandNormalizationToolTip);
+      this.narrowbandNormalizationOIIIBoost_Edit = this.guitools.newNumericEdit(this, "OIII boost", this.par.narrowband_normalization_oiii_boost, 0.1, 5,
+            "<p>Narrowband normalization OIII boost. A value greater than 1 makes OIII brighter, a value less than 1 makes it dimmer.</p>");
+      this.narrowbandNormalizationSIIBoost_Edit = this.guitools.newNumericEdit(this, "SII boost", this.par.narrowband_normalization_sii_boost, 0.1, 5,
+            "<p>Narrowband normalization SII boost. A value greater than 1 makes SII brighter, a value less than 1 makes it dimmer.</p>");
+      this.narrowbandNormalizationShadowPoint_Edit = this.guitools.newNumericEdit(this, "Shadow point", this.par.narrowband_normalization_shadow_point, 0, 1,
+            "<p>Narrowband normalization shadow point.</p>" +
+            "<p>With value 1 normalization is applied only to pixels above the median value which avoids adding noise " +
+            "to the background. With value 0 it is applied to the whole image. Values between interpolate linearly " +
+            "between the minimum and the median.</p>");
+      this.narrowbandNormalization_Sizer = this.guitools.newHorizontalSizer(0, true,
+            [ this.narrowbandNormalization_CheckBox, this.narrowbandNormalizationOIIIBoost_Edit,
+              this.narrowbandNormalizationSIIBoost_Edit, this.narrowbandNormalizationShadowPoint_Edit ]);
 
       /* Luminance channel mapping.
        */
@@ -7398,6 +7430,7 @@ AutoIntegrateDialog()
       this.narrowbandControl.sizer.add( this.narrowbandCustomPalette_Sizer );
       this.narrowbandControl.sizer.add( this.NbLuminanceSizer );
       this.narrowbandControl.sizer.add( this.mapping_on_nonlinear_data_Sizer );
+      this.narrowbandControl.sizer.add( this.narrowbandNormalization_Sizer );
       this.narrowbandControl.sizer.add( this.narrowbandSelectMultipleSizer );
       this.narrowbandControl.visible = false;
 
