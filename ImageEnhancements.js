@@ -176,12 +176,7 @@ function AutoIntegrateImageEnhancementsDialog() {
 
     this.enhancementsGUIControls = this.enhancements_gui.createEnhancementsGUIControls(this);
 
-    this.GraXpertPathSizerSectionLabel = guitools.newSectionLabel(this, "GraXpert path");
-    this.GraXpertPathSizer = guitools.createGraXpertPathSizer(this);
-
     this.toolsControl = guitools.createImageToolsControl(this);
-    this.toolsControl.sizer.add( this.GraXpertPathSizerSectionLabel );
-    this.toolsControl.sizer.add( this.GraXpertPathSizer );
     this.toolsControl.visible = false;
 
    // -------------------------------------------------------------------------

@@ -37,7 +37,6 @@ this.starless_and_stars_combine_values = [ 'Add', 'Screen', 'Lighten' ];
 this.histogram_stretch_type_values = [ 'Median', 'Peak' ];
 this.STF_linking_values = [ 'Auto', 'Linked', 'Unlinked' ];
 var adjust_shadows_values = [ 'none', 'before', 'after', 'both' ];
-var graxpert_correction_values = [ 'Subtraction', 'Division' ];
 var ABE_correction_values = [ 'Subtraction', 'Division' ];
 var mgc_scale_valuestxt = [ '128', '192', '256', '384', '512', '768', '1024', '1536', '2048', '3072', '4096', '6144', '8192' ];
 var mas_scale_valuestxt = [ '8', '16', '32', '64', '128', '192', '256', '384', '512', '768', '1024' ];
@@ -65,7 +64,7 @@ this.stars_combine_operations_Tooltip =    "<p>Possible combine operations are:<
                                           "<li>Screen - Similar to screen in Photoshop</li>" +
                                           "<li>Lighten - Similar to lighten in Photoshop</li>" +
                                           "</ul>";
-this. noiseReductionToolTipCommon = "<p>AI based noise reduction using NoiseXTerminator, GraXpert denoise or DeepSNR do not use a mask.</p> " +
+this. noiseReductionToolTipCommon = "<p>AI based noise reduction using NoiseXTerminator or DeepSNR do not use a mask.</p> " +
                                     "<p>Default noise reduction using MultiscaleLinerTransform is done using a luminance mask to target noise " + 
                                     "reduction on darker areas of the image.</p>";
 this. ACDNR_StdDev_tooltip =  "<p>A mild ACDNR noise reduction with StdDev value between 1.0 and 2.0 can be useful to smooth image and reduce black spots " + 
@@ -88,7 +87,7 @@ this.MGCToolTip =  "<p>When MultiscaleGradientCorrection is selected, image must
 this.MGCToolTip =  "<p>When MultiscaleGradientCorrection is selected, image solving and SpectrophotometricFluxCalibration are run automatically for the image.</p>" +
                    "<p>MultiscaleGradientCorrection may fail if the image is not part of the sky area in the MARS database. " + 
                    "In that case the script reverts to another gradient correction method. If other gradient correction methods " + 
-                   "are checked then they are selected in the following order: GraXpert, ABE, DBE, GradientCorrection." + 
+                   "are checked then they are selected in the following order: ABE, DBE, GradientCorrection." + 
                    "</p>";
 #endif
 
@@ -640,42 +639,6 @@ function newSectionBarAddArray(parent, groupbox, title, name, objarray, level = 
       return { section: sb, control: ProcessingControl };
 }
 
-function createGraXpertPathSizer(parent)
-{
-      var graxpertPathLabel = newLabel(parent, "Path", 
-            "<p>Path to GraXpert executable.</p>" +
-            "<p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. " + 
-            "The value is automatically restored when the script starts.</p>"
-#ifndef AUTOINTEGRATE_STANDALONE
-            + this.skip_reset_tooltip
-#endif
-            );
-      var graxpertPathEdit = newTextEdit(parent, par.graxpert_path, graxpertPathLabel.toolTip);
-      var graxpertPathButton = new ToolButton( parent );
-      graxpertPathButton.icon = parent.scaledResource(":/icons/select-file.png");
-      graxpertPathButton.toolTip = graxpertPathLabel.toolTip;
-      graxpertPathButton.setScaledFixedSize( 20, 20 );
-      graxpertPathButton.onClick = function()
-      {
-            var ofd = new OpenFileDialog;
-            ofd.multipleSelections = false;
-            if (!ofd.execute()) {
-                  return;
-            }
-            graxpertPathEdit.text = ofd.fileName;
-            par.graxpert_path.val = ofd.fileName;
-            // Save path immediately
-            util.writeParameterToSettings(par.graxpert_path);
-            console.writeln("GraXpert path set to: " + ofd.fileName);
-      };
-
-      // Path sizer
-      var graxpertPathSizer = newHorizontalSizer(6, true, [ graxpertPathLabel, graxpertPathEdit, graxpertPathButton ]);
-
-      return graxpertPathSizer;
-}
-
-
 function createImageToolsControl(parent)
 {
       if (global.debug) console.writeln("AutoIntegrateGUITools::createImageToolsControl");
@@ -728,35 +691,6 @@ function createImageToolsControl(parent)
             "is best for your own data.</p>" + 
             "<p>" + this.BXT_no_PSF_tip + "</p>");
 
-var GraXpert_note = "<p><b>NOTE!</b> A path to GraXpert file must be set in the <i>Tools / GraXpert</i> section before it can be used.</p>" +
-                    "<p><b>NOTE2!</b> You need to manually start GraXpert once to ensure that the correct AI model is loaded into your computer.</p>";
-
-#ifndef AUTOINTEGRATE_STANDALONE
-      if (global.is_gc_process) {
-            var use_graxpert_toolTip = "<p>Use GraXpert instead of GradientCorrection process to correct gradients in images.</p>";
-      } else {
-            var use_graxpert_toolTip = "<p>Use GraXpert instead of AutomaticBackgroundExtractor (ABE) to correct gradients in images.</p>";
-      }
-      use_graxpert_toolTip += "</p>By default no gradient correction is done. To use GraXpert for gradient correction you need to also check one of " +
-                              "the gradient correction options in the <i>Settings / Image processing parameters</i> section.</p>";
-      
-      var use_graxpert_CheckBox = newCheckBox(parent, "GraXpert gradient", par.use_graxpert, 
-            use_graxpert_toolTip + 
-            "<p>GraXpert always uses the AI background model. In the <i>Tools / GraXpert</i> section " +
-            "it is possible to set some settings.</p>" +
-            GraXpert_note);
-#endif // AUTOINTEGRATE_STANDALONE
-
-      var use_graxpert_denoise_CheckBox = newCheckBox(parent, "GraXpert denoise", par.use_graxpert_denoise, 
-            "<p>Use GraXpert for noise reduction.</p>" +
-            "<p>In the <i>Tools / GraXpert</i> section it is possible to set some settings.</p>" +
-            GraXpert_note);
-
-      var use_graxpert_deconvolution_CheckBox = newCheckBox(parent, "GraXpert deconvolution", par.use_graxpert_deconvolution, 
-            "<p>Use GraXpert deconvolution for stellar and non-stellar sharpening.</p>" +
-            "<p>In the <i>Tools / GraXpert</i> section it is possible to set some settings.</p>" +
-            GraXpert_note);
-
 #ifndef AUTOINTEGRATE_STANDALONE
       // Tools set 1, gradient correction
       var imageToolsSet1SectionLabel = newSectionLabel(parent, "Gradient correction");
@@ -774,7 +708,6 @@ var GraXpert_note = "<p><b>NOTE!</b> A path to GraXpert file must be set in the 
                   imageToolsSet1.add( use_multiscalegradientcorrection_CheckBox );
             }
       }
-      imageToolsSet1.add( use_graxpert_CheckBox );
       imageToolsSet1.addStretch();
 #endif // AUTOINTEGRATE_STANDALONE
 
@@ -787,7 +720,6 @@ var GraXpert_note = "<p><b>NOTE!</b> A path to GraXpert file must be set in the 
       imageToolsSet2.spacing = 4;
       imageToolsSet2.add( imageToolsSet2SectionLabel );
       imageToolsSet2.add( use_noisexterminator_CheckBox );
-      imageToolsSet2.add( use_graxpert_denoise_CheckBox );
       imageToolsSet2.add( use_deepsnr_CheckBox );
       imageToolsSet2.addStretch();
 
@@ -812,7 +744,6 @@ var GraXpert_note = "<p><b>NOTE!</b> A path to GraXpert file must be set in the 
       imageToolsSet4.spacing = 4;
       imageToolsSet4.add( imageToolsSet4SectionLabel );
       imageToolsSet4.add( use_blurxterminator_CheckBox );
-      imageToolsSet4.add( use_graxpert_deconvolution_CheckBox );
       imageToolsSet4.addStretch();
 
       // Create separate sizer for tools so we use Vertical sizer in tools control.
@@ -1606,29 +1537,6 @@ function createGradientCorrectionSizer(parent, level = 1)
       return this.GCSizer;
 }
 
-function createGraXpertGradientCorrectionSizer(parent)
-{
-      if (global.debug) console.writeln("AutoIntegrateGUITools::createGraXpertGradientCorrectionSizer");
-
-      this.graxpertCorrectionLabel = newLabel(parent, "Gradient correction", "Correction method for GraXpert.", true);
-      this.graxpertCorrectionComboBox = newComboBox(parent, par.graxpert_correction, graxpert_correction_values, this.graxpertCorrectionLabel.toolTip);
-      this.graxpertSmoothingEdit = newNumericEdit(parent, "Smoothing", par.graxpert_smoothing, 0, 1, "Smoothing for GraXpert gradient correction.");
-      this.graxpertGradientCorrectionSizer1 = newHorizontalSizer(2, true, [this.graxpertCorrectionLabel, this.graxpertCorrectionComboBox, this.graxpertSmoothingEdit]);
-
-#ifdef AUTOINTEGRATE_STANDALONE
-      this.GraXpertPathSizer = createGraXpertPathSizer(parent)
-      this.graxpertGradientCorrectionSizer = newVerticalSizer(2, true, [this.graxpertGradientCorrectionSizer1, this.GraXpertPathSizer]);
-      this.graxpertSettingsSection = newSectionBarAddArray(parent, null, "GraXpert settings", "GraXpert_Settings_Section",
-                                                [ this.graxpertGradientCorrectionSizer ]);
-      return this.graxpertSettingsSection;
-#else
-      this.graxpertGradientCorrectionLabel = newSectionLabel(parent, "Gradient correction settings");
-      this.graxpertGradientCorrectionSizer = newVerticalSizer(2, true, [this.graxpertGradientCorrectionLabel, this.graxpertGradientCorrectionSizer1]);
-      return this.graxpertGradientCorrectionSizer;
-#endif
-     
-}
-      
 this.newVerticalSizer = newVerticalSizer;
 this.newHorizontalSizer = newHorizontalSizer;
 this.newCheckBox = newCheckBox;
@@ -1658,7 +1566,6 @@ this.newSectionBarAddArray = newSectionBarAddArray;
 this.getSectionVisible = getSectionVisible;
 
 this.createImageToolsControl = createImageToolsControl;
-this.createGraXpertPathSizer = createGraXpertPathSizer;
 this.createStrechingChoiceSizer = createStrechingChoiceSizer;
 this.createStretchingSettingsSizer = createStretchingSettingsSizer;
 this.createClippedSizer = createClippedSizer;
@@ -1666,7 +1573,6 @@ this.createNarrowbandCustomPaletteSizer = createNarrowbandCustomPaletteSizer;
 this.newJsonSizerObj = newJsonSizerObj;
 this.createGradientCorrectionChoiceSizer = createGradientCorrectionChoiceSizer;
 this.createGradientCorrectionSizer = createGradientCorrectionSizer;
-this.createGraXpertGradientCorrectionSizer = createGraXpertGradientCorrectionSizer;
 this.getExclusionAreas = getExclusionAreas;
 
 }

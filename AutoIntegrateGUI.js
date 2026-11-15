@@ -205,7 +205,6 @@ var spcc_white_reference_values = [ 'Average Spiral Galaxy', 'Photon Flux' ];
 var target_binning_values = [ 'Auto', 'None',  '1', '2', '3', '4', '5', '6', '7', '8', '9', '10' ];
 var target_drizzle_values = [ 'Auto', 'None',  '2', '4' ];
 var target_type_values = [ 'Default', 'Galaxy', 'Nebula', 'Star cluster' ];
-var graxpert_batch_size_values = [ '1', '2', '4', '8', '16', '32' ];
 var RGBHa_preset_values = [ 'Combine Continuum Subtract', 'SPCC Continuum Subtract' ];
 var RGBHa_prepare_method_values = [ 'Continuum Subtract', 'Basic' ];
 var RGBHa_combine_time_values = [ 'Stretched', 'SPCC linear' ];
@@ -3725,7 +3724,7 @@ function newAutoContinueButton(parent, toolbutton)
       "</ol>" +
       "<p>" +
       "<i>filter</i> = Mono camera filter name, one of L, R, G, B, H, S or O.<br>" +
-      "<i>GCext</i> = Gradient Corrected image, for example manual DBE or GraXpert is run on image. Postfix can be _CG _ABE, _DBE or _GraXpert." +
+      "<i>GCext</i> = Gradient Corrected image, for example manual DBE is run on image. Postfix can be _CG _ABE or _DBE." +
       "</p>" +
       "<p>" +
       "Note that it is possible to load integrated light images also to the file list. " +
@@ -5557,20 +5556,6 @@ function AutoIntegrateDialog()
       this.noiseReductionGroupBoxSizer3.add( this.noiseReductionGroupBoxSizer33 );
       this.noiseReductionGroupBoxSizer3.addStretch();
 
-      // GraXpert noise reduction settings
-      //
-      this.graxpertDenoiseStrengthEdit = guitools.newNumericEdit(this, "Denoise smoothing", par.graxpert_denoise_strength, 0, 1, "Strength for GraXpert denoise.");
-      this.graxpertBatchSizeLabel = guitools.newLabel(this, "Batch size", "Batch size for GraXpert denoise.", true);
-      this.graxpertDenoiseBatchSizeComboBox = guitools.newComboBox(this, par.graxpert_denoise_batch_size, graxpert_batch_size_values, this.graxpertBatchSizeLabel.toolTip);
-      this.graxpertDenoiseSizer = guitools.newHorizontalSizer(2, true, [this.graxpertDenoiseStrengthEdit, this.graxpertBatchSizeLabel, this.graxpertDenoiseBatchSizeComboBox]);
-
-      this.noiseReductionGroupBoxLabel4 = guitools.newSectionLabel(this, "GraXpert denoise settings");
-      this.noiseReductionGroupBoxSizer4 = new HorizontalSizer;
-      this.noiseReductionGroupBoxSizer4.margin = 6;
-      this.noiseReductionGroupBoxSizer4.spacing = 4;
-      this.noiseReductionGroupBoxSizer4.add( this.graxpertDenoiseSizer );
-      this.noiseReductionGroupBoxSizer4.addStretch();
-
       // DeepSNR noise reduction settings
       //
       this.noiseReductionGroupBoxLabel5 = guitools.newSectionLabel(this, "DeepSNR denoise settings");
@@ -6221,58 +6206,6 @@ function AutoIntegrateDialog()
 
       this.linearFitGroupBoxLabel = guitools.newSectionLabel(this, "Linear fit settings");
       this.linearFitSizer = guitools.newHorizontalSizer(6, true, [this.linearFitLabel, this.linearFitComboBox]);
-
-      this.graxpertPathSizer = guitools.createGraXpertPathSizer(this);
-
-      // GraXpert Gradient correction
-      //
-      this.graxpertGradientCorrectionSizer = guitools.createGraXpertGradientCorrectionSizer(this);
-
-      // GraXpert Deconvolution
-      //
-      var graxpertDenconvolutionToolTip = "<p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>";
-      this.graxpertDenconvolutionStellarStrengthEdit = guitools.newNumericEdit(this, "Deconvolution stars strength", par.graxpert_deconvolution_stellar_strength, 0, 1, "<p>Strength for GraXpert stars deconvolution.</p>" + graxpertDenconvolutionToolTip);
-      this.graxpertDenconvolutionStellarPsfEdit = guitools.newNumericEdit(this, "Stars FWHM", par.graxpert_deconvolution_stellar_psf, 0, 14, "<p>FWHM in pixels for GraXpert stars deconvolution.</p>" + graxpertDenconvolutionToolTip);
-      this.graxpertDenconvolutionStellarSizer = guitools.newHorizontalSizer(2, true, [this.graxpertDenconvolutionStellarStrengthEdit, this.graxpertDenconvolutionStellarPsfEdit]);
-
-      this.graxpertDenconvolutionNonStellarStrengthEdit = guitools.newNumericEdit(this, "Deconvolution object strength", par.graxpert_deconvolution_nonstellar_strength, 0, 1, "<p>Strength for GraXpert object deconvolution.</p>" + graxpertDenconvolutionToolTip);
-      this.graxpertDenconvolutionNonStellarPsfEdit = guitools.newNumericEdit(this, "Object FWHM", par.graxpert_deconvolution_nonstellar_psf, 0, 14, "<p>FWHM in pixels for GraXpert object deconvolution.</p>" + graxpertDenconvolutionToolTip);
-      this.graxpertDenconvolutionNonStellarSizer = guitools.newHorizontalSizer(2, true, [this.graxpertDenconvolutionNonStellarStrengthEdit, this.graxpertDenconvolutionNonStellarPsfEdit]);
-
-      this.graxpertDenconvolutionMedianPSF = guitools.newCheckBox(this, "Use median FWHM", par.graxpert_median_psf, 
-            "<p>Use median FWHM from subframe selector as FWHM value.</p>" + 
-            "<p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p>");
-
-      this.graxpertDenconvolutionLabel = guitools.newSectionLabel(this, "Deconvolution settings");
-      this.graxpertDenconvolutionLabel.toolTip = graxpertDenconvolutionToolTip;
-
-      this.graxpertDenconvolutionSizer = guitools.newVerticalSizer(2, true, [this.graxpertDenconvolutionStellarSizer, this.graxpertDenconvolutionNonStellarSizer, this.graxpertDenconvolutionMedianPSF]);
-
-      // Noise reduction
-      //
-      this.graxpertInfoDenoiseLabel = guitools.newSectionLabel(this, "Denoise settings");
-      this.graxpertInfoDenoiseText = guitools.newLabel(this, "GraXpert denoise settings are in the Postprocessing / Noise reduction section.", "", true);
-      this.graxpertInfoDenoiseSizer = guitools.newVerticalSizer(6, true, [this.graxpertInfoDenoiseText]);
-
-      this.graxpertControl = new Control( this );
-      this.graxpertControl.sizer = new VerticalSizer;
-      this.graxpertControl.sizer.margin = 6;
-      this.graxpertControl.sizer.spacing = 4;
-      this.graxpertControl.sizer.add( this.graxpertGradientCorrectionSizer );
-      this.graxpertControl.sizer.add( this.graxpertDenconvolutionLabel );
-      this.graxpertControl.sizer.add( this.graxpertDenconvolutionSizer );
-      this.graxpertControl.sizer.add( this.graxpertInfoDenoiseLabel );
-      this.graxpertControl.sizer.add( this.graxpertInfoDenoiseSizer );
-      this.graxpertControl.visible = true;
-
-      // Graxpert all settings
-      //
-      this.graxpertGroupBoxSizer = guitools.newVerticalSizer(6, true, [
-            this.graxpertPathSizer, 
-            this.graxpertControl
-      ]);
-
-      global.expert_mode_controls.push(this.graxpertControl);
 
       // Cropping settings
       //
@@ -7840,7 +7773,7 @@ function AutoIntegrateDialog()
             [ this.StarStretchingGroupBoxSizer ]);
       guitools.newSectionBarAddArray(this, this.postProcessingGroupBox, "RGB stars", "ps_rgb_stars",
             [ this.RGBStarsGroupBoxSizer ]);
-      guitools.newSectionBarAddArray(this, this.postProcessingGroupBox, "Gradient correction, ABE settings, DBE settings", "ps_ave_graxpert",
+      guitools.newSectionBarAddArray(this, this.postProcessingGroupBox, "Gradient correction, ABE settings, DBE settings", "ps_ave_gc",
             [ this.GCStarXSizer ]);
       guitools.newSectionBarAddArray(this, this.postProcessingGroupBox, "Saturation", "ps_saturation",
             [ this.saturationGroupBoxLabel,
@@ -7852,8 +7785,6 @@ function AutoIntegrateDialog()
             this.noiseReductionGroupBoxSizer2,
             this.noiseReductionGroupBoxLabel3,
             this.noiseReductionGroupBoxSizer3,
-            this.noiseReductionGroupBoxLabel4,
-            this.noiseReductionGroupBoxSizer4,
             this.noiseReductionGroupBoxLabel5,
             this.noiseReductionGroupBoxSizer5 ]);
       guitools.newSectionBarAddArray(this, this.postProcessingGroupBox, "Image solving", "ps_imagesolving",
@@ -7882,8 +7813,6 @@ function AutoIntegrateDialog()
             this.NoiseXTerminatorInfoSizer ]);
       global.expert_mode_sections.push(sb_control.section);
       global.expert_mode_controls.push(sb_control.control);
-      guitools.newSectionBarAddArray(this, this.toolsGroupBox, "GraXpert", "ps_graxpert",
-            [ this.graxpertGroupBoxSizer  ]);
       this.toolsGroupBox.sizer.addStretch();
 
       // ---------------------------------------------
@@ -8537,7 +8466,7 @@ AutoIntegrateDialog.prototype.getProcessingSettingsSteps = function() {
             title: "Tools",
             description: "<p>Here you can specify various tools for your image processing tasks.</p>" +
                          "<p>It is recommended that you install the necessary external tools for your workflow.</p>" +
-                         "<p>External tools that are supported are: RC Astro tools, GraXpert tools, StarNet and DeepSNR.</p>" +
+                         "<p>External tools that are supported are: RC Astro tools, StarNet and DeepSNR.</p>" +
                          "<p>Note that external tools need to be installed separately.</p>",
             target: this.imageToolsControl,
             tooltipPosition: "center",

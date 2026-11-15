@@ -264,15 +264,12 @@ function AutoIntegrateGradientCorrectionDialog() {
    // -------------------------------------------------------------------------
 
     this.createGradientCorrectionSizer = self.guitools.createGradientCorrectionSizer(this);
-    this.createGraXpertGradientCorrectionSection = self.guitools.createGraXpertGradientCorrectionSizer(this);
 
     this.gradientCorrectionSettingsControl = new Control( this );
     this.gradientCorrectionSettingsControl.sizer = new VerticalSizer;
     this.gradientCorrectionSettingsControl.sizer.margin = 6;
     this.gradientCorrectionSettingsControl.sizer.spacing = 4;
     this.gradientCorrectionSettingsControl.sizer.add( this.createGradientCorrectionSizer );
-    this.gradientCorrectionSettingsControl.sizer.add( this.createGraXpertGradientCorrectionSection.section );
-    this.gradientCorrectionSettingsControl.sizer.add( this.createGraXpertGradientCorrectionSection.control );
     this.gradientCorrectionSettingsControl.sizer.addStretch();  
     this.gradientCorrectionSettingsControl.visible = true;
 

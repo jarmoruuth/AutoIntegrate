@@ -1106,7 +1106,7 @@ function createEnhancementsControls(parent)
 
       var enhancements_sharpen_tooltip = "<p>Sharpening on image using a luminance mask.</p>" + 
                                     "<p>Number of iterations specifies how many times the sharpening is run.</p>" +
-                                    "<p>If BlurXTerminator or GraXpert is used for sharpening then iterations parameter is ignored.</p>";
+                                    "<p>If BlurXTerminator is used for sharpening then iterations parameter is ignored.</p>";
       self.enhancements_sharpen_CheckBox = guitools.newCheckBox(parent, "Sharpening", par.enhancements_sharpen, enhancements_sharpen_tooltip);
 
       self.enhancementsSharpenIterationsSpinBox = guitools.newSpinBox(parent, par.enhancements_sharpen_iterations, 1, 10, enhancements_sharpen_tooltip);
