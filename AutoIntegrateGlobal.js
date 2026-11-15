@@ -28,11 +28,12 @@ super();
 
 /* Following variables are AUTOMATICALLY PROCESSED so do not change format.
  */
-this.autointegrate_version = "AutoIntegrate v1.88.2";       // Version, also updated into updates.xri
+this.autointegrate_version = "AutoIntegrate v1.88.3";       // Version, also updated into updates.xri
 this.autointegrate_info = "Auto processing decisions";      // For updates.xri
 
 this.autointegrate_version_info = [
         "Changes since the previous version:",
+        "- Removed GraXpert as requested by PTeam",
         "- Auto stretching selects the stretching",
         "  method by analyzing the image",
         "- Auto tool selection in Settings / Tools",
