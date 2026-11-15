@@ -1337,8 +1337,6 @@ enhancementsSharpen(enhancementsWin, mask_win)
       if (this.par.use_blurxterminator.val) {
             this.addEnhancementsStep("Sharpening using BlurXTerminator");
             this.engine.runBlurXTerminator(enhancementsWin, false);
-      } else if (this.par.use_graxpert_deconvolution.val) {
-            this.engine.runGraXpertDeconvolution(enhancementsWin);
       } else {
             this.addEnhancementsStep("Sharpening using MLT with " + this.par.enhancements_sharpen_iterations.val + " iterations");
             for (var i = 0; i < this.par.enhancements_sharpen_iterations.val; i++) {
@@ -1477,9 +1475,7 @@ enhancementsGradientCorrection(enhancementsWin)
       } else {
             var gc_method = this.par.enhancements_GC_method.val;
       }
-      if (gc_method == 'GraXpert') {
-            this.addEnhancementsStep("Extract background using GraXpert, correction " + this.par.graxpert_correction.val + ', smoothing ' + this.par.graxpert_smoothing.val);
-      } else if (gc_method == 'ABE') {
+      if (gc_method == 'ABE') {
             this.addEnhancementsStep("Extract background using ABE, degree " + this.par.ABE_degree.val + ", correction " + this.par.ABE_correction.val);
       } else if (gc_method == 'DBE') {
             this.addEnhancementsStep("Extract background using DBE, bn " + this.par.dbe_use_background_neutralization.val + ", ABE " + this.par.dbe_use_abe.val + 
@@ -1864,9 +1860,9 @@ enhancementsProcessing(parent, id, apply_directly)
                         this.par.enhancements_ET.val || 
                         this.par.enhancements_HDRMLT.val || 
                         this.par.enhancements_LHE.val ||
-                        (this.par.enhancements_noise_reduction.val && !(this.par.use_noisexterminator.val || this.par.use_graxpert_denoise.val || this.par.use_deepsnr.val || this.par.use_mldenoise.val)) ||
+                        (this.par.enhancements_noise_reduction.val && !(this.par.use_noisexterminator.val || this.par.use_deepsnr.val || this.par.use_mldenoise.val)) ||
                         this.par.enhancements_ACDNR.val ||
-                        (this.par.enhancements_sharpen.val && !this.par.use_blurxterminator.val && !this.par.use_graxpert_deconvolution.val) ||
+                        (this.par.enhancements_sharpen.val && !this.par.use_blurxterminator.val) ||
                         this.par.enhancements_unsharpmask.val ||
                         (this.par.enhancements_highpass_sharpen.val && !this.par.enhancements_highpass_sharpen_combine_only.val) ||
                         this.par.enhancements_saturation.val ||

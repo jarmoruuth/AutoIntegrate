@@ -661,114 +661,6 @@
    "max": null
   },
   {
-   "key": "use_graxpert",
-   "name": "Use GraXpert",
-   "type": "B",
-   "def": false,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "radiobutton",
-     "label": "Gradient correction / GraXpert",
-     "tooltip": "<p>Use GraXpert instead of GradientCorrection process to correct gradients in images.</p><p>GraXpert always uses the AI background model. Settings for GraXpert are in <i>Postprocessing / Gradient correction</i> section.</p><p><b>NOTE!</b> A path to GraXpert file must be set in the <i>Tools / GraXpert</i> section before it can be used.</p><p><b>NOTE2!</b> You need to manually start GraXpert once to ensure that the correct AI model is loaded into your computer.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Settings",
-     "section": "Tools",
-     "expert": false,
-     "located": true
-    }
-   ],
-   "expert": false,
-   "tabs": [
-    "Settings"
-   ],
-   "sections": [
-    "Tools"
-   ],
-   "in_gui": true,
-   "kind": "radiobutton",
-   "label": "Gradient correction / GraXpert",
-   "tooltip": "<p>Use GraXpert instead of GradientCorrection process to correct gradients in images.</p><p>GraXpert always uses the AI background model. Settings for GraXpert are in <i>Postprocessing / Gradient correction</i> section.</p><p><b>NOTE!</b> A path to GraXpert file must be set in the <i>Tools / GraXpert</i> section before it can be used.</p><p><b>NOTE2!</b> You need to manually start GraXpert once to ensure that the correct AI model is loaded into your computer.</p>",
-   "values": null,
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "use_graxpert_denoise",
-   "name": "Use GraXpert denoise",
-   "type": "B",
-   "def": false,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "radiobutton",
-     "label": "Noise removal / GraXpert denoise",
-     "tooltip": "<p>Use GraXpert for noise reduction.</p><p>Settings for GraXpert denoise are in <i>Postprocessing / Noise reduction</i> section.</p><p><b>NOTE!</b> A path to GraXpert file must be set in the <i>Tools / GraXpert</i> section before it can be used.</p><p><b>NOTE2!</b> You need to manually start GraXpert once to ensure that the correct AI model is loaded into your computer.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Settings",
-     "section": "Tools",
-     "expert": false,
-     "located": true
-    }
-   ],
-   "expert": false,
-   "tabs": [
-    "Settings"
-   ],
-   "sections": [
-    "Tools"
-   ],
-   "in_gui": true,
-   "kind": "radiobutton",
-   "label": "Noise removal / GraXpert denoise",
-   "tooltip": "<p>Use GraXpert for noise reduction.</p><p>Settings for GraXpert denoise are in <i>Postprocessing / Noise reduction</i> section.</p><p><b>NOTE!</b> A path to GraXpert file must be set in the <i>Tools / GraXpert</i> section before it can be used.</p><p><b>NOTE2!</b> You need to manually start GraXpert once to ensure that the correct AI model is loaded into your computer.</p>",
-   "values": null,
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "use_graxpert_deconvolution",
-   "name": "Use GraXpert deconvolution",
-   "type": "B",
-   "def": false,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "radiobutton",
-     "label": "Deconvolution/sharpening / GraXpert deconvolution",
-     "tooltip": "<p>Use GraXpert deconvolution for stellar and non-stellar sharpening.</p><p>Settings for GraXpert deconvolution are in <i>Postprocessing / Sharpening and deconvolution</i> section.</p><p><b>NOTE!</b> A path to GraXpert file must be set in the <i>Tools / GraXpert</i> section before it can be used.</p><p><b>NOTE2!</b> You need to manually start GraXpert once to ensure that the correct AI model is loaded into your computer.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Settings",
-     "section": "Tools",
-     "expert": false,
-     "located": true
-    }
-   ],
-   "expert": false,
-   "tabs": [
-    "Settings"
-   ],
-   "sections": [
-    "Tools"
-   ],
-   "in_gui": true,
-   "kind": "radiobutton",
-   "label": "Deconvolution/sharpening / GraXpert deconvolution",
-   "tooltip": "<p>Use GraXpert deconvolution for stellar and non-stellar sharpening.</p><p>Settings for GraXpert deconvolution are in <i>Postprocessing / Sharpening and deconvolution</i> section.</p><p><b>NOTE!</b> A path to GraXpert file must be set in the <i>Tools / GraXpert</i> section before it can be used.</p><p><b>NOTE2!</b> You need to manually start GraXpert once to ensure that the correct AI model is loaded into your computer.</p>",
-   "values": null,
-   "min": null,
-   "max": null
-  },
-  {
    "key": "use_abe",
    "name": "Use AutomaticBackgroundExtractor",
    "type": "B",
@@ -851,7 +743,7 @@
     {
      "kind": "radiobutton",
      "label": "Gradient correction / MultiscaleGradientCorrection",
-     "tooltip": "<p>Use MultiscaleGradientCorrection instead of GradientCorrection process to correct gradients in images.</p><p>Settings for MultiscaleGradientCorrection are in <i>Postprocessing / Gradient correction</i> section.</p><p>Note that you need to set up MARS database settings using the PixInsight MultiscaleGradientCorrection process before using this option.</p><p>If MultiscaleGradientCorrection fails, the GradientCorrection process is used.</p><p>When MultiscaleGradientCorrection is selected, image solving and SpectrophotometricFluxCalibration are run automatically for the image.</p><p>MultiscaleGradientCorrection may fail if the image is not part of the sky area in the MARS database. In that case the script reverts to another gradient correction method. If other gradient correction methods are checked then they are selected in the following order: GraXpert, ABE, DBE, GradientCorrection.</p>",
+     "tooltip": "<p>Use MultiscaleGradientCorrection instead of GradientCorrection process to correct gradients in images.</p><p>Settings for MultiscaleGradientCorrection are in <i>Postprocessing / Gradient correction</i> section.</p><p>Note that you need to set up MARS database settings using the PixInsight MultiscaleGradientCorrection process before using this option.</p><p>If MultiscaleGradientCorrection fails, the GradientCorrection process is used.</p><p>When MultiscaleGradientCorrection is selected, image solving and SpectrophotometricFluxCalibration are run automatically for the image.</p><p>MultiscaleGradientCorrection may fail if the image is not part of the sky area in the MARS database. In that case the script reverts to another gradient correction method. If other gradient correction methods are checked then they are selected in the following order: ABE, DBE, GradientCorrection.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -871,7 +763,7 @@
    "in_gui": true,
    "kind": "radiobutton",
    "label": "Gradient correction / MultiscaleGradientCorrection",
-   "tooltip": "<p>Use MultiscaleGradientCorrection instead of GradientCorrection process to correct gradients in images.</p><p>Settings for MultiscaleGradientCorrection are in <i>Postprocessing / Gradient correction</i> section.</p><p>Note that you need to set up MARS database settings using the PixInsight MultiscaleGradientCorrection process before using this option.</p><p>If MultiscaleGradientCorrection fails, the GradientCorrection process is used.</p><p>When MultiscaleGradientCorrection is selected, image solving and SpectrophotometricFluxCalibration are run automatically for the image.</p><p>MultiscaleGradientCorrection may fail if the image is not part of the sky area in the MARS database. In that case the script reverts to another gradient correction method. If other gradient correction methods are checked then they are selected in the following order: GraXpert, ABE, DBE, GradientCorrection.</p>",
+   "tooltip": "<p>Use MultiscaleGradientCorrection instead of GradientCorrection process to correct gradients in images.</p><p>Settings for MultiscaleGradientCorrection are in <i>Postprocessing / Gradient correction</i> section.</p><p>Note that you need to set up MARS database settings using the PixInsight MultiscaleGradientCorrection process before using this option.</p><p>If MultiscaleGradientCorrection fails, the GradientCorrection process is used.</p><p>When MultiscaleGradientCorrection is selected, image solving and SpectrophotometricFluxCalibration are run automatically for the image.</p><p>MultiscaleGradientCorrection may fail if the image is not part of the sky area in the MARS database. In that case the script reverts to another gradient correction method. If other gradient correction methods are checked then they are selected in the following order: ABE, DBE, GradientCorrection.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -4503,7 +4395,7 @@
     {
      "kind": "checkbox",
      "label": "Auto: built-in tools only",
-     "tooltip": "<p>When <i>Auto</i> is selected in the <i>Settings / Tools</i> section, use only tools that are included in PixInsight, like GradientCorrection, MLDenoise and MultiscaleLinearTransform. Installed external tools like RC Astro tools, StarNet2, DeepSNR and GraXpert are not selected automatically.</p><p>Tools that are selected explicitly are still used.</p><p>This option is mainly for testing default processing without external tools. In test mode Auto normally skips all AI tools, with this option built-in AI tools like MLDenoise are used.</p>",
+     "tooltip": "<p>When <i>Auto</i> is selected in the <i>Settings / Tools</i> section, use only tools that are included in PixInsight, like GradientCorrection, MLDenoise and MultiscaleLinearTransform. Installed external tools like RC Astro tools, StarNet2 and DeepSNR are not selected automatically.</p><p>Tools that are selected explicitly are still used.</p><p>This option is mainly for testing default processing without external tools. In test mode Auto normally skips all AI tools, with this option built-in AI tools like MLDenoise are used.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -4523,7 +4415,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Auto: built-in tools only",
-   "tooltip": "<p>When <i>Auto</i> is selected in the <i>Settings / Tools</i> section, use only tools that are included in PixInsight, like GradientCorrection, MLDenoise and MultiscaleLinearTransform. Installed external tools like RC Astro tools, StarNet2, DeepSNR and GraXpert are not selected automatically.</p><p>Tools that are selected explicitly are still used.</p><p>This option is mainly for testing default processing without external tools. In test mode Auto normally skips all AI tools, with this option built-in AI tools like MLDenoise are used.</p>",
+   "tooltip": "<p>When <i>Auto</i> is selected in the <i>Settings / Tools</i> section, use only tools that are included in PixInsight, like GradientCorrection, MLDenoise and MultiscaleLinearTransform. Installed external tools like RC Astro tools, StarNet2 and DeepSNR are not selected automatically.</p><p>Tools that are selected explicitly are still used.</p><p>This option is mainly for testing default processing without external tools. In test mode Auto normally skips all AI tools, with this option built-in AI tools like MLDenoise are used.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -7014,7 +6906,7 @@
     {
      "kind": "checkbox",
      "label": "Auto",
-     "tooltip": "<p>Select automatically correct time for noise reduction.</p><p>Noise reduction is done on the processed linear image, that is, on the combined RGB or color/OSC image and on the luminance image. It is done after possible deconvolution with BlurXTerminator or GraXpert and before the image is stretched to non-linear.</p><p>Noise reduction is done on the combined image and not on the individual channel images.</p>",
+     "tooltip": "<p>Select automatically correct time for noise reduction.</p><p>Noise reduction is done on the processed linear image, that is, on the combined RGB or color/OSC image and on the luminance image. It is done after possible deconvolution with BlurXTerminator and before the image is stretched to non-linear.</p><p>Noise reduction is done on the combined image and not on the individual channel images.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -7034,7 +6926,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Auto",
-   "tooltip": "<p>Select automatically correct time for noise reduction.</p><p>Noise reduction is done on the processed linear image, that is, on the combined RGB or color/OSC image and on the luminance image. It is done after possible deconvolution with BlurXTerminator or GraXpert and before the image is stretched to non-linear.</p><p>Noise reduction is done on the combined image and not on the individual channel images.</p>",
+   "tooltip": "<p>Select automatically correct time for noise reduction.</p><p>Noise reduction is done on the processed linear image, that is, on the combined RGB or color/OSC image and on the luminance image. It is done after possible deconvolution with BlurXTerminator and before the image is stretched to non-linear.</p><p>Noise reduction is done on the combined image and not on the individual channel images.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -7334,7 +7226,7 @@
     {
      "kind": "checkbox",
      "label": "ACDNR noise reduction,",
-     "tooltip": "<p>Runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, GraXpert denoise, DeepSNR or MLDenoise is selected.</p>",
+     "tooltip": "<p>Runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, DeepSNR or MLDenoise is selected.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -7354,7 +7246,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "ACDNR noise reduction,",
-   "tooltip": "<p>Runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, GraXpert denoise, DeepSNR or MLDenoise is selected.</p>",
+   "tooltip": "<p>Runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, DeepSNR or MLDenoise is selected.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -7370,7 +7262,7 @@
     {
      "kind": "number",
      "label": "StdDev",
-     "tooltip": "<p>If non-zero, sets StdDev value and runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, GraXpert denoise, DeepSNR or MLDenoise is selected.</p><p>A mild ACDNR noise reduction with StdDev value between 1.0 and 2.0 can be useful to smooth image and reduce black spots left from previous noise reduction.</p>",
+     "tooltip": "<p>If non-zero, sets StdDev value and runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, DeepSNR or MLDenoise is selected.</p><p>A mild ACDNR noise reduction with StdDev value between 1.0 and 2.0 can be useful to smooth image and reduce black spots left from previous noise reduction.</p>",
      "values": null,
      "min": 0,
      "max": 5,
@@ -7390,7 +7282,7 @@
    "in_gui": true,
    "kind": "number",
    "label": "StdDev",
-   "tooltip": "<p>If non-zero, sets StdDev value and runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, GraXpert denoise, DeepSNR or MLDenoise is selected.</p><p>A mild ACDNR noise reduction with StdDev value between 1.0 and 2.0 can be useful to smooth image and reduce black spots left from previous noise reduction.</p>",
+   "tooltip": "<p>If non-zero, sets StdDev value and runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, DeepSNR or MLDenoise is selected.</p><p>A mild ACDNR noise reduction with StdDev value between 1.0 and 2.0 can be useful to smooth image and reduce black spots left from previous noise reduction.</p>",
    "values": null,
    "min": 0,
    "max": 5
@@ -9122,386 +9014,6 @@
     "Favor center",
     "Favor edges"
    ],
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "graxpert_path",
-   "name": "GraXpert path",
-   "type": "S",
-   "def": "",
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "text",
-     "label": "",
-     "tooltip": "<p>Path to GraXpert executable.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Tools",
-     "section": "GraXpert",
-     "expert": false,
-     "located": true
-    }
-   ],
-   "expert": false,
-   "tabs": [
-    "Tools"
-   ],
-   "sections": [
-    "GraXpert"
-   ],
-   "in_gui": true,
-   "kind": "text",
-   "label": "",
-   "tooltip": "<p>Path to GraXpert executable.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
-   "values": null,
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "graxpert_correction",
-   "name": "GraXpert correction",
-   "type": "S",
-   "def": "Subtraction",
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "list",
-     "label": "",
-     "tooltip": "<p>Correction method for GraXpert.</p>",
-     "values": [
-      "Subtraction",
-      "Division"
-     ],
-     "min": null,
-     "max": null,
-     "tab": "Postprocessing",
-     "section": "GraXpert settings",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "GraXpert settings"
-   ],
-   "in_gui": true,
-   "kind": "list",
-   "label": "",
-   "tooltip": "<p>Correction method for GraXpert.</p>",
-   "values": [
-    "Subtraction",
-    "Division"
-   ],
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "graxpert_smoothing",
-   "name": "GraXpert smoothing",
-   "type": "R",
-   "def": 0.5,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "number",
-     "label": "Smoothing",
-     "tooltip": "Smoothing for GraXpert gradient correction.",
-     "values": null,
-     "min": 0,
-     "max": 1,
-     "tab": "Postprocessing",
-     "section": "GraXpert settings",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "GraXpert settings"
-   ],
-   "in_gui": true,
-   "kind": "number",
-   "label": "Smoothing",
-   "tooltip": "Smoothing for GraXpert gradient correction.",
-   "values": null,
-   "min": 0,
-   "max": 1
-  },
-  {
-   "key": "graxpert_denoise_strength",
-   "name": "GraXpert denoise strength",
-   "type": "R",
-   "def": 0.5,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "number",
-     "label": "Denoise smoothing",
-     "tooltip": "Strength for GraXpert denoise.",
-     "values": null,
-     "min": 0,
-     "max": 1,
-     "tab": "Postprocessing",
-     "section": "Noise reduction",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Noise reduction"
-   ],
-   "in_gui": true,
-   "kind": "number",
-   "label": "Denoise smoothing",
-   "tooltip": "Strength for GraXpert denoise.",
-   "values": null,
-   "min": 0,
-   "max": 1
-  },
-  {
-   "key": "graxpert_denoise_batch_size",
-   "name": "GraXpert denoise batch size",
-   "type": "S",
-   "def": "4",
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "list",
-     "label": "",
-     "tooltip": "<p>Batch size for GraXpert denoise.</p>",
-     "values": [
-      "1",
-      "2",
-      "4",
-      "8",
-      "16",
-      "32"
-     ],
-     "min": null,
-     "max": null,
-     "tab": "Postprocessing",
-     "section": "Noise reduction",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Noise reduction"
-   ],
-   "in_gui": true,
-   "kind": "list",
-   "label": "",
-   "tooltip": "<p>Batch size for GraXpert denoise.</p>",
-   "values": [
-    "1",
-    "2",
-    "4",
-    "8",
-    "16",
-    "32"
-   ],
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "graxpert_deconvolution_stellar_strength",
-   "name": "GraXpert deconvolution stellar strength",
-   "type": "R",
-   "def": 0.5,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "number",
-     "label": "Deconvolution stars strength",
-     "tooltip": "<p>Strength for GraXpert stars deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-     "values": null,
-     "min": 0,
-     "max": 1,
-     "tab": "Postprocessing",
-     "section": "Sharpening and deconvolution",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Sharpening and deconvolution"
-   ],
-   "in_gui": true,
-   "kind": "number",
-   "label": "Deconvolution stars strength",
-   "tooltip": "<p>Strength for GraXpert stars deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-   "values": null,
-   "min": 0,
-   "max": 1
-  },
-  {
-   "key": "graxpert_deconvolution_stellar_psf",
-   "name": "GraXpert deconvolution stellar PSF",
-   "type": "R",
-   "def": 2,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "number",
-     "label": "Stars FWHM",
-     "tooltip": "<p>FWHM in pixels for GraXpert stars deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-     "values": null,
-     "min": 0,
-     "max": 14,
-     "tab": "Postprocessing",
-     "section": "Sharpening and deconvolution",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Sharpening and deconvolution"
-   ],
-   "in_gui": true,
-   "kind": "number",
-   "label": "Stars FWHM",
-   "tooltip": "<p>FWHM in pixels for GraXpert stars deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-   "values": null,
-   "min": 0,
-   "max": 14
-  },
-  {
-   "key": "graxpert_deconvolution_nonstellar_strength",
-   "name": "GraXpert deconvolution nonstellar strength",
-   "type": "R",
-   "def": 0.5,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "number",
-     "label": "Deconvolution object strength",
-     "tooltip": "<p>Strength for GraXpert object deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-     "values": null,
-     "min": 0,
-     "max": 1,
-     "tab": "Postprocessing",
-     "section": "Sharpening and deconvolution",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Sharpening and deconvolution"
-   ],
-   "in_gui": true,
-   "kind": "number",
-   "label": "Deconvolution object strength",
-   "tooltip": "<p>Strength for GraXpert object deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-   "values": null,
-   "min": 0,
-   "max": 1
-  },
-  {
-   "key": "graxpert_deconvolution_nonstellar_psf",
-   "name": "GraXpert deconvolution nonstellar PSF",
-   "type": "R",
-   "def": 2,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "number",
-     "label": "Object FWHM",
-     "tooltip": "<p>FWHM in pixels for GraXpert object deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-     "values": null,
-     "min": 0,
-     "max": 14,
-     "tab": "Postprocessing",
-     "section": "Sharpening and deconvolution",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Sharpening and deconvolution"
-   ],
-   "in_gui": true,
-   "kind": "number",
-   "label": "Object FWHM",
-   "tooltip": "<p>FWHM in pixels for GraXpert object deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-   "values": null,
-   "min": 0,
-   "max": 14
-  },
-  {
-   "key": "graxpert_median_psf",
-   "name": "GraXpert median PSF",
-   "type": "B",
-   "def": true,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "checkbox",
-     "label": "Use median FWHM",
-     "tooltip": "<p>Use median FWHM from subframe selector as FWHM value.</p><p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Postprocessing",
-     "section": "Sharpening and deconvolution",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Sharpening and deconvolution"
-   ],
-   "in_gui": true,
-   "kind": "checkbox",
-   "label": "Use median FWHM",
-   "tooltip": "<p>Use median FWHM from subframe selector as FWHM value.</p><p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p>",
-   "values": null,
    "min": null,
    "max": null
   },
@@ -15075,8 +14587,7 @@
       "Auto",
       "ABE",
       "DBE",
-      "GradientCorrection",
-      "GraXpert"
+      "GradientCorrection"
      ],
      "min": null,
      "max": null,
@@ -15101,8 +14612,7 @@
     "Auto",
     "ABE",
     "DBE",
-    "GradientCorrection",
-    "GraXpert"
+    "GradientCorrection"
    ],
    "min": null,
    "max": null
@@ -16892,7 +16402,7 @@
     {
      "kind": "checkbox",
      "label": "Noise reduction",
-     "tooltip": "<p>Noise reduction on image.</p><p>AI based noise reduction using NoiseXTerminator, GraXpert denoise, DeepSNR or MLDenoise do not use a mask.</p> <p>Default noise reduction using MultiscaleLinerTransform is done using a luminance mask to target noise reduction on darker areas of the image.</p>",
+     "tooltip": "<p>Noise reduction on image.</p><p>AI based noise reduction using NoiseXTerminator, DeepSNR or MLDenoise do not use a mask.</p> <p>Default noise reduction using MultiscaleLinerTransform is done using a luminance mask to target noise reduction on darker areas of the image.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -16912,7 +16422,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Noise reduction",
-   "tooltip": "<p>Noise reduction on image.</p><p>AI based noise reduction using NoiseXTerminator, GraXpert denoise, DeepSNR or MLDenoise do not use a mask.</p> <p>Default noise reduction using MultiscaleLinerTransform is done using a luminance mask to target noise reduction on darker areas of the image.</p>",
+   "tooltip": "<p>Noise reduction on image.</p><p>AI based noise reduction using NoiseXTerminator, DeepSNR or MLDenoise do not use a mask.</p> <p>Default noise reduction using MultiscaleLinerTransform is done using a luminance mask to target noise reduction on darker areas of the image.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -17036,7 +16546,7 @@
     {
      "kind": "checkbox",
      "label": "Sharpening",
-     "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator or GraXpert is used for sharpening then iterations parameter is ignored.</p>",
+     "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator is used for sharpening then iterations parameter is ignored.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -17056,7 +16566,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Sharpening",
-   "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator or GraXpert is used for sharpening then iterations parameter is ignored.</p>",
+   "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator is used for sharpening then iterations parameter is ignored.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -17072,7 +16582,7 @@
     {
      "kind": "integer",
      "label": "",
-     "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator or GraXpert is used for sharpening then iterations parameter is ignored.</p>",
+     "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator is used for sharpening then iterations parameter is ignored.</p>",
      "values": null,
      "min": 1,
      "max": 10,
@@ -17092,7 +16602,7 @@
    "in_gui": true,
    "kind": "integer",
    "label": "",
-   "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator or GraXpert is used for sharpening then iterations parameter is ignored.</p>",
+   "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator is used for sharpening then iterations parameter is ignored.</p>",
    "values": null,
    "min": 1,
    "max": 10

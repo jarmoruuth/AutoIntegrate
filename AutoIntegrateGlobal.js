@@ -147,7 +147,7 @@ this.image_stretching_choice_values = [ 'Auto' ].concat(this.image_stretching_va
 this.image_stretching_choice_values = this.image_stretching_values;
 #endif
 
-this.enhancements_gradient_correction_values = [ 'Auto', 'ABE', 'DBE', 'GradientCorrection', 'GraXpert' ];
+this.enhancements_gradient_correction_values = [ 'Auto', 'ABE', 'DBE', 'GradientCorrection' ];
 
 #ifdef AUTOINTEGRATE_STANDALONE
 // Replace GradientCorrection with MultiscaleGradientCorrection for standalone version
@@ -254,9 +254,6 @@ this.par = {
       GC_on_lights: { val: false, def: false, name : "GC on light images", type : 'B', oldname: "ABE on light images" },
       use_GC_on_L_RGB: { val: false, def: false, name : "Use GC on L, RGB", type : 'B', oldname: "Use ABE on L, RGB" },
       use_GC_on_L_RGB_stretched: { val: false, def: false, name : "Use GC on L, RGB stretched", type : 'B', oldname: "Use ABE on L, RGB stretched" },
-      use_graxpert: { val: false, def: false, name : "Use GraXpert", type : 'B' },
-      use_graxpert_denoise: { val: false, def: false, name : "Use GraXpert denoise", type : 'B' },
-      use_graxpert_deconvolution: { val: false, def: false, name : "Use GraXpert deconvolution", type : 'B' },
       use_abe: { val: false, def: false, name : "Use AutomaticBackgroundExtractor", type : 'B' },
       use_dbe: { val: false, def: false, name : "Use DynamicBackgroundExtractor", type : 'B' },
       use_multiscalegradientcorrection: { val: false, def: false, name : "Use MultiscaleGradientCorrection", type : 'B' },
@@ -507,17 +504,6 @@ this.par = {
       dbe_min_weight : { val: 0.75, def: 0.75, name : "DBE min weight", type : 'R' },
       dbe_weight_mode : { val: 'Balanced', def: 'Balanced', name : "DBE weight mode", type : 'S' },
       dbe_edge_weight : { val: 'Neutral', def: 'Neutral', name : "DBE edge weight", type : 'S' },
-
-      graxpert_path: { val: "", def: "", name : "GraXpert path", type : 'S', skip_reset: true },
-      graxpert_correction: { val: "Subtraction", def: "Subtraction", name : "GraXpert correction", type : 'S' },
-      graxpert_smoothing: { val: 0.5, def: 0.5, name : "GraXpert smoothing", type : 'R' },
-      graxpert_denoise_strength: { val: 0.5, def: 0.5, name : "GraXpert denoise strength", type : 'R' },
-      graxpert_denoise_batch_size: { val: '4', def: '4', name : "GraXpert denoise batch size", type : 'S' },
-      graxpert_deconvolution_stellar_strength: { val: 0.5, def: 0.5, name : "GraXpert deconvolution stellar strength", type : 'R' },
-      graxpert_deconvolution_stellar_psf: { val: 2.0, def: 2.0, name : "GraXpert deconvolution stellar PSF", type : 'R' },
-      graxpert_deconvolution_nonstellar_strength: { val: 0.5, def: 0.5, name : "GraXpert deconvolution nonstellar strength", type : 'R' },
-      graxpert_deconvolution_nonstellar_psf: { val: 2.0, def: 2.0, name : "GraXpert deconvolution nonstellar PSF", type : 'R' },
-      graxpert_median_psf: { val: true, def: true, name : "GraXpert median PSF", type : 'B' },
 
       starxterminator_ai_model: { val: "", def: "", name : "StarXTerminator AI model", type : 'S', skip_reset: true },
       starxterminator_large_overlap: { val: false, def: false, name : "StarXTerminator large overlap", type : 'B' },

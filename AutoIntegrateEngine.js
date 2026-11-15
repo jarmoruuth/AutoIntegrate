@@ -300,13 +300,6 @@ constructor(global, util, flowchart) {
             C: 7
       };
 
-      this.GraXpertCmd = {
-            background: 0,
-            denoise: 1,
-            deconvolution_stars: 2,
-            deconvolution_object: 3,
-      };
-
 } // constructor
 
 /* Set optional GUI object to update GUI components.
@@ -5743,7 +5736,7 @@ mapRGBchannel(images, refimage, mapping, is_luminance, name)
  - 'channel':     noise reduction for individual RGB channels when using mono cameras
  - 'combined':    noise reduction for combined RGB image
  - 'processed':   noise reduction for processed RGB image, some processing is done 
-                  for the image, like BlurXTerminator or GraXpert deconvolution
+                  for the image, like BlurXTerminator deconvolution
  - 'nonlinear':   noise reduction for nonlinear, or stretched, image
 
 */
@@ -5893,7 +5886,7 @@ luminanceNoiseReduction(imgWin, maskWin)
 
       this.util.addProcessingStepAndStatusInfo("Reduce noise on luminance image " + imgWin.mainView.id);
 
-      if (maskWin == null && !(this.par.use_noisexterminator.val || this.par.use_graxpert_denoise.val || this.par.use_deepsnr.val || this.par.use_mldenoise.val)) {
+      if (maskWin == null && !(this.par.use_noisexterminator.val || this.par.use_deepsnr.val || this.par.use_mldenoise.val)) {
             /* Create a temporary mask. */
             var temp_mask_win = this.createNewTempMaskFromLinearWin(imgWin, false);
             maskWin = temp_mask_win;
@@ -5915,7 +5908,7 @@ channelNoiseReduction(image_id)
 
       var image_win = this.util.findWindow(image_id);
 
-      if (!(this.par.use_noisexterminator.val || this.par.use_graxpert_denoise.val || this.par.use_deepsnr.val || this.par.use_mldenoise.val)) {
+      if (!(this.par.use_noisexterminator.val || this.par.use_deepsnr.val || this.par.use_mldenoise.val)) {
             /* Create a temporary mask. */
             var temp_mask_win = this.createNewTempMaskFromLinearWin(image_win, false);
       } else {
@@ -6630,8 +6623,6 @@ customMapping(RGBmapping, filtered_lights)
                                      */
                                     this.runBlurXTerminator(ImageWindow.windowById(images[i]), false);
                                     bxt_run = true;
-                               } else if (this.par.use_graxpert_deconvolution.val) {
-                                    this.runGraXpertDeconvolution(ImageWindow.windowById(images[i]));
                               }
                         }
                         this.runHistogramTransform(this.util.findWindow(images[i]), false, this.findChannelFromName(images[i]));
@@ -8221,7 +8212,7 @@ runImageIntegrationForCrop(images)
 }
 
 /* Do not run gradient correction so just make copy of the source window as
- * is done by AutomaticBackgroundExtractor or GraXpert.
+ * is done by AutomaticBackgroundExtractor.
  */
 noGradientCorrectionCopyWin(win)
 {
@@ -8235,222 +8226,6 @@ noGradientCorrectionCopyWin(win)
       this.util.addScriptWindow(noGC_id);
       this.util.copyWindow(win, noGC_id);
       return noGC_id;
-}
-
-// Run GraXpert deconvolution
-runGraXpertDeconvolution(win)
-{
-      var node = this.flowchart.flowchartOperation("GraXpert deconvolution");
-      if (this.global.get_flowchart_data) {
-            return;
-      }
-
-      if (this.par.graxpert_median_psf.val || this.par.graxpert_deconvolution_stellar_psf.val > 0) {
-            console.writeln("GraXpert deconvolution stars");
-            this.runGraXpertExternal(win, this.GraXpertCmd.deconvolution_stars);
-      }
-      if (this.par.graxpert_median_psf.val || this.par.graxpert_deconvolution_nonstellar_psf.val > 0) {
-            console.writeln("GraXpert deconvolution object");
-            this.runGraXpertExternal(win, this.GraXpertCmd.deconvolution_object);
-      }
-      this.engine_end_process(node, win, "GraXpert deconvolution");
-}
-
-
-// Run GraXpert as an external process.
-// With option this.GraXpertCmd.background we return a new image.
-// Other options update the input image directly.
-// With option this.GraXpertCmd.denoise we do flowchart operations here.
-runGraXpertExternal(win, cmd)
-{
-      switch (cmd) {
-            case this.GraXpertCmd.background:
-            case this.GraXpertCmd.deconvolution_stars:
-            case this.GraXpertCmd.deconvolution_object:
-                  // Flowchart is handled in upper levels
-                  var node = null;
-                  break;
-            case this.GraXpertCmd.denoise:
-                  var node = this.flowchart.flowchartOperation("GraXpert denoise");
-                  break;
-            default:
-                  this.util.throwFatalError("Unknown GraXpert command " + cmd);
-      }
-
-      if (this.par.graxpert_path.val == "") {
-            this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-            this.util.throwFatalError("GraXpert path is empty, please add path to GraXpert binary in Gradient correction section");
-      }
-      if (!File.exists(this.par.graxpert_path.val)) {
-            console.noteln("GraXpert path does not exist: " + this.par.graxpert_path.val);
-      }
-
-      var copy_win = this.util.copyWindowEx(win, "AutoIntegrateTemp", true);
-
-      var image_id_name = "AutoIntegrateImageId";
-      var image_id = Date.now().toString();
-
-      this.util.setFITSKeyword(copy_win, image_id_name, image_id, "Image processing id.");
-
-      var fname = File.systemTempDirectory + "/AutoIntegrateTemp.xisf";
-      console.writeln("GraXpert input file " + fname);
-      if (!copy_win.saveAs(fname, false, false, false, false)) {
-            this.util.closeOneWindowById(copy_win.mainView.id);
-            this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-            this.util.throwFatalError("Failed to save image for GraXpert: " + fname);
-      }
-
-      this.util.closeOneWindowById(copy_win.mainView.id);
-
-      if (cmd == this.GraXpertCmd.deconvolution_stars || cmd == this.GraXpertCmd.deconvolution_object) {
-            if (this.par.graxpert_median_psf.val) {
-                  var psf = this.medianFWHM;
-                  if (psf == null) {
-                        // Get psf from image header
-                        psf = this.util.getKeywordValue(win, "AutoIntegrateMEDFWHM");
-                        if (psf != null) {
-                              // Convert to number
-                              psf = parseFloat(psf);
-                        }
-                  }
-                  if (psf == null) {
-                        this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
-                        this.util.throwFatalError("Cannot run GraXpert deconvolution, AutoIntegrateMEDFWHM is not calculated. Maybe subframe selector was not run, or not using XISF/FITS image with proper header values.");
-                  }
-                  console.writeln("Using PSF " + psf + " from AutoIntegrateMEDFWHM value");
-            } else if (cmd == this.GraXpertCmd.deconvolution_stars) {
-                  var psf = this.par.graxpert_deconvolution_stellar_psf.val;
-            } else {
-                  var psf = this.par.graxpert_deconvolution_nonstellar_psf.val;
-            }
-      } 
-
-      switch (cmd) {
-            case this.GraXpertCmd.background:
-                  var command = '"' + this.par.graxpert_path.val + '"' + " -cli -cmd background-extraction " + '"' + fname + '"' + 
-                                " -correction " + this.par.graxpert_correction.val + " -smoothing " + this.par.graxpert_smoothing.val;
-                  break;
-            case this.GraXpertCmd.denoise:
-                  var command = '"' + this.par.graxpert_path.val + '"' + " -cli -cmd denoising -strength " + this.par.graxpert_denoise_strength.val + 
-                                " -batch_size " + this.par.graxpert_denoise_batch_size.val + ' "' + fname + '"';
-                  break;
-            case this.GraXpertCmd.deconvolution_stars:
-                  var command = '"' + this.par.graxpert_path.val + '"' + " -cli -cmd deconv-stellar -strength " + this.par.graxpert_deconvolution_stellar_strength.val + 
-                                " -psfsize " + psf + ' "' + fname + '"';
-                  break;
-            case this.GraXpertCmd.deconvolution_object:
-                  var command = '"' + this.par.graxpert_path.val + '"' + " -cli -cmd deconv-obj -strength " + this.par.graxpert_deconvolution_nonstellar_strength.val + 
-                                 " -psfsize " + psf + ' "' + fname + '"';
-                  break;
-            default:
-                  this.util.throwFatalError("Unknown GraXpert command " + cmd);
-      }
-
-      console.writeln("GraXpert command " + command);
-
-      var P = new ExternalProcess();
-      console.writeln("GraXpert processing...");
-      P.start(command);
-      while (P.isStarting) {
-            CoreApplication.processEvents();
-      }
-      while (P.isRunning) {
-            CoreApplication.processEvents();
-      }
-      console.writeln("GraXpert finished");
-
-      var graxpert_fname = fname.replace(".xisf", "_GraXpert.xisf");
-      console.writeln("GraXpert output file " + graxpert_fname);
-
-      var imgWin = this.util.openImageWindowFromFile(graxpert_fname, true);
-
-      if (imgWin != null) {
-            imgWin.show();
-            var processed_image_id = this.util.getKeywordValue(imgWin, image_id_name);
-      }
-      if (imgWin == null || processed_image_id != image_id) {
-            if (imgWin != null) {
-                  this.util.closeOneWindowById(imgWin.mainView.id);
-            }
-            console.criticalln("GraXpert failed to run, possible reasons could be");
-            console.criticalln("- GraXpert path is incorrect.");
-            console.criticalln("- GraXpert version is not compatible with selected options.");
-            console.criticalln("- GraXpert AI model is not loaded. To load the AI model, run GraXpert manually once and close it. AutoIntegrate uses the default model.");
-            this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-            if (imgWin == null) {
-                  this.util.throwFatalError("GraXpert did not run, failed to open processed image: " + graxpert_fname);
-            } else {
-                  this.util.throwFatalError("GraXpert did not run, processed image id mismatch: " + processed_image_id + " != " + image_id);
-            }
-      }
-
-      if (cmd == this.GraXpertCmd.background) {
-            console.writeln("GraXpert output window " + imgWin.mainView.id);
-            imgWin.copyAstrometricSolution(win);
-      } else {
-            win.mainView.beginProcess(UndoFlag.NoSwapFile);
-            win.mainView.image.assign(imgWin.mainView.image);
-            win.mainView.endProcess();
-            imgWin.forceClose();
-            imgWin = win;
-      }
-      if (cmd == this.GraXpertCmd.denoise) {
-            this.engine_end_process(node, imgWin, "GraXpert denoise");
-      }
-
-      return imgWin;
-}
-
-// Run GraXpert on an image
-runGraXpert(win, replaceTarget, postfix, from_lights)
-{
-      if (from_lights) {
-            var node = null;
-      } else {
-            var node = this.flowchart.flowchartOperation("GraXpert");
-      }
-      if (replaceTarget) {
-            if (!this.global.get_flowchart_data || this.par.debug.val) {
-                  this.util.addProcessingStepAndStatusInfo("Run GraXpert on image " + win.mainView.id);
-            }
-            var GC_id = win.mainView.id;
-      } else {
-            var GC_id = this.util.ensure_win_prefix(this.util.replacePostfixOrAppend(win.mainView.id, ["_map", "_combined"], postfix));
-            if (!this.global.get_flowchart_data || this.par.debug.val) {
-                  this.util.addProcessingStepAndStatusInfo("Run GraXpert from image " + win.mainView.id + ", target image " + GC_id);
-            }
-      }
-      if (!this.global.get_flowchart_data) {
-            console.writeln("GraXpert using correction " + this.par.graxpert_correction.val + ' and smoothing ' + this.par.graxpert_smoothing.val);
-      }
-
-      if (this.global.get_flowchart_data) {
-            var imgWin = this.util.copyWindowEx(win, "AutoIntegrateTemp", true);
-      } else {
-            var imgWin = this.runGraXpertExternal(win, this.GraXpertCmd.background);
-      }
-
-      if (replaceTarget) {
-            if (!this.global.get_flowchart_data || this.par.debug.val) {
-                  console.writeln("GraXpert replace target " + GC_id);
-            }
-            this.util.closeOneWindowById(win.mainView.id);
-            var copyWin = this.util.copyWindowEx(imgWin, GC_id, true);
-      } else {
-            if (!this.global.get_flowchart_data || this.par.debug.val) {
-                  console.writeln("GraXpert create target " + GC_id);
-            }
-            var copyWin = this.util.copyWindowEx(imgWin, GC_id, true);
-      }
-      this.util.closeOneWindowById(imgWin.mainView.id);
-      copyWin.show();
-
-      if (!this.global.get_flowchart_data || this.par.debug.val) {
-            console.writeln("GraXpert output window " + copyWin.mainView.id);
-      }
-      this.engine_end_process(node, this.util.findWindow(GC_id), "GraXpert");
-
-      return GC_id;
 }
 
 runABEex(win, replaceTarget, postfix, skip_flowchart, degree = null, normalize = null, correction = null)
@@ -8797,9 +8572,7 @@ runMultiscaleGradientCorrection(win, replaceTarget, postfix, from_lights)
 
 getGradientCorrectionName()
 {
-      if (this.par.use_graxpert.val) {
-            return "GraXpert";
-      } else if (this.par.use_abe.val) {
+      if (this.par.use_abe.val) {
             return "AutomaticBackgroundExtractor";
       } else if (this.par.use_dbe.val) {
             return "DynamicBackgroundExtraction";
@@ -8821,8 +8594,6 @@ getDefaultGradientCorrectionMethod(skip_mgc = false)
 {
       if (this.par.use_multiscalegradientcorrection.val && !skip_mgc) {
             return "MultiscaleGradientCorrection";
-      } else if (this.par.use_graxpert.val) {
-            return "GraXpert";
       } else if (this.par.use_abe.val) {
             return "ABE";
       } else if (this.par.use_dbe.val) {
@@ -8837,9 +8608,7 @@ runGradientCorrectionEx(win, replaceTarget, postfix, from_lights, gc_method = 'A
       if (gc_method == 'Auto') {
             gc_method = this.getDefaultGradientCorrectionMethod();
       }
-      if (gc_method == 'GraXpert') {
-            var GC_id = this.runGraXpert(win, replaceTarget, postfix, from_lights);
-      } else if (gc_method == 'ABE') {
+      if (gc_method == 'ABE') {
             var GC_id = this.runABEex(win, replaceTarget, postfix, from_lights);
       } else if (gc_method == 'DBE') {
             var GC_id = this.runDBE(win, replaceTarget, postfix, from_lights);
@@ -10189,7 +9958,6 @@ runACDNRReduceNoise(imgWin, maskWin)
       if (!this.par.use_ACDNR_noise_reduction.val 
           || this.par.ACDNR_noise_reduction.val == 0.0 
           || this.par.use_noisexterminator.val
-          || this.par.use_graxpert_denoise.val
           || this.par.use_deepsnr.val
           || this.par.use_mldenoise.val)
       {
@@ -10622,8 +10390,6 @@ getNoiseReductionName()
 {
       if (this.par.use_noisexterminator.val) {
             return "NoiseXTerminator";
-      } else if (this.par.use_graxpert_denoise.val) {
-            return "GraXpert denoise";
       } else if (this.par.use_deepsnr.val) {
             return "DeepSNR";
       } else if (this.par.use_mldenoise.val) {
@@ -10643,8 +10409,6 @@ runNoiseReductionEx(imgWin, maskWin, strength, linear)
       }
       if (this.par.use_noisexterminator.val) {
             this.runNoiseXTerminator(imgWin);
-      } else if (this.par.use_graxpert_denoise.val) {
-            this.runGraXpertExternal(imgWin, this.GraXpertCmd.denoise);
       } else if (this.par.use_deepsnr.val) {
             this.runDeepSNR(imgWin, true);
       } else if (this.par.use_mldenoise.val) {
@@ -10658,8 +10422,6 @@ runNoiseReduction(imgWin, maskWin, linear)
 {
       if (this.par.use_noisexterminator.val) {
             this.util.addProcessingStepAndStatusInfo("Noise reduction using NoiseXTerminator on " + imgWin.mainView.id);
-      } else if (this.par.use_graxpert_denoise.val) {
-            this.util.addProcessingStepAndStatusInfo("Noise reduction using GraXpert on " + imgWin.mainView.id);
       } else if (this.par.use_deepsnr.val) {
             this.util.addProcessingStepAndStatusInfo("Noise reduction using DeepSNR on " + imgWin.mainView.id);
       } else if (this.par.use_mldenoise.val) {
@@ -12811,7 +12573,7 @@ extractChannels(fileNames)
 findGCStartWindowCheckBaseNameIf(id, check_base_name)
 {
       var cropextensions = [ '_crop', '' ];
-      var extensions = [ '_GC', '_ABE', '_DBE', '_GraXpert', '_ADBE' ];
+      var extensions = [ '_GC', '_ABE', '_DBE', '_ADBE' ];
 
       if (this.global.debug) console.writeln("findGCStartWindowCheckBaseNameIf: " + id + ", check_base_name: " + check_base_name);
 
@@ -14118,8 +13880,6 @@ processLimage(RGBmapping)
                   if (!this.par.skip_sharpening.val) {
                         if (this.par.use_blurxterminator.val) {
                               this.runBlurXTerminator(ImageWindow.windowById(this.L_processed_id), false);
-                        } else if (this.par.use_graxpert_deconvolution.val) {
-                              this.runGraXpertDeconvolution(ImageWindow.windowById(this.L_processed_id));
                         }
                   }
                   if (this.checkNoiseReduction('L', 'processed')) {
@@ -15511,9 +15271,6 @@ createRGBstars()
       } else if (this.par.use_blurxterminator.val) {
             console.writeln("RGB stars, run BlurXTerminator on RGB stars image " + win.mainView.id);
             this.runBlurXTerminator(win, false);
-      } else if (this.par.use_graxpert_deconvolution.val) {
-            console.writeln("RGB stars, run GraXpert deconvolution on RGB stars image " + win.mainView.id);
-            this.runGraXpertDeconvolution(win);
       }
 
       console.writeln("RGB stars, run noise reduction on RGB stars image " + win.mainView.id);
@@ -15655,8 +15412,6 @@ processRGBimage(RGBmapping)
                   if (!this.par.skip_sharpening.val) {
                         if (this.par.use_blurxterminator.val) {
                               this.runBlurXTerminator(ImageWindow.windowById(this.RGB_processed_id), false);
-                        } else if (this.par.use_graxpert_deconvolution.val) {
-                              this.runGraXpertDeconvolution(ImageWindow.windowById(this.RGB_processed_id));
                         }
                   }
                   /* Check noise reduction only after BlurXTerminator. */
@@ -16963,12 +16718,6 @@ isProcessAvailable(createProcess)
       }
 }
 
-isGraXpertAvailable()
-{
-      var path = this.par.graxpert_path.val;
-      return path != "" && (File.exists(path) || File.directoryExists(path));
-}
-
 // Record a decision made by an Auto option. what is the decided thing, choice is
 // the selected value and reason tells why it was selected. Decisions are printed
 // at the end of processing and saved to the final image history. A later decision
@@ -17053,7 +16802,6 @@ resolveAutoTools()
       this.resolveAutoTool("gradient correction", [
             { name: "GradientCorrection", param: this.par.use_gradientcorrection, available: () => this.global.is_gc_process },
             { name: "MultiscaleGradientCorrection", param: this.par.use_multiscalegradientcorrection, available: () => false },
-            { name: "GraXpert", ai: true, external: true, param: this.par.use_graxpert, available: () => false },
             { name: "ABE", param: this.par.use_abe, available: () => false },
             { name: "DBE", param: this.par.use_dbe, available: () => false }
       ]);
@@ -17063,7 +16811,6 @@ resolveAutoTools()
                                this.isProcessAvailable(() => new MLDenoise) },
             { name: "NoiseXTerminator", ai: true, external: true, param: this.par.use_noisexterminator, available: () => this.isProcessAvailable(() => new NoiseXTerminator) },
             { name: "DeepSNR", ai: true, external: true, param: this.par.use_deepsnr, available: () => this.isProcessAvailable(() => new DeepSNR) },
-            { name: "GraXpert denoise", ai: true, external: true, param: this.par.use_graxpert_denoise, available: () => this.isGraXpertAvailable() },
             { name: "MultiscaleLinearTransform", param: this.par.use_mlt_noise_reduction, available: () => true }
       ]);
       this.resolveAutoTool("star removal", [
@@ -17072,7 +16819,6 @@ resolveAutoTools()
       ]);
       this.resolveAutoTool("deconvolution", [
             { name: "BlurXTerminator", ai: true, external: true, param: this.par.use_blurxterminator, available: () => this.isProcessAvailable(() => new BlurXTerminator) },
-            { name: "GraXpert deconvolution", ai: true, external: true, param: this.par.use_graxpert_deconvolution, available: () => this.isGraXpertAvailable() },
             { name: "MultiscaleLinearTransform", param: this.par.use_mlt_sharpening, available: () => true }
       ]);
 }
@@ -17898,7 +17644,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
                    */
                    if (this.par.skip_sharpening.val) {
                          console.writeln("No sharpening on " + LRGB_processed_HT_id);
-                   } else if (this.par.use_blurxterminator.val || this.par.use_graxpert_deconvolution.val) {
+                   } else if (this.par.use_blurxterminator.val) {
                         /* We have already applied BlurXTerminator on linear image. */
                   } else {
                          this.runMultiscaleLinearTransformSharpen(

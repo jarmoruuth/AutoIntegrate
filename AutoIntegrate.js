@@ -98,7 +98,7 @@ Steps with LRGB files
    mask named AutoMask. The L image itself stays linear.
 4. Optionally gradient correction in run on L image. <lGC>
 5. With option Channel image or Combined image noise reduction is run on L image.
-6. Optionally BlurXTerminator or GraXpert deconvolution is run on L image.
+6. Optionally BlurXTerminator deconvolution is run on L image.
 7. Noise reduction is run on L image using a mask. With the default option Auto this is
    done here, after deconvolution and while the image is still linear.
 8. HistogramTransform is run on L image. <lHT> With option Non-linear image noise reduction
@@ -113,7 +113,7 @@ Steps with LRGB files
 13. Optionally gradient correction is run on RGB image. <rgbGC>
 14. Color calibration is run on RGB image. Optionally
     BackgroundNeutralization is run before color calibration
-15. Optionally BlurXTerminator or GraXpert deconvolution is run on RGB image.
+15. Optionally BlurXTerminator deconvolution is run on RGB image.
 16. Noise reduction is run on RGB image. With the default option Auto this is done here, 
     after deconvolution and while the image is still linear.
 17. Optionally a slight CurvesTransformation is run on RGB image to increase saturation.
@@ -136,7 +136,7 @@ Steps with color files
 4. Color calibration is run on RGB image. Optionally
    BackgroundNeutralization is run before color calibration
 5. A mask is created from an extracted and stretched luminance channel.
-6. Optionally BlurXTerminator or GraXpert deconvolution is run on RGB image.
+6. Optionally BlurXTerminator deconvolution is run on RGB image.
 7. MultiscaleLinearTransform is run on color RGB image to reduce noise. With the default
    option Auto this is done here, after deconvolution and while the image is still linear.
    Mask is used to target noise reduction more on the background.

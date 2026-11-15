@@ -153,7 +153,7 @@ GROUPS = [
     ('integration',  'Image integration and pixel rejection',
      'ImageIntegration, normalization, rejection algorithms and FastIntegration.'),
     ('gradient',     'Gradient correction',
-     'When gradient correction is run, and the settings for GC, ABE, DBE, MGC and GraXpert.'),
+     'When gradient correction is run, and the settings for GC, ABE, DBE and MGC.'),
     ('colorcal',     'Color calibration and plate solving',
      'ColorCalibration, SPCC, and the image solver and target metadata they use.'),
     ('stretch',      'Stretching: linear to non-linear',
@@ -161,7 +161,7 @@ GROUPS = [
     ('noise',        'Noise reduction',
      'When noise reduction is applied and the settings of each noise reduction tool.'),
     ('sharpen',      'Sharpening and deconvolution',
-     'BlurXTerminator, GraXpert deconvolution and generic sharpening.'),
+     'BlurXTerminator and generic sharpening.'),
     ('stars',        'Star removal, star images and masks',
      'Removing stars, creating separate star images and the masks used in processing.'),
     ('narrowband',   'Narrowband palettes and mapping',
@@ -231,10 +231,8 @@ RULES = [
      r'|winsorised_cutoff|linearfit_|ESD_|large_scale_pixel_rejection|use_fastintegration'
      r'|fastintegration_)', 'integration'),
     (r'^(GC_|use_GC_|gc_|mgc_|ABE_|dbe_|use_abe|use_dbe|use_multiscalegradientcorrection|use_gradientcorrection'
-     r'|use_graxpert$|graxpert_(path|correction|smoothing)|smoothbackground$)', 'gradient'),
-    (r'^(use_graxpert_denoise|graxpert_denoise_)', 'noise'),
-    (r'^(use_graxpert_deconvolution|graxpert_deconvolution_|graxpert_median_psf'
-     r'|use_blurxterminator|bxt_|skip_sharpening|use_mlt_sharpening)', 'sharpen'),
+     r'|smoothbackground$)', 'gradient'),
+    (r'^(use_blurxterminator|bxt_|skip_sharpening|use_mlt_sharpening)', 'sharpen'),
     (r'^(skip_color_calibration|skip_auto_background|use_spcc|auto_spcc|spcc_|use_background_neutralization'
      r'|color_calibration_|solve_image|target_)', 'colorcal'),
     (r'^(image_stretching|stretching_sky_analysis|STF_targetBackground|STF_shadowsClipping|MaskedStretch_|Arcsinh_|MAS_|veralux_'
@@ -289,7 +287,7 @@ TAGINFO = {
     'mono':       ('Mono / LRGB', 'Applies to mono data with separate filter channels.'),
     'tool':       ('External tool',
                    'Needs a separate PixInsight process or program: BlurXTerminator, '
-                   'NoiseXTerminator, StarXTerminator, StarNet2, DeepSNR or GraXpert.'),
+                   'NoiseXTerminator, StarXTerminator, StarNet2 or DeepSNR.'),
 }
 TAG_ORDER = ['processing', 'interface', 'color', 'osc', 'narrowband', 'mono', 'tool']
 
@@ -299,7 +297,7 @@ TAG_ORDER = ['processing', 'interface', 'color', 'osc', 'narrowband', 'mono', 't
 #
 # The external tool tag is recognized from the option name.
 TOOL_RE = re.compile(r'(blurxterminator|^bxt_|noisexterminator|^nxt_|starxterminator|starnet2'
-                     r'|deepsnr|graxpert)')
+                     r'|deepsnr)')
 
 
 # ---------------------------------------------------------------------------
