@@ -3,7 +3,7 @@
 // ****************************************************************************
 
 #engine v8
-#feature-id    AutoIntegrate  > Image Stretching
+#feature-id    ImageStretching : AutoIntegrate  > Image Stretching
 #feature-info  Image Stretching using AutoIntegrate tools.
 
 #ifndef NO_SOLVER_LIBRARY

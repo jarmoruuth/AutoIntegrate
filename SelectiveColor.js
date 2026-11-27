@@ -3,7 +3,7 @@
 // ****************************************************************************
 
 #engine v8
-#feature-id    AutoIntegrate  > Selective Color
+#feature-id    SelectiveColor : AutoIntegrate  > Selective Color
 #feature-info  Selective Color adjustments using AutoIntegrate tools.
 
 #ifndef NO_SOLVER_LIBRARY

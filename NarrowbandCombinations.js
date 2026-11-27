@@ -3,7 +3,7 @@
 // ****************************************************************************
 
 #engine v8
-#feature-id    AutoIntegrate  > Narrowband Combinations
+#feature-id    NarrowbandCombinations : AutoIntegrate  > Narrowband Combinations
 #feature-info  Narrowband Combinations using AutoIntegrate tools.
 
 #ifndef NO_SOLVER_LIBRARY

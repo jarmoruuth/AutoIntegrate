@@ -3,7 +3,7 @@
 // ****************************************************************************
 
 #engine v8
-#feature-id    AutoIntegrate  > Image Enhancements
+#feature-id    ImageEnhancements : AutoIntegrate  > Image Enhancements
 #feature-info  Image Enhancements using AutoIntegrate tools.
 
 #ifndef NO_SOLVER_LIBRARY

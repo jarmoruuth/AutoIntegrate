@@ -3,7 +3,7 @@
 // ****************************************************************************
 
 #engine v8
-#feature-id    AutoIntegrate  > Gradient Correction
+#feature-id    GradientCorrection : AutoIntegrate  > Gradient Correction
 #feature-info  Gradient Correction using AutoIntegrate tools.
 
 #ifndef NO_SOLVER_LIBRARY
