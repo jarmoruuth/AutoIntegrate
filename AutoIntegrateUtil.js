@@ -2582,13 +2582,14 @@ readJsonFile(fname, lights_only)
 {
       console.writeln("readJsonFile " + fname + " lights_only " + lights_only);
 
-      var jsonFile = File.openFileForReading(fname);
-      if (!jsonFile.isOpen) {
+      if (!File.exists(fname)) {
             console.criticalln("Could not open file " + fname);
             return null;
       }
-      var jsonStr = jsonFile.read(DataType.ByteArray, jsonFile.size);
-      jsonFile.close();
+      // Read as UTF-8 text. Reading a ByteArray and passing it to JSON.parse
+      // converts bytes one by one, so non-ASCII characters in file names
+      // (like ° in "Temp -9.50°C") become garbled and files are not found.
+      var jsonStr = File.readTextFile(fname);
 
       var saveInfo = JSON.parse(jsonStr);
       if (saveInfo == null) {
