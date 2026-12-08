@@ -129,7 +129,9 @@ grouping rule in `GenerateOptionsPage.py`.
 ## Dependencies
 
 - PixInsight application with PJSR support
-- ImageSolver script (must be in `../AdP` directory relative to AutoIntegrate)
+- PixInsight 1.9.6 build 1723 or newer: the ImageSolver engine is included from the PJSR library
+  `<pjsr/astrometry/ImageSolverEngine.js>`. Only `<pjsr/...>` includes stay outside the code
+  signature, so do not include other PixInsight scripts (ImageSolverDialog, AnnotateImage)
 
 ## Key Configuration Objects
 

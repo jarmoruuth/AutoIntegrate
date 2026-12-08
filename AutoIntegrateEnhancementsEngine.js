@@ -1694,36 +1694,6 @@ enhancementsNarrowbandMappingRGB(imgWin, source_palette_name, target_palette_nam
       this.runEnhancementsNarrowbandMappingRGB(imgWin, source_palette_name, target_palette);
 }
 
-enhancementsAnnotateImage(enhancementsWin, apply_directly)
-{
-      this.addEnhancementsStep("Annotate image " + enhancementsWin.mainView.id);
-
-      let annotationengine = new AnnotationEngine;
-      annotationengine.Init(enhancementsWin);
-      annotationengine.graphicsScale = this.par.enhancements_annotate_image_scale.val;
-      if (apply_directly) {
-            annotationengine.outputMode = Output_Overlay;
-      }
-      try {
-            annotationengine.Render();
-      } catch (ex) {
-            this.util.throwFatalError( "*** Annotate image error: " + ex.toString() );
-      }
-
-      var annotatedImgWin = this.util.findWindow(enhancementsWin.mainView.id + "_Annotated");
-      
-      if (apply_directly) {
-            enhancementsWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-            var bitmap = this.util.getWindowBitmap(annotatedImgWin);
-            enhancementsWin.mainView.image.blend(bitmap);
-            enhancementsWin.mainView.endProcess();
-            this.util.closeOneWindow(annotatedImgWin);
-            bitmap.clear();
-      }
-
-      return annotatedImgWin;
-}
-
 enhancementsAddSignature(enhancementsWin)
 {
       this.addEnhancementsStep("Add signature " + this.par.enhancements_signature_path.val + " to image " + enhancementsWin.mainView.id);
@@ -2140,16 +2110,6 @@ enhancementsProcessing(parent, id, apply_directly)
             this.addEnhancementsStep("Image solver");
             this.engine.imageSolver.runImageSolver(enhancementsWin.mainView.id);
             this.enhancementsOptionCompleted(this.par.enhancements_solve_image);
-      }
-      if (this.par.enhancements_annotate_image.val) {
-            this.addEnhancementsStep("Annotate image");
-            let autoIntegrateAnnotateImage = new AutoIntegrateAnnotateImage(this.util, this.engine);
-            let annotatedImgWin = autoIntegrateAnnotateImage.annotateImage(enhancementsWin, apply_directly);
-            if (!apply_directly) {
-                  // There is a new window with the annotated image
-                  enhancementsWin = annotatedImgWin;
-            }
-            this.enhancementsOptionCompleted(this.par.enhancements_annotate_image);
       }
       if (this.par.enhancements_signature.val) {
             this.addEnhancementsStep("Add signature");

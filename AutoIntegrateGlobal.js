@@ -28,8 +28,8 @@ super();
 
 /* Following variables are AUTOMATICALLY PROCESSED so do not change format.
  */
-this.autointegrate_version = "AutoIntegrate v1.89.1";       // Version, also updated into updates.xri
-this.autointegrate_info = "CodeSign";                       // For updates.xri
+this.autointegrate_version = "AutoIntegrate v1.90.0 test1";       // Version, also updated into updates.xri
+this.autointegrate_info = "Build 1023";                     // For updates.xri
 
 this.autointegrate_version_info = [
         "Changes since the previous version:",
@@ -592,7 +592,6 @@ this.par = {
       target_binning: { val: 'Auto', def: 'Auto', name : "Target binning", type : 'S' }, 
       target_drizzle: { val: 'Auto', def: 'Auto', name : "Target drizzle", type : 'S' }, 
       target_forcesolve: { val: false, def: false, name : "Target force solve", type : 'B' }, 
-      target_interactivesolve: { val: false, def: false, name : "Target interactive solve", type : 'B' }, 
       spcc_detection_scales: { val: 5, def: 5, name : "SPCC detection scales", type : 'I', applies : "color" }, 
       spcc_noise_scales: { val: 1, def: 1, name : "SPCC noise scales", type : 'I', applies : "color" }, 
       spcc_min_struct_size: { val: 0, def: 0, name : "SPCC min struct size", type : 'I', applies : "color" }, 
@@ -734,8 +733,6 @@ this.par = {
       enhancements_rotate_degrees: { val: '180', def: '180', name : "Enh rotate degrees", type : 'S', oldname: "Extra rotate degrees" },
       enhancements_color_calibration: { val: false, def: false, name : "Enh color calibration", type : 'B', oldname: "Extra color calibration", applies : "color" },
       enhancements_solve_image: { val: false, def: false, name : "Enh solve image", type : 'B', oldname: "Extra solve image" },
-      enhancements_annotate_image: { val: false, def: false, name : "Enh annotate image", type : 'B', oldname: "Extra annotate image" },
-      enhancements_annotate_image_scale: { val: 4, def: 4, name : "Enh annotate image scale", type : 'B', oldname: "Extra annotate image scale" },
       enhancements_ha_mapping: { val: false, def: false, name : "Enh ha mapping", type : 'B', oldname: "Extra ha mapping", applies : "narrowband" },
       enhancements_highlight_color: { val: false, def: false, name : "Enh highlight color", type : 'B', applies : "color" },
 

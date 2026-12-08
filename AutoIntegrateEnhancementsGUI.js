@@ -1545,14 +1545,6 @@ createEnhancementsControls(parent)
             }
       };
 
-      this.enhancements_annotate_image_CheckBox = this.guitools.newCheckBox(parent, "Annotate", this.par.enhancements_annotate_image, 
-            "<p>Use AnnotateImage script to annotate image.</p>" + 
-            "<p>Note that image must have a correct astrometric solution embedded for annotate to work. " + 
-            "When using SPCC color calibration astrometric solution is automatically added.</p>" +
-            "<p>When used with the Run or AutoContinue button a new image with _Annotated postfix is created.</p>");
-      this.enhancements_annotate_scale_SpinBox = this.guitools.newSpinBox(parent, this.par.enhancements_annotate_image_scale, 1, 8, 
-            "<p>Graphics scale for AnnotateImage script.</p>");
-
 #endif // AUTOINTEGRATE_STANDALONE
 
       this.enhancementsSetClippedPixelsSizer = this.guitools.createClippedSizer(parent, this.preview_control);
@@ -1735,8 +1727,6 @@ createEnhancementsControls(parent)
 #ifndef AUTOINTEGRATE_STANDALONE
       this.enhancementsImageOptionsSizer11.add( this.enhancements_solve_image_CheckBox );
       this.enhancementsImageOptionsSizer11.add( this.enhancements_solve_image_Button );
-      this.enhancementsImageOptionsSizer11.add( this.enhancements_annotate_image_CheckBox );
-      this.enhancementsImageOptionsSizer11.add( this.enhancements_annotate_scale_SpinBox );
 #endif // AUTOINTEGRATE_STANDALONE
       this.enhancementsImageOptionsSizer11.addStretch();
 

@@ -2388,7 +2388,6 @@ is_non_starless_option()
              this.par.enhancements_color_calibration.val ||
              this.par.enhancements_ha_mapping.val ||
              this.par.enhancements_solve_image.val ||
-             this.par.enhancements_annotate_image.val ||
              this.par.enhancements_signature.val ||
              this.par.enhancements_rotate.val ||
              this.par.enhancements_fix_star_cores.val ||

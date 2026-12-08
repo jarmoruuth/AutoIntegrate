@@ -5500,7 +5500,7 @@ AutoIntegrateDialog()
       this.auto_spcc_CheckBox = this.guitools.newCheckBox(this, "Auto", this.par.auto_spcc,
             "<p>Use SPCC automatically for color calibration of RGB data when <i>Color calibration using SPCC</i> is not checked.</p>" +
             "<p>SPCC is not used with narrowband data.</p>" +
-            "<p>If image solving or SPCC fails, for example when the Gaia DR3/SP database needed by SPCC is not installed, " +
+            "<p>If image solving or SPCC fails, for example when the Gaia DR4/SP or DR3/SP database needed by SPCC is not installed, " +
             "ColorCalibration is used instead. The decision is shown in the Auto decisions " +
             "list at the end of processing.</p>" +
             "<p>When <i>Color calibration using SPCC</i> is checked, SPCC is always used and a failure stops the processing.</p>");
@@ -6485,8 +6485,6 @@ AutoIntegrateDialog()
       this.targetForceSolveCheckBox = this.guitools.newCheckBox(this, "Force solve", this.par.target_forcesolve, 
                                                       "<p>Force solving images even if it already solved.</p>" +
                                                       "<p>Can be useful for example when using old data with a newer SPCC version.</p>");
-      this.targetInteractiveSolveCheckBox = this.guitools.newCheckBox(this, "Interactive solve", this.par.target_interactivesolve, 
-                                                      "<p>Try solving the image interactively using image solver dialog.</p>");
       
       this.imageSolvingGroupBoxSizer1 = new HorizontalSizer;
       // this.imageSolvingGroupBoxSizer1.margin = 6;
@@ -6497,7 +6495,6 @@ AutoIntegrateDialog()
       this.imageSolvingGroupBoxSizer1.add( this.targetRaDecEdit );
       this.imageSolvingGroupBoxSizer1.add( this.findTargetCoordinatesButton );
       this.imageSolvingGroupBoxSizer1.add( this.targetForceSolveCheckBox );
-      this.imageSolvingGroupBoxSizer1.add( this.targetInteractiveSolveCheckBox );
       this.imageSolvingGroupBoxSizer1.addStretch();
 
       this.imageSolvingGroupBoxSizer2 = new HorizontalSizer;
@@ -9234,7 +9231,7 @@ getProcessingSettingsSteps = () => {
             description: "<p>You can use SpectrophotometricColorCalibration (SPCC) for color calibration. " +
                          "It is the recommended method for color calibration.</p>" +
                          "<p>Note that SPCC should be used only for RGB images and " +
-                         "you need to download Gaia DR3/SP Catalogs.</p>",
+                         "you need to download the Gaia DR4/SP (or older DR3/SP) catalogs.</p>",
             target: this.use_spcc_CheckBox,
             tooltipPosition: "center"
         },

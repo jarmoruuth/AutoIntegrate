@@ -87,7 +87,6 @@ by Pleiades Astrophoto and its contributors (https://pixinsight.com/).
 
 #include "AutoIntegrateVeraLuxHMS.js"
 #include "AutoIntegrateImageSolver.js"
-#include "AutoIntegrateAnnotateImage.js"
 #include "AutoIntegrateEnhancementsEngine.js"
 #include "AutoIntegrateSPCCFilters.js"
 
@@ -8429,7 +8428,7 @@ runSpectrophotometricFluxCalibration(win)
       P.broadbandIntegrationStepSize = 0.50;
       P.narrowbandIntegrationSteps = 10;
       P.rejectionLimit = 0.30;
-      P.catalogId = "GaiaDR3SP";
+      // catalogId not set: the process default uses the most recent installed Gaia /SP release (DR4/SP, else DR3/SP)
       P.minMagnitude = 0.00;
       P.limitMagnitude = 12.00;
       P.autoLimitMagnitude = true;
@@ -11663,7 +11662,7 @@ runSPCC(imgWin, phase)
             P.blueFilterBandwidth = this.spcc_params.bandhwidths[2];         // 3.0;
             P.broadbandIntegrationStepSize = 0.50;
             P.narrowbandIntegrationSteps = 10;
-            P.catalogId = "GaiaDR3SP";
+            // catalogId not set: the process default uses the most recent installed Gaia /SP release (DR4/SP, else DR3/SP)
             if (this.par.spcc_limit_magnitude.val.toUpperCase() == 'AUTO') {
                   console.writeln("SpectrophotometricColorCalibration using Auto limit magnitude.");
                   P.limitMagnitude = 12.00;
@@ -16848,7 +16847,7 @@ isAutoSPCC()
 // Auto SPCC. If SPCC is not selected by the user, use SPCC for RGB data.
 // Not used with narrowband data. Must be called after channel mapping when we
 // know if we process narrowband data. If image solving or SPCC fails, for example
-// when the Gaia DR3/SP database is not installed, ColorCalibration is used instead.
+// when no Gaia DR4/SP or DR3/SP database is installed, ColorCalibration is used instead.
 // In test mode Auto SPCC is not used so test results do not depend on the
 // installed database. SPCC can still be selected explicitly.
 resolveAutoSPCC()

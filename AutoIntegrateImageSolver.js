@@ -15,12 +15,17 @@ by Pleiades Astrophoto and its contributors (https://pixinsight.com/).
 
 #ifndef NO_SOLVER_LIBRARY
 
-/* Settings to ImageSolver script. This is copied from WBPP script. */
-#define USE_SOLVER_LIBRARY true
+/* ImageSolver engine is a PJSR library since PixInsight 1.9.6.1723. It has
+ * its own signature, so it is not part of the code signed for AutoIntegrate.
+ * The library needs SETTINGS_MODULE and TITLE.
+ */
 #define SETTINGS_MODULE "AutoIntegrateSolver"
-#define STAR_CSV_FILE   File.systemTempDirectory + "/stars.csv"
+#ifndef TITLE
+#define TITLE "AutoIntegrate"
+#endif
 
-#include "../ImageSolver/ImageSolver.js"
+#include <pjsr/astrometry/ImageSolverEngine.js>
+#include <pjsr/astrometry/SearchCoordinatesDialog.js>
 
 #endif // NO_SOLVER_LIBRARY
 
@@ -36,6 +41,8 @@ constructor(global, util, flowchart, engine) {
 
       this.solved_imageId = null;           // successfully solved image, used to copy astrometric solution
       this.current_telescope_name = "";
+      this.blind_solver_available = false;  // set by runImageSolverEx
+      this.last_solve_error = "";           // set by runImageSolverEx
 
       this.telescope_info = [
             [ 'AUS-2-CMOS', 382, 3.76 ],
@@ -169,9 +176,9 @@ imageIsAlreadySolved(imgWin)
       return imgWin.astrometricSolutionSummary().length > 0;
 }
 
-runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
+runImageSolverEx(id, use_defaults, xpixsz_multiplier)
 {
-      console.writeln("runImageSolverEx: image " + id + ", use default info " + use_defaults + ", use dialog " + use_dialog);
+      console.writeln("runImageSolverEx: image " + id + ", use default info " + use_defaults);
       this.engine.checkCancel();
 
       var imgWin = ImageWindow.windowById(id);
@@ -208,8 +215,15 @@ runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
 
       try {
             solver = new ImageSolver();
+            solver.interactive = false;     // no dialogs during processing
 
             solver.initialize(imgWin);
+
+            // Blind solver is used when the image has no trusted coordinates and scale,
+            // or when the alignment fails. It needs an astrometric index file in Gaia preferences.
+            this.blind_solver_available = solver.solverCfg.blindSolver != BlindSolverMode.Disabled
+                                          && solver.astrometricIndexFilePath().length > 0;
+            console.writeln("Blind solver available: " + this.blind_solver_available);
 
             if (!this.current_telescope_name || this.current_telescope_name == "") {
                   this.findCurrentTelescope(imgWin);
@@ -254,6 +268,7 @@ runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
                   }
                   solver.metadata.ra = parseFloat(radec[0]) * 15;
                   solver.metadata.dec = parseFloat(radec[1]);
+                  solver.userSeed.coordinates = true;     // trusted by the blind solver
                   console.writeln("Using user given coordinates RA DEC: " + solver.metadata.ra + " " + solver.metadata.dec);
             } else {
                   console.writeln("Using image metadata coordinates RA DEC: " + solver.metadata.ra + " " + solver.metadata.dec);
@@ -337,6 +352,9 @@ runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
                   console.writeln("Using adjusted pixel size: " + solver.metadata.xpixsz + " (multiplier " + xpixsz_multiplier + ")");
                   metadata_changed = true;
             }
+            if (this.par.target_focal.val != '' && this.par.target_pixel_size.val != '') {
+                  solver.userSeed.scale = true;           // trusted by the blind solver
+            }
             if (solver.metadata.xpixsz && solver.metadata.focal && metadata_changed) {
                   solver.metadata.resolution = solver.metadata.xpixsz / solver.metadata.focal * 0.18 / Math.PI;
                   console.writeln("Using calculated resolution: " + solver.metadata.resolution);
@@ -346,25 +364,6 @@ runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
 
             this.printImageSolverMetadata(solver);
 
-            if (use_dialog) {
-                  //imgWin.show();
-                  //console.hide();
-                  imgWin.bringToFront();
-                  let dialog = new ImageSolverDialog( solver.solverCfg, solver.metadata, false /*showTargetImage*/ );
-                  succ = dialog.execute();
-                  if (0 && !this.global.console_hidden) {
-                        console.show();
-                  }
-                  if (!succ) {
-                        console.writeln("ImageSolver dialog cancelled");
-                        return false;
-                  }
-                  solver.solverCfg = dialog.solverCfg;
-                  solver.metadata = dialog.metadata;
-
-                  console.writeln("Image metadata from dialog:");
-                  this.printImageSolverMetadata(solver);
-            }
             /*
              * Solve image
              */
@@ -392,6 +391,7 @@ runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
             // Not an error yet, the caller may retry with different settings
             // and reports if solving finally fails
             console.warningln("runImageSolverEx: exception error, solveImage failed on image " + id + ": " + err.toString());
+            this.last_solve_error = err.toString();
             succ = false;
       }
       if (!succ) {
@@ -413,18 +413,31 @@ runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
 
 runImageSolverVariations(id)
 {
-      var solved = this.runImageSolverEx(id, true, false, 1);
+      this.blind_solver_available = false;
+      this.last_solve_error = "";
+      var solved = this.runImageSolverEx(id, true, 1);
+      if (!solved && this.last_solve_error.indexOf("Catalog error") != -1) {
+            // Retries with a different pixel size use the same catalog
+            console.writeln("runImageSolver: star catalog failed, no retries. Check the Gaia process database configuration.");
+            return false;
+      }
+      if (!solved && this.blind_solver_available) {
+            // In automatic blind solver mode an alignment failure was already retried with
+            // the blind solver which does not use the pixel size, retries would repeat it
+            console.writeln("runImageSolver: blind solver is available, no retries with a different pixel size");
+            return false;
+      }
       if (!solved) {
             console.writeln("runImageSolver: retrying with smaller xpixsz");
-            solved = this.runImageSolverEx(id, true, false, 0.5);
+            solved = this.runImageSolverEx(id, true, 0.5);
       }
       if (!solved) {
             console.writeln("runImageSolver: retrying with bigger xpixsz");
-            solved = this.runImageSolverEx(id, true, false, 2);
+            solved = this.runImageSolverEx(id, true, 2);
       }
       if (!solved) {
             console.writeln("runImageSolver: retrying with telescope info");
-            solved = this.runImageSolverEx(id, false, false, 1);
+            solved = this.runImageSolverEx(id, false, 1);
       }
       return solved;
 }
@@ -439,18 +452,6 @@ runImageSolver(id, fail_is_error = true)
             return true;
       }
       var solved = this.runImageSolverVariations(id);
-      if (!solved && this.par.target_interactivesolve.val && fail_is_error) {
-            do {
-                  solved = this.runImageSolverEx(id, true, true, 1);
-                  if (!solved) {
-                        var txt = "ImageSolver failed. Do you want to retry?";
-                        var response = new MessageBox(txt, "AutoIntegrate", StdIcon_Question, StdButton.Yes, StdButton.No ).execute();
-                        if (response != StdButton.Yes) {
-                              break;
-                        }
-                  }
-            } while (!solved);
-      }
       if (!solved && node) {
             // Show in the flowchart that solving failed
             node.txt = "ImageSolver failed";

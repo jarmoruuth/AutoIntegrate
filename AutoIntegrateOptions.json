@@ -923,7 +923,7 @@
     {
      "kind": "checkbox",
      "label": "Auto",
-     "tooltip": "<p>Use SPCC automatically for color calibration of RGB data when <i>Color calibration using SPCC</i> is not checked.</p><p>SPCC is not used with narrowband data.</p><p>If image solving or SPCC fails, for example when the Gaia DR3/SP database needed by SPCC is not installed, ColorCalibration is used instead. The decision is shown in the Auto decisions list at the end of processing.</p><p>When <i>Color calibration using SPCC</i> is checked, SPCC is always used and a failure stops the processing.</p>",
+     "tooltip": "<p>Use SPCC automatically for color calibration of RGB data when <i>Color calibration using SPCC</i> is not checked.</p><p>SPCC is not used with narrowband data.</p><p>If image solving or SPCC fails, for example when the Gaia DR4/SP or DR3/SP database needed by SPCC is not installed, ColorCalibration is used instead. The decision is shown in the Auto decisions list at the end of processing.</p><p>When <i>Color calibration using SPCC</i> is checked, SPCC is always used and a failure stops the processing.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -943,7 +943,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Auto",
-   "tooltip": "<p>Use SPCC automatically for color calibration of RGB data when <i>Color calibration using SPCC</i> is not checked.</p><p>SPCC is not used with narrowband data.</p><p>If image solving or SPCC fails, for example when the Gaia DR3/SP database needed by SPCC is not installed, ColorCalibration is used instead. The decision is shown in the Auto decisions list at the end of processing.</p><p>When <i>Color calibration using SPCC</i> is checked, SPCC is always used and a failure stops the processing.</p>",
+   "tooltip": "<p>Use SPCC automatically for color calibration of RGB data when <i>Color calibration using SPCC</i> is not checked.</p><p>SPCC is not used with narrowband data.</p><p>If image solving or SPCC fails, for example when the Gaia DR4/SP or DR3/SP database needed by SPCC is not installed, ColorCalibration is used instead. The decision is shown in the Auto decisions list at the end of processing.</p><p>When <i>Color calibration using SPCC</i> is checked, SPCC is always used and a failure stops the processing.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -12372,42 +12372,6 @@
    "max": null
   },
   {
-   "key": "target_interactivesolve",
-   "name": "Target interactive solve",
-   "type": "B",
-   "def": false,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "checkbox",
-     "label": "Interactive solve",
-     "tooltip": "<p>Try solving the image interactively using image solver dialog.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Postprocessing",
-     "section": "Image solving",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Image solving"
-   ],
-   "in_gui": true,
-   "kind": "checkbox",
-   "label": "Interactive solve",
-   "tooltip": "<p>Try solving the image interactively using image solver dialog.</p>",
-   "values": null,
-   "min": null,
-   "max": null
-  },
-  {
    "key": "spcc_detection_scales",
    "name": "SPCC detection scales",
    "type": "I",
@@ -17454,78 +17418,6 @@
    "values": null,
    "min": null,
    "max": null
-  },
-  {
-   "key": "enhancements_annotate_image",
-   "name": "Enh annotate image",
-   "type": "B",
-   "def": false,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "checkbox",
-     "label": "Annotate",
-     "tooltip": "<p>Use AnnotateImage script to annotate image.</p><p>Note that image must have a correct astrometric solution embedded for annotate to work. When using SPCC color calibration astrometric solution is automatically added.</p><p>When used with the Run or AutoContinue button a new image with _Annotated postfix is created.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Enhancements",
-     "section": "Misc options",
-     "expert": false,
-     "located": true
-    }
-   ],
-   "expert": false,
-   "tabs": [
-    "Enhancements"
-   ],
-   "sections": [
-    "Misc options"
-   ],
-   "in_gui": true,
-   "kind": "checkbox",
-   "label": "Annotate",
-   "tooltip": "<p>Use AnnotateImage script to annotate image.</p><p>Note that image must have a correct astrometric solution embedded for annotate to work. When using SPCC color calibration astrometric solution is automatically added.</p><p>When used with the Run or AutoContinue button a new image with _Annotated postfix is created.</p>",
-   "values": null,
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "enhancements_annotate_image_scale",
-   "name": "Enh annotate image scale",
-   "type": "B",
-   "def": 4,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "integer",
-     "label": "",
-     "tooltip": "<p>Graphics scale for AnnotateImage script.</p>",
-     "values": null,
-     "min": 1,
-     "max": 8,
-     "tab": "Enhancements",
-     "section": "Misc options",
-     "expert": false,
-     "located": true
-    }
-   ],
-   "expert": false,
-   "tabs": [
-    "Enhancements"
-   ],
-   "sections": [
-    "Misc options"
-   ],
-   "in_gui": true,
-   "kind": "integer",
-   "label": "",
-   "tooltip": "<p>Graphics scale for AnnotateImage script.</p>",
-   "values": null,
-   "min": 1,
-   "max": 8
   },
   {
    "key": "enhancements_ha_mapping",
