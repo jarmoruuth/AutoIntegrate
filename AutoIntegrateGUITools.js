@@ -849,7 +849,8 @@ createImageToolsControl(parent)
                              "If the model file is not specified, it is asked when this option is selected.</p>",
                     onSelect: () => {
                         // Model file is required, ask for it if it is not set
-                        if (this.par.mldenoise_model_path.val == "" && !this.selectMLDenoiseModelFile()) {
+                        if (this.par.mldenoise_model_path.val == "" && !this.global.debug_mldenoise_ignore_model_path &&
+                            !this.selectMLDenoiseModelFile()) {
                               console.warningln("MLDenoise model file is not specified, MLDenoise is not used.");
                               return false;
                         }

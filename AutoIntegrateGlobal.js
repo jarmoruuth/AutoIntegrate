@@ -28,13 +28,12 @@ super();
 
 /* Following variables are AUTOMATICALLY PROCESSED so do not change format.
  */
-this.autointegrate_version = "AutoIntegrate v1.90.0 test1";       // Version, also updated into updates.xri
-this.autointegrate_info = "Build 1023";                     // For updates.xri
+this.autointegrate_version = "AutoIntegrate v1.90.1";       // Version, also updated into updates.xri
+this.autointegrate_info = "Build 1723";                     // For updates.xri
 
 this.autointegrate_version_info = [
         "Changes since the previous version:",
-        "- Added code signing of JavaScript files",
-        "- Fixed loading Json setup files with non-ASCII file names",
+        "- Changes for PixInsight build 1723"
   ];
 
 /* Interface version changes:
@@ -1056,6 +1055,7 @@ if (this.autointegrate_version.indexOf("test") > 0) {
 
 this.rootingArr = [];            // for rooting objects
 this.debug = false;              // true to enable debug output to console and additional debug checks
+this.debug_mldenoise_ignore_model_path = false;   // true to test MLDenoise without setting modelPath, set manually
 
 /* Functions
 this.getDirectoryInfo = getDirectoryInfo;

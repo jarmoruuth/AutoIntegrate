@@ -10295,18 +10295,23 @@ runMLDenoise(imgWin)
             return;
       }
 
-      console.writeln("Run MLDenoise using amount " + this.par.mldenoise_amount.val + " and model " + 
-                      (this.par.mldenoise_model_path.val == "" ? "default" : this.par.mldenoise_model_path.val));
+      var modelPath = this.global.debug_mldenoise_ignore_model_path ? "" : this.par.mldenoise_model_path.val;
+      if (this.global.debug_mldenoise_ignore_model_path) {
+            console.warningln("Debug: MLDenoise model path is ignored, modelPath is not set");
+      }
 
-      if (this.par.mldenoise_model_path.val != "" && !File.exists(this.par.mldenoise_model_path.val)) {
+      console.writeln("Run MLDenoise using amount " + this.par.mldenoise_amount.val + " and model " +
+                      (modelPath == "" ? "default" : modelPath));
+
+      if (modelPath != "" && !File.exists(modelPath)) {
             this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
-            this.util.throwFatalError("MLDenoise model file does not exist: " + this.par.mldenoise_model_path.val);
+            this.util.throwFatalError("MLDenoise model file does not exist: " + modelPath);
       }
 
       try {
             var P = new MLDenoise;
-            if (this.par.mldenoise_model_path.val != "") {
-                  P.modelPath = this.par.mldenoise_model_path.val;
+            if (modelPath != "") {
+                  P.modelPath = modelPath;
             }
             P.amount = this.par.mldenoise_amount.val;
             if (this.par.mldenoise_high_precision.val) {
@@ -10331,7 +10336,7 @@ runMLDenoise(imgWin)
             console.criticalln("MLDenoise failed");
             console.criticalln(err);
             console.criticalln("Maybe MLDenoise is not available in this PixInsight version, MLDenoise model path is incorrect, AI is missing or platform is not supported");
-            if (this.par.mldenoise_model_path.val == "") {
+            if (modelPath == "") {
                   console.criticalln("MLDenoise model path is empty");
             }
             this.util.throwFatalError("MLDenoise failed. ");
@@ -16806,7 +16811,8 @@ resolveAutoTools()
       ]);
       this.resolveAutoTool("noise removal", [
             { name: "MLDenoise", ai: true, param: this.par.use_mldenoise,
-              available: () => this.par.mldenoise_model_path.val != "" && File.exists(this.par.mldenoise_model_path.val) &&
+              available: () => (this.global.debug_mldenoise_ignore_model_path ||
+                                this.par.mldenoise_model_path.val != "" && File.exists(this.par.mldenoise_model_path.val)) &&
                                this.isProcessAvailable(() => new MLDenoise) },
             { name: "NoiseXTerminator", ai: true, external: true, param: this.par.use_noisexterminator, available: () => this.isProcessAvailable(() => new NoiseXTerminator) },
             { name: "DeepSNR", ai: true, external: true, param: this.par.use_deepsnr, available: () => this.isProcessAvailable(() => new DeepSNR) },
@@ -17205,7 +17211,7 @@ check_available_processes()
                   this.par.use_mldenoise.val = false;
             }
             if (this.par.use_mldenoise.val) {
-                  if (this.par.mldenoise_model_path.val == "") {
+                  if (this.par.mldenoise_model_path.val == "" && !this.global.debug_mldenoise_ignore_model_path) {
                         this.util.throwFatalError("MLDenoise model path is not specified, set the model file in the Tools / MLDenoise section");
                   }
             }
