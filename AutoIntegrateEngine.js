@@ -10321,7 +10321,7 @@ runNoiseXTerminator(imgWin)
             P.overlap = this.par.nxt_tile_overlap.val;
 
             /*
-            2026-09-08: Default settings for NoiseXTerminator
+            2026-12-10: Default settings for NoiseXTerminator in RC Astro Suite 2.7
             var P = new NoiseXTerminator;
             P.ml_version = 0;
             P.denoise = 0.90;
@@ -10335,23 +10335,10 @@ runNoiseXTerminator(imgWin)
             P.denoise_intensity_low_freq = 0.90;
             P.denoise_color_high_freq = 0.90;
             P.denoise_color_low_freq = 0.90;
-            P.frequency_scale = 5.0;
+            P.frequency_scale = 25.0;
             P.iterations = 2;
             P.detail = 0.15;
             P.overlap = 0.20;
-
-            All new settings:
-            var P = new NoiseXTerminator;
-            P.ai_file = "NoiseXTerminator.3.pb";
-            P.enable_color_separation = false;
-            P.enable_frequency_separation = false;
-            P.denoise = 0.90;             // Both: Denoise HF Intensity, Freq: Denoise HF, Color: Denoise Intensity, Default: Denoise     this.par.nxt_denoise.val
-            P.denoise_color = 0.90;       // Both: Denoise HF color                        Color: Denoise Color                           this.par.nxt_denoise_color.val
-            P.denoise_lf = 0.9;           // Both: Denoise LF Intensity  Freq: Denoise LF                                                 this.par.nxt_denoise_lf.val
-            P.denoise_lf_color = 0.9;     // Both: Denoise LF color                                                                       this.par.nxt_denoise_lf_color.val
-            P.frequency_scale = 5.0;
-            P.iterations = 2;
-            P.detail = 0.15;
             */
       } catch(err) {
             this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
