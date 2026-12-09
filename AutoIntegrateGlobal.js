@@ -28,12 +28,13 @@ super();
 
 /* Following variables are AUTOMATICALLY PROCESSED so do not change format.
  */
-this.autointegrate_version = "AutoIntegrate v1.90.1";       // Version, also updated into updates.xri
-this.autointegrate_info = "Build 1723";                     // For updates.xri
+this.autointegrate_version = "AutoIntegrate v1.90.2";       // Version, also updated into updates.xri
+this.autointegrate_info = "MLStarExtraction";               // For updates.xri
 
 this.autointegrate_version_info = [
         "Changes since the previous version:",
-        "- Changes for PixInsight build 1723"
+        "- Changes for PixInsight build 1723",
+        "- Added MLStarExtraction support"
   ];
 
 /* Interface version changes:
@@ -355,10 +356,17 @@ this.par = {
       mldenoise_amount: { val: 0.90, def: 0.90, name : "MLDenoise amount", type : 'R' },
       mldenoise_high_precision: { val: false, def: false, name : "MLDenoise high precision", type : 'B' },
       mldenoise_local_support: { val: false, def: false, name : "MLDenoise local support", type : 'B' },
-      
+      mldenoise_gpu_sessions: { val: 2, def: 2, name : "MLDenoise GPU sessions", type : 'I' },
+
+      mlstarextraction_model_path: { val: "", def: "", name : "MLStarExtraction model path", type : 'S', skip_reset: true },
+      mlstarextraction_noise: { val: 1.00, def: 1.00, name : "MLStarExtraction noise", type : 'R' },
+      mlstarextraction_high_precision: { val: false, def: false, name : "MLStarExtraction high precision", type : 'B' },
+      mlstarextraction_gpu_sessions: { val: 2, def: 2, name : "MLStarExtraction GPU sessions", type : 'I' },
+
       use_noisexterminator: { val: false, def: false, name : "Use NoiseXTerminator", type : 'B' },
       use_mldenoise: { val: false, def: false, name : "Use MLDenoise", type : 'B' },
       use_starnet2: { val: false, def: false, name : "Use StarNet2", type : 'B' },
+      use_mlstarextraction: { val: false, def: false, name : "Use MLStarExtraction", type : 'B' },
       use_deepsnr: { val: false, def: false, name : "Use DeepSNR", type : 'B' },
       use_mlt_noise_reduction: { val: false, def: false, name : "Use MultiscaleLinearTransform noise reduction", type : 'B' },
       use_mlt_sharpening: { val: false, def: false, name : "Use MultiscaleLinearTransform sharpening", type : 'B' },
@@ -498,7 +506,6 @@ this.par = {
       dbe_weight_mode : { val: 'Balanced', def: 'Balanced', name : "DBE weight mode", type : 'S' },
       dbe_edge_weight : { val: 'Neutral', def: 'Neutral', name : "DBE edge weight", type : 'S' },
 
-      starxterminator_ai_model: { val: "", def: "", name : "StarXTerminator AI model", type : 'S', skip_reset: true },
       starxterminator_large_overlap: { val: false, def: false, name : "StarXTerminator large overlap", type : 'B' },
       crop_tolerance: { val: 2, def: 2, name : "Crop tolerance", type : 'I' },
       crop_use_rejection_low: { val: true, def: true, name : "Crop use rejection low", type : 'B' },
@@ -1055,7 +1062,7 @@ if (this.autointegrate_version.indexOf("test") > 0) {
 
 this.rootingArr = [];            // for rooting objects
 this.debug = false;              // true to enable debug output to console and additional debug checks
-this.debug_mldenoise_ignore_model_path = false;   // true to test MLDenoise without setting modelPath, set manually
+this.debug_ml_ignore_model_path = false;   // true to test MLDenoise and MLStarExtraction without setting modelPath, set manually
 
 /* Functions
 this.getDirectoryInfo = getDirectoryInfo;

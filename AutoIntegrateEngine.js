@@ -5933,13 +5933,8 @@ createNewStarXTerminator(star_mask, linear_data, from_lights, use_unscreen)
             console.writeln("createNewStarXTerminator, linear_data " + linear_data + ", star_mask "+ star_mask + ", use_unscreen " + use_unscreen);
             var P = new StarXTerminator;
             // P.linear = linear_data;    Not needed in v2.0.0
-            P.stars = star_mask;
-            if (this.par.starxterminator_ai_model.val != "") {
-                  console.writeln("createNewStarXTerminator, AI model " + this.par.starxterminator_ai_model.val);
-                  P.ai_file = this.par.starxterminator_ai_model.val;
-            } else {
-                  console.writeln("createNewStarXTerminator, using default AI model");
-            }
+            P.output_stars = star_mask;
+            // AI model is selected by StarXTerminator
             if (this.par.starxterminator_large_overlap.val) {
                   console.writeln("createNewStarXTerminator, large overlap");
                   P.overlap = 0.50;
@@ -5988,15 +5983,101 @@ createNewStarNet2(star_mask, from_lights, use_unscreen)
       return P;
 }
 
+// Model path for built-in ML processes like MLDenoise and MLStarExtraction. Returns
+// an empty string if the path is ignored for debugging, then the process default is used.
+getMLModelPath(process_name, param)
+{
+      if (this.global.debug_ml_ignore_model_path) {
+            console.warningln("Debug: " + process_name + " model path is ignored, modelPath is not set");
+            return "";
+      }
+      if (param.val != "" && !File.exists(param.val)) {
+            this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
+            this.util.throwFatalError(process_name + " model file does not exist: " + param.val);
+      }
+      return param.val;
+}
+
+// Number of concurrent GPU inference sessions for a built-in ML process.
+// Fewer sessions use less GPU memory.
+setMLGPUSessions(P, process_name, sessions)
+{
+      if (P.gpuSessions !== undefined) {
+            console.writeln(process_name + " using " + sessions + " GPU sessions");
+            P.gpuSessions = sessions;
+      } else {
+            console.writeln(process_name + " has no GPU sessions parameter");
+      }
+}
+
+// Do not keep the inference session cached after a built-in ML process. A cached
+// session keeps GPU memory reserved, and on GPUs with little memory the next ML
+// process, BlurXTerminator or ImageSolver then fails or falls back to CPU.
+disableMLInferenceCache(P, process_name)
+{
+      if (P.useCache !== undefined) {
+            console.writeln(process_name + " inference cache disabled to free GPU memory after processing");
+            P.useCache = false;
+      } else {
+            console.writeln(process_name + " has no inference cache parameter");
+      }
+}
+
+// Returns true if model file is set for a built-in ML process, or model path is ignored for debugging
+isMLModelSet(param)
+{
+      return this.global.debug_ml_ignore_model_path || (param.val != "" && File.exists(param.val));
+}
+
+createNewMLStarExtraction(star_mask, linear_data)
+{
+      if (this.global.get_flowchart_data) {
+            return {};
+      }
+      var modelPath = this.getMLModelPath("MLStarExtraction", this.par.mlstarextraction_model_path);
+      try {
+            console.writeln("createNewMLStarExtraction, linear_data " + linear_data + ", star_mask " + star_mask +
+                            ", noise " + this.par.mlstarextraction_noise.val + ", model " + (modelPath == "" ? "default" : modelPath));
+            var P = new MLStarExtraction;
+            if (modelPath != "") {
+                  P.modelPath = modelPath;
+            }
+            P.noise = this.par.mlstarextraction_noise.val;
+            P.stars = star_mask;
+            if (this.par.mlstarextraction_high_precision.val) {
+                  if (MLStarExtraction.Precision_High === undefined) {
+                        this.util.addWarningStatus("MLStarExtraction high precision inference is not available in this PixInsight version");
+                  } else {
+                        console.writeln("MLStarExtraction using high precision inference");
+                        P.precision = MLStarExtraction.Precision_High;
+                  }
+            }
+            this.setMLGPUSessions(P, "MLStarExtraction", this.par.mlstarextraction_gpu_sessions.val);
+            this.disableMLInferenceCache(P, "MLStarExtraction");
+            // Other settings use the MLStarExtraction default values.
+      } catch(err) {
+            this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
+            console.criticalln("MLStarExtraction failed");
+            console.criticalln(err);
+            console.criticalln("Maybe MLStarExtraction is not available in this PixInsight version, MLStarExtraction model path is incorrect, AI is missing or platform is not supported");
+            if (modelPath == "") {
+                  console.criticalln("MLStarExtraction model path is empty");
+            }
+            this.util.throwFatalError("MLStarExtraction failed");
+      }
+      return P;
+}
+
 getStarMaskWin(imgWin, name)
 {
-      if (this.par.use_starxterminator.val) {
+      if (this.par.use_starxterminator.val || this.par.use_mlstarextraction.val) {
             var win_id = imgWin.mainView.id + "_stars";
             var win = this.util.findWindow(win_id);
             console.writeln("getStarMaskWin win_id " + win_id);
             if (win == null) {
                   this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-                  this.util.throwFatalError("Could not find StarXTerminator stars window " + win_id);
+                  this.util.throwFatalError("Could not find " + (this.par.use_starxterminator.val ? "StarXTerminator" : "MLStarExtraction") +
+                                            " stars window " + win_id);
             }
             this.util.windowRename(win_id, name);
       } else {
@@ -6021,9 +6102,11 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
             var process_name = "StarXTerminator";
       } else if (this.par.use_starnet2.val) {
             var process_name = "StarNet2";
+      } else if (this.par.use_mlstarextraction.val) {
+            var process_name = "MLStarExtraction";
       } else {
             this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
-            this.util.throwFatalError("StarNet2 or StarXTerminator must be selected to remove stars.");
+            this.util.throwFatalError("StarXTerminator, StarNet2 or MLStarExtraction must be selected to remove stars.");
       }
 
       if (!from_lights) {
@@ -6037,6 +6120,7 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
       }
 
       var create_star_mask = save_stars;
+      // MLStarExtraction does not have an unscreen option, unscreen is done using PixelMath
       if (save_stars && use_unscreen && !this.par.use_starxterminator.val && !this.par.use_starnet2.val) {
             var originalwin_copy = this.util.copyWindow(imgWin, this.util.ensure_win_prefix(imgWin.mainView.id + "_tmp_original"));
             create_star_mask = false;
@@ -6048,9 +6132,12 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
       } else if (this.par.use_starnet2.val) {
             this.util.addProcessingStep("Run StarNet2 on " + imgWin.mainView.id);
             var P = this.createNewStarNet2(create_star_mask, from_lights, use_unscreen);
+      } else if (this.par.use_mlstarextraction.val) {
+            this.util.addProcessingStep("Run MLStarExtraction on " + imgWin.mainView.id);
+            var P = this.createNewMLStarExtraction(create_star_mask, linear_data);
       } else {
             this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
-            this.util.throwFatalError("StarNet2 or StarXTerminator must be selected to remove stars.");
+            this.util.throwFatalError("StarXTerminator, StarNet2 or MLStarExtraction must be selected to remove stars.");
       }
 
       if (this.par.use_starnet2.val && linear_data) {
@@ -6081,9 +6168,7 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
             this.util.throwFatalError("Failed to remove stars!");
       }
 
-      if (this.par.use_starxterminator.val) {
-            console.writeln("StarXTerminator completed");
-      }
+      console.writeln(process_name + " completed");
 
       this.util.setFITSKeyword(imgWin, "AutoIntegrateStarless", "true", "Starless image created by AutoIntegrate");
 
@@ -10187,10 +10272,10 @@ runBlurXTerminator(imgWin, correct_only)
 
       try {
             var P = new BlurXTerminator;
-            P.nonstellar_then_stellar = false;
+            P.correct_only = correct_only;
             P.sharpen_stars = this.par.bxt_sharpen_stars.val;
-            P.adjust_halos = this.par.bxt_adjust_halo.val;
-            P.nonstellar_psf_diameter = psf;
+            P.adjust_star_halos = this.par.bxt_adjust_halo.val;
+            P.nonstellar_diameter = psf;
             P.auto_nonstellar_psf = auto_psf;
             P.sharpen_nonstellar = this.par.bxt_sharpen_nonstellar.val;
       } catch(err) {
@@ -10295,18 +10380,10 @@ runMLDenoise(imgWin)
             return;
       }
 
-      var modelPath = this.global.debug_mldenoise_ignore_model_path ? "" : this.par.mldenoise_model_path.val;
-      if (this.global.debug_mldenoise_ignore_model_path) {
-            console.warningln("Debug: MLDenoise model path is ignored, modelPath is not set");
-      }
+      var modelPath = this.getMLModelPath("MLDenoise", this.par.mldenoise_model_path);
 
       console.writeln("Run MLDenoise using amount " + this.par.mldenoise_amount.val + " and model " +
                       (modelPath == "" ? "default" : modelPath));
-
-      if (modelPath != "" && !File.exists(modelPath)) {
-            this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
-            this.util.throwFatalError("MLDenoise model file does not exist: " + modelPath);
-      }
 
       try {
             var P = new MLDenoise;
@@ -10330,6 +10407,8 @@ runMLDenoise(imgWin)
                         P.mask = true;
                   }
             }
+            this.setMLGPUSessions(P, "MLDenoise", this.par.mldenoise_gpu_sessions.val);
+            this.disableMLInferenceCache(P, "MLDenoise");
             // Other settings use the MLDenoise default values.
       } catch(err) {
             this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
@@ -10346,9 +10425,15 @@ runMLDenoise(imgWin)
        */
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
 
-      P.executeOn(imgWin.mainView, false);
+      var succp = P.executeOn(imgWin.mainView, false);
 
       imgWin.mainView.endProcess();
+
+      if (!succp) {
+            // For example GPU out of memory, do not continue with an image without noise reduction
+            this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
+            this.util.throwFatalError("MLDenoise failed on " + imgWin.mainView.id + ", see the console for the error");
+      }
 
       this.printAndSaveProcessValues(P, this.findChannelFromNameIf(imgWin.mainView.id), imgWin.mainView.id);
       this.engine_end_process(node, imgWin, "MLDenoise");
@@ -14256,7 +14341,7 @@ RGBNB_Channel_Mapping(RGB_id, channel, channel_bandwidth, mapping, BoostFactor)
             this.linearFitImage(channelId, NB_id);
             this.engine_end_process(node);
       }
-      if (this.par.use_starxterminator.val || this.par.use_starnet2.val) {
+      if (this.isStarRemovalToolSelected()) {
             // this.removeStars(this.util.findWindow(NB_id), true, false, null, null, false);
       }
 
@@ -14769,7 +14854,7 @@ RGBHa_ContinuumSubtract(nb_channel_id, rgb_channel_id, rgb_is_linear, testmode)
       /* Optionally remove stars.
        */
       if (this.par.RGBHa_remove_stars.val && !this.RGBHa_H_enhanced_info.starless) {
-            if (!this.par.use_starxterminator.val && !this.par.use_starnet2.val) {
+            if (!this.isStarRemovalToolSelected()) {
                   this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
                   this.util.throwFatalError(this.RGBHaNoStarRemovalError());
             }
@@ -14905,7 +14990,7 @@ RGBHa_init(RGB_id, rgb_is_linear, testmode)
 
             default:
                   if (this.par.RGBHa_remove_stars.val && !this.RGBHa_H_enhanced_info.starless) {
-                        if (!this.par.use_starxterminator.val && !this.par.use_starnet2.val) {
+                        if (!this.isStarRemovalToolSelected()) {
                               this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
                               this.util.throwFatalError(this.RGBHaNoStarRemovalError());
                         }
@@ -16691,7 +16776,7 @@ get_local_copies_of_parameters()
       this.local_debayer_pattern = this.par.debayer_pattern.val;
       this.local_RGBHa_prepare_method = this.par.RGBHa_prepare_method.val;
       this.local_RGBHa_combine_method = this.par.RGBHa_combine_method.val;
-}3
+}
 
 // Error text when RGBHa star removal is requested but no star removal tool can be used.
 // Tells if a tool was enabled but is not installed, check_available_processes() disables those.
@@ -16704,11 +16789,20 @@ RGBHaNoStarRemovalError()
       if (this.global.unavailable_processes.indexOf("StarNet2") != -1) {
             missing.push("StarNet2");
       }
+      if (this.global.unavailable_processes.indexOf("MLStarExtraction") != -1) {
+            missing.push("MLStarExtraction");
+      }
       if (missing.length > 0) {
             return "RGBHa_remove_stars is set but " + missing.join(" and ") + (missing.length > 1 ? " are" : " is") + " not available";
       } else {
-            return "RGBHa_remove_stars is set but neither StarNet nor StarXterminator is enabled";
+            return "RGBHa_remove_stars is set but no star removal tool (StarXTerminator, StarNet2 or MLStarExtraction) is enabled";
       }
+}
+
+// Returns true if a star removal tool is selected
+isStarRemovalToolSelected()
+{
+      return this.par.use_starxterminator.val || this.par.use_starnet2.val || this.par.use_mlstarextraction.val;
 }
 
 // Returns true if a process can be created, i.e. it is installed.
@@ -16811,8 +16905,7 @@ resolveAutoTools()
       ]);
       this.resolveAutoTool("noise removal", [
             { name: "MLDenoise", ai: true, param: this.par.use_mldenoise,
-              available: () => (this.global.debug_mldenoise_ignore_model_path ||
-                                this.par.mldenoise_model_path.val != "" && File.exists(this.par.mldenoise_model_path.val)) &&
+              available: () => this.isMLModelSet(this.par.mldenoise_model_path) &&
                                this.isProcessAvailable(() => new MLDenoise) },
             { name: "NoiseXTerminator", ai: true, external: true, param: this.par.use_noisexterminator, available: () => this.isProcessAvailable(() => new NoiseXTerminator) },
             { name: "DeepSNR", ai: true, external: true, param: this.par.use_deepsnr, available: () => this.isProcessAvailable(() => new DeepSNR) },
@@ -16820,7 +16913,10 @@ resolveAutoTools()
       ]);
       this.resolveAutoTool("star removal", [
             { name: "StarXTerminator", ai: true, external: true, param: this.par.use_starxterminator, available: () => this.isProcessAvailable(() => new StarXTerminator) },
-            { name: "StarNet2", ai: true, external: true, param: this.par.use_starnet2, available: () => this.isProcessAvailable(() => new StarNet2) }
+            { name: "StarNet2", ai: true, external: true, param: this.par.use_starnet2, available: () => this.isProcessAvailable(() => new StarNet2) },
+            { name: "MLStarExtraction", ai: true, param: this.par.use_mlstarextraction,
+              available: () => this.isMLModelSet(this.par.mlstarextraction_model_path) &&
+                               this.isProcessAvailable(() => new MLStarExtraction) }
       ]);
       this.resolveAutoTool("deconvolution", [
             { name: "BlurXTerminator", ai: true, external: true, param: this.par.use_blurxterminator, available: () => this.isProcessAvailable(() => new BlurXTerminator) },
@@ -17211,8 +17307,22 @@ check_available_processes()
                   this.par.use_mldenoise.val = false;
             }
             if (this.par.use_mldenoise.val) {
-                  if (this.par.mldenoise_model_path.val == "" && !this.global.debug_mldenoise_ignore_model_path) {
+                  if (this.par.mldenoise_model_path.val == "" && !this.global.debug_ml_ignore_model_path) {
                         this.util.throwFatalError("MLDenoise model path is not specified, set the model file in the Tools / MLDenoise section");
+                  }
+            }
+      }
+      if (this.par.use_mlstarextraction.val) {
+            try {
+                  P = new MLStarExtraction;
+            } catch (e) {
+                  this.util.addWarningStatus("MLStarExtraction not available");
+                  this.global.unavailable_processes.push("MLStarExtraction");
+                  this.par.use_mlstarextraction.val = false;
+            }
+            if (this.par.use_mlstarextraction.val) {
+                  if (this.par.mlstarextraction_model_path.val == "" && !this.global.debug_ml_ignore_model_path) {
+                        this.util.throwFatalError("MLStarExtraction model path is not specified, set the model file in the Tools / MLStarExtraction section");
                   }
             }
       }
@@ -17841,10 +17951,11 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
        }
        this.endProcessingIconizeAndKeywordif(this.luminance_crop_id);     /* Integration_L_crop */
 
-       if (this.RGB_stars_win != null) {
+       // Linear Integration_RGB_stars may already be closed by closeTempWindows, then mainView is null
+       if (this.RGB_stars_win != null && !this.RGB_stars_win.isNull && this.RGB_stars_win.mainView != null) {
              this.endProcessingIconizeAndKeywordif(this.RGB_stars_win.mainView.id); /* Integration_RGB_stars (linear) */
        }
-       if (this.RGB_stars_win_HT != null) {
+       if (this.RGB_stars_win_HT != null && !this.RGB_stars_win_HT.isNull && this.RGB_stars_win_HT.mainView != null) {
              this.setFinalImageKeyword(ImageWindow.windowById(this.RGB_stars_win_HT.mainView.id));   /* Integration_RGB_stars (non-linear) */
        }
 
@@ -18222,6 +18333,11 @@ getProcessDefaultValues()
             this.printProcessDefaultValues("new MLDenoise", new MLDenoise);
       } catch (e) {
             console.criticalln("MLDenoise not available");
+      }
+      try {
+            this.printProcessDefaultValues("new MLStarExtraction", new MLStarExtraction);
+      } catch (e) {
+            console.criticalln("MLStarExtraction not available");
       }
       try {
             this.printProcessDefaultValues("new BlurXTerminator", new BlurXTerminator);

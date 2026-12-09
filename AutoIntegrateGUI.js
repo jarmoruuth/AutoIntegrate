@@ -599,30 +599,6 @@ savePersistentSettings(from_exit)
  * 
  */
 
-// StarXTerminator settings
-//
-AImodelSizer(parent, name, param, toolTip) {
-      var AImodelLabel = this.guitools.newLabel(parent, name, "<p>Select AI model for " + name + "</p>" + toolTip);
-      var AImodelEdit = this.guitools.newTextEdit(parent, param, AImodelLabel.toolTip);
-      var AImodelButton = new ToolButton( parent );
-      AImodelButton.icon = parent.scaledResource(":/icons/select-file.png");
-      AImodelButton.toolTip = AImodelLabel.toolTip;
-      AImodelButton.setScaledFixedSize( 20, 20 );
-      AImodelButton.onClick = () =>
-      {
-            var ofd = new OpenFileDialog;
-            ofd.multipleSelections = false;
-            if (!ofd.execute()) {
-                  return;
-            }
-            AImodelEdit.text = File.extractName(ofd.fileName) + File.extractExtension(ofd.fileName);
-            param.val = AImodelEdit.text;
-      };
-      var AImodelSizer = this.guitools.newHorizontalSizer(0, true, [ AImodelLabel, AImodelEdit, AImodelButton ]);
-
-      return AImodelSizer
-}
-
 Autorun(parent)
 {
       console.writeln("AutoRun");
@@ -5242,7 +5218,7 @@ AutoIntegrateDialog()
             "<li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li>" + 
             "<li>Set a Window prefix to avoid overwriting files in the first step.</li>" + 
             "<li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li>" +
-            "<li>Check star removal option (StarXTerminator or StarNet2) in <i>Settings / Tools</i> section.</li>" +
+            "<li>Check star removal option (StarXTerminator, StarNet2 or MLStarExtraction) in <i>Settings / Tools</i> section.</li>" +
             "<li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li>" +
             "<li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li>" +
             "<li>Go to the <i>Preprocessing / CometAlignment</i> section.</li>" +
@@ -5622,11 +5598,11 @@ AutoIntegrateDialog()
             "With <i>Auto: built-in tools only</i> external tools are still skipped. This option has no effect outside test mode.</p>");
       this.auto_builtin_tools_only_CheckBox = this.guitools.newCheckBox(this, "Auto: built-in tools only", this.par.auto_builtin_tools_only,
             "<p>When <i>Auto</i> is selected in the <i>Settings / Tools</i> section, use only tools that are included in PixInsight, " +
-            "like GradientCorrection, MLDenoise and MultiscaleLinearTransform. Installed external tools like RC Astro tools, " +
+            "like GradientCorrection, MLDenoise, MLStarExtraction and MultiscaleLinearTransform. Installed external tools like RC Astro tools, " +
             "StarNet2 and DeepSNR are not selected automatically.</p>" +
             "<p>Tools that are selected explicitly are still used.</p>" +
             "<p>This option is mainly for testing default processing without external tools. In test mode Auto normally " +
-            "skips all AI tools, with this option built-in AI tools like MLDenoise are used.</p>" );
+            "skips all AI tools, with this option built-in AI tools like MLDenoise and MLStarExtraction are used.</p>" );
       this.no_sharpening_CheckBox = this.guitools.newCheckBox(this, "No sharpening", this.par.skip_sharpening, 
             "<p>Do not use sharpening or deconvolution on the image.</p>" +
             "<p>Sharpening and deconvolution tool is selected in the <i>Settings / Tools</i> section. Deconvolution tools like BlurXTerminator " +
@@ -6272,7 +6248,12 @@ AutoIntegrateDialog()
             "<p>Use MLDenoise built-in local support, an inverted mask generated from the image that adjusts noise reduction " +
             "as a function of brightness.</p>" +
             "<p>Default MLDenoise mask settings are used.</p>");
-      this.mldenoiseOptionsSizer = this.guitools.newHorizontalSizer(2, true, [ this.mldenoiseHighPrecisionCheckBox, this.mldenoiseLocalSupportCheckBox ]);
+      this.mldenoiseGPUSessionsLabel = this.guitools.newLabel(this, "GPU sessions", 
+            "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p>" +
+            "<p>On GPUs with little memory, for example 6 GB or less, use 1 session if MLDenoise fails with a memory allocation error.</p>");
+      this.mldenoiseGPUSessionsSpinBox = this.guitools.newSpinBox(this, this.par.mldenoise_gpu_sessions, 1, 8, this.mldenoiseGPUSessionsLabel.toolTip);
+      this.mldenoiseOptionsSizer = this.guitools.newHorizontalSizer(2, true, [ this.mldenoiseHighPrecisionCheckBox, this.mldenoiseLocalSupportCheckBox,
+                                                                              this.mldenoiseGPUSessionsLabel, this.mldenoiseGPUSessionsSpinBox ]);
 
       this.noiseReductionGroupBoxSizer6 = new VerticalSizer;
       this.noiseReductionGroupBoxSizer6.margin = 6;
@@ -6339,34 +6320,46 @@ AutoIntegrateDialog()
       this.blurxterminatorGroupBoxSizer.add( this.blurxterminatorGroupBoxSizer3 );
       this.blurxterminatorGroupBoxSizer.addStretch();
 
-      var starxterminator_default_ai_model = "default";
-
-      try {
-            var P = new StarXTerminator;
-            if (P.ai_file != undefined && P.ai_file != null) {
-                  starxterminator_default_ai_model = P.ai_file;
-            }
-      } catch (e) {
-      }
-
-      if (starxterminator_default_ai_model != "default" && this.par.starxterminator_ai_model.val == "") {
-            this.par.starxterminator_ai_model.val = starxterminator_default_ai_model;
-      }
-      this.StarXTerminatorAImodeSizer = this.AImodelSizer(this, "AI model", this.par.starxterminator_ai_model, 
-                                                "<p>Use the selected AI model. Default AI model is " + starxterminator_default_ai_model + "</p>" +
-                                                "<p>AI models are stored in the PixInsight installation directory and have a .pb extension. " + 
-                                                "At least in Windows they are in PixInsight/library directory.</p>");
       this.StarXTerminatorLargeOverlapCheckBox = this.guitools.newCheckBox(this, "Large overlap", this.par.starxterminator_large_overlap, 
             "<p>Uses large overlap on tiles to avoid tiling artifacts</p>");
 
       this.StarXTerminatorSizer = new HorizontalSizer;
       this.StarXTerminatorSizer.margin = 6;
       this.StarXTerminatorSizer.spacing = 4;
-      this.StarXTerminatorSizer.add( this.StarXTerminatorAImodeSizer );
       this.StarXTerminatorSizer.add( this.StarXTerminatorLargeOverlapCheckBox );
       this.StarXTerminatorSizer.addStretch();
 
       this.StarXTerminatorGroupBoxLabel = this.guitools.newSectionLabel(this, "StarXTerminator settings");
+
+      // MLStarExtraction settings
+      //
+      this.MLStarExtractionGroupBoxLabel = this.guitools.newSectionLabel(this, "MLStarExtraction settings");
+
+      this.mlstarextractionNoiseEdit = this.guitools.newNumericEdit(this, "Noise", this.par.mlstarextraction_noise, 0, 1, 
+            "<p>Amount of synthetic background noise added to areas where stars have been removed. " +
+            "Use a value between 0.00 and 1.00.</p>");
+      this.mlstarextractionHighPrecisionCheckBox = this.guitools.newCheckBox(this, "High-precision inference", this.par.mlstarextraction_high_precision,
+            "<p>Run GPU inference in full float32 precision. Results match CPU inference more closely but processing is somewhat slower.</p>" +
+            "<p>Has no effect on CPU inference.</p>");
+      this.mlstarextractionGPUSessionsLabel = this.guitools.newLabel(this, "GPU sessions", 
+            "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p>" +
+            "<p>On GPUs with little memory, for example 6 GB or less, use 1 session if MLStarExtraction fails with a memory allocation error.</p>");
+      this.mlstarextractionGPUSessionsSpinBox = this.guitools.newSpinBox(this, this.par.mlstarextraction_gpu_sessions, 1, 8, this.mlstarextractionGPUSessionsLabel.toolTip);
+      this.mlstarextractionOptionsSizer = this.guitools.newHorizontalSizer(2, true, [ this.mlstarextractionNoiseEdit, this.mlstarextractionHighPrecisionCheckBox,
+                                                                                     this.mlstarextractionGPUSessionsLabel, this.mlstarextractionGPUSessionsSpinBox ]);
+
+      this.mlstarextractionModelInfoLabel = this.guitools.newLabel(this, "MLStarExtraction model file is set in the Tools / MLStarExtraction section.", "", true);
+      this.mlstarextractionModelInfoSizer = this.guitools.newHorizontalSizer(2, true, [ this.mlstarextractionModelInfoLabel ]);
+
+      this.MLStarExtractionSizer = new VerticalSizer;
+      this.MLStarExtractionSizer.margin = 6;
+      this.MLStarExtractionSizer.spacing = 4;
+      this.MLStarExtractionSizer.add( this.mlstarextractionOptionsSizer );
+      this.MLStarExtractionSizer.add( this.mlstarextractionModelInfoSizer );
+
+      // MLStarExtraction model file, shown in Tools tab
+      //
+      this.mlstarextractionPathSizer = this.guitools.createMLStarExtractionPathSizer(this);
 
       // Binning settings
       //
@@ -8542,7 +8535,9 @@ AutoIntegrateDialog()
       this.guitools.newSectionBarAddArray(this, this.postProcessingGroupBox, "Star stretching and removing", "ps_starstretching",
             [ this.StarStretchingGroupBoxSizer,
             this.StarXTerminatorGroupBoxLabel,
-            this.StarXTerminatorSizer ]);
+            this.StarXTerminatorSizer,
+            this.MLStarExtractionGroupBoxLabel,
+            this.MLStarExtractionSizer ]);
       this.guitools.newSectionBarAddArray(this, this.postProcessingGroupBox, "RGB stars", "ps_rgb_stars",
             [ this.RGBStarsGroupBoxSizer ]);
       this.guitools.newSectionBarAddArray(this, this.postProcessingGroupBox, "Gradient correction", "ps_ave_gc",
@@ -8587,6 +8582,8 @@ AutoIntegrateDialog()
       // settings are in the processing step sections.
       this.guitools.newSectionBarAddArray(this, this.toolsGroupBox, "MLDenoise", "ps_mldenoise",
             [ this.mldenoisePathSizer ]);
+      this.guitools.newSectionBarAddArray(this, this.toolsGroupBox, "MLStarExtraction", "ps_mlstarextraction",
+            [ this.mlstarextractionPathSizer ]);
       this.toolsGroupBox.sizer.addStretch();
 
       // ---------------------------------------------
@@ -9317,7 +9314,7 @@ getCometProcessingSteps = () => {
         },
         {
             title: "Select star removal tool",
-            description: "<p>Select desired star removal tool (Auto, StarXTerminator or StarNet2) in <i>Settings / Tools</i> section.</p>",
+            description: "<p>Select desired star removal tool (Auto, StarXTerminator, StarNet2 or MLStarExtraction) in <i>Settings / Tools</i> section.</p>",
             target: this.guitools.starRemovalToolsControl,
             tooltipPosition: "center",
             sectionBars: ["ImageTools"]               // Show Tools section

@@ -1031,7 +1031,7 @@ createEnhancementsControls(parent)
 
       // enhancements
       var enhancementsRemoveStars_Tooltip = 
-            "<p>Run Starnet2 or StarXTerminator on image to generate a starless image and a separate image for the stars.</p>" + 
+            "<p>Run StarXTerminator, StarNet2 or MLStarExtraction on image to generate a starless image and a separate image for the stars.</p>" + 
             "<p>When this is selected, enhancements are applied to the starless image. Smaller stars option is run on star images.</p>" + 
             "<p>At the end of the processing a combined image can be created from starless and star images. Combine operation can be " + 
             "selected from the combo box.</p>" +

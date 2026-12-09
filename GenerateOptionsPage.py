@@ -242,7 +242,7 @@ RULES = [
      r'|processed_image_noise_reduction|use_color_noise_reduction|use_ACDNR_noise_reduction'
      r'|ACDNR_noise_reduction|skip_noise_reduction|skip_star_noise_reduction|use_noisexterminator'
      r'|nxt_|use_deepsnr|deepsnr_|use_mldenoise|mldenoise_|use_mlt_noise_reduction)', 'noise'),
-    (r'^(use_starxterminator|use_starnet2|starxterminator_|unscreen_stars|remove_stars_'
+    (r'^(use_starxterminator|use_starnet2|starxterminator_|use_mlstarextraction|mlstarextraction_|unscreen_stars|remove_stars_'
      r'|create_RGB_stars|stars_stretching|stars_combine|skip_mask_contrast|force_new_mask)',
      'stars'),
     (r'^(narrowband_|custom_[RGBL]_mapping|mapping_on_nonlinear_data|force_narrowband_mapping'

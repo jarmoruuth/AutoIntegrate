@@ -651,35 +651,47 @@ newSectionBarAddArray(parent, groupbox, title, name, objarray, level = 1)
       return { section: sb, control: ProcessingControl };
 }
 
-// Ask user to select MLDenoise model file. Returns true if a file was selected.
-selectMLDenoiseModelFile()
+// Ask user to select a model file for a built-in ML process like MLDenoise or
+// MLStarExtraction. Returns true if a file was selected.
+selectMLModelFile(process_name, param)
 {
       var ofd = new OpenFileDialog;
       ofd.multipleSelections = false;
-      ofd.caption = "Select MLDenoise model file";
+      ofd.caption = "Select " + process_name + " model file";
       ofd.filters = [
-            ["MLDenoise model files", "*.xmlm"],
+            [process_name + " model files", "*.xmlm"],
             ["All files", "*.*"]
       ];
       if (!ofd.execute()) {
             return false;
       }
-      this.par.mldenoise_model_path.val = ofd.fileName;
-      if (this.par.mldenoise_model_path.reset != undefined) {
+      param.val = ofd.fileName;
+      if (param.reset != undefined) {
             // Update the model path edit field if there is one
-            this.par.mldenoise_model_path.reset();
+            param.reset();
       }
       // Save model path immediately
-      this.util.writeParameterToSettings(this.par.mldenoise_model_path);
-      console.writeln("MLDenoise model path set to: " + ofd.fileName);
+      this.util.writeParameterToSettings(param);
+      console.writeln(process_name + " model path set to: " + ofd.fileName);
       return true;
 }
 
-createMLDenoisePathSizer(parent)
+selectMLDenoiseModelFile()
 {
-      var mldenoiseModelPathLabel = this.newLabel(parent, "Model",
-            "<p>Path to the MLDenoise model file. Model files have a .xmlm extension.</p>" +
-            "<p>MLDenoise model files must be downloaded separately and they can be saved to any directory.</p>" +
+      return this.selectMLModelFile("MLDenoise", this.par.mldenoise_model_path);
+}
+
+selectMLStarExtractionModelFile()
+{
+      return this.selectMLModelFile("MLStarExtraction", this.par.mlstarextraction_model_path);
+}
+
+// Model file selection for a built-in ML process, shown in the Tools section
+createMLModelPathSizer(parent, process_name, param, selectFunc)
+{
+      var modelPathLabel = this.newLabel(parent, "Model",
+            "<p>Path to the " + process_name + " model file. Model files have a .xmlm extension.</p>" +
+            "<p>" + process_name + " model files must be downloaded separately and they can be saved to any directory.</p>" +
             "<p>Model file must be specified here, setting it in the PixInsight process does not suffice.</p>" +
             "<p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. " +
             "The value is automatically restored when the script starts.</p>"
@@ -687,19 +699,27 @@ createMLDenoisePathSizer(parent)
             + this.skip_reset_tooltip
 #endif
             );
-      var mldenoiseModelPathEdit = this.newTextEdit(parent, this.par.mldenoise_model_path, mldenoiseModelPathLabel.toolTip);
-      var mldenoiseModelPathButton = new ToolButton( parent );
-      mldenoiseModelPathButton.icon = parent.scaledResource(":/icons/select-file.png");
-      mldenoiseModelPathButton.toolTip = mldenoiseModelPathLabel.toolTip;
-      mldenoiseModelPathButton.setScaledFixedSize( 20, 20 );
-      mldenoiseModelPathButton.onClick = () =>
+      var modelPathEdit = this.newTextEdit(parent, param, modelPathLabel.toolTip);
+      var modelPathButton = new ToolButton( parent );
+      modelPathButton.icon = parent.scaledResource(":/icons/select-file.png");
+      modelPathButton.toolTip = modelPathLabel.toolTip;
+      modelPathButton.setScaledFixedSize( 20, 20 );
+      modelPathButton.onClick = () =>
       {
-            this.selectMLDenoiseModelFile();
+            selectFunc();
       };
 
-      var mldenoiseModelPathSizer = this.newHorizontalSizer(6, true, [ mldenoiseModelPathLabel, mldenoiseModelPathEdit, mldenoiseModelPathButton ]);
+      return this.newHorizontalSizer(6, true, [ modelPathLabel, modelPathEdit, modelPathButton ]);
+}
 
-      return mldenoiseModelPathSizer;
+createMLDenoisePathSizer(parent)
+{
+      return this.createMLModelPathSizer(parent, "MLDenoise", this.par.mldenoise_model_path, () => this.selectMLDenoiseModelFile());
+}
+
+createMLStarExtractionPathSizer(parent)
+{
+      return this.createMLModelPathSizer(parent, "MLStarExtraction", this.par.mlstarextraction_model_path, () => this.selectMLStarExtractionModelFile());
 }
 
 
@@ -849,7 +869,7 @@ createImageToolsControl(parent)
                              "If the model file is not specified, it is asked when this option is selected.</p>",
                     onSelect: () => {
                         // Model file is required, ask for it if it is not set
-                        if (this.par.mldenoise_model_path.val == "" && !this.global.debug_mldenoise_ignore_model_path &&
+                        if (this.par.mldenoise_model_path.val == "" && !this.global.debug_ml_ignore_model_path &&
                             !this.selectMLDenoiseModelFile()) {
                               console.warningln("MLDenoise model file is not specified, MLDenoise is not used.");
                               return false;
@@ -874,19 +894,35 @@ createImageToolsControl(parent)
             "<p>Select tool for star removal.</p>" +
             "<p>This option only selects the tool. By default stars are not removed. Star removal is enabled with the <i>Remove stars</i> options " +
             "in the <i>Postprocessing / Star stretching and removing</i> section.</p>" +
-            "<p>Note that these are external tools and you need to have them installed and set up correctly.</p>",
+            "<p>Note that except for MLStarExtraction these are external tools and you need to have them installed and set up correctly.</p>",
             [
                   { text: "Auto", param: null,
                     toolTip: "<p>Select the best available star removal tool automatically when processing starts.</p>" +
-                             "<p>Tools are checked in the order they are listed: StarXTerminator, StarNet2.</p>" +
+                             "<p>Tools are checked in the order they are listed: StarXTerminator, StarNet2, MLStarExtraction. " +
+                             "MLStarExtraction is used only if the model file is set in the <i>Tools / MLStarExtraction</i> section.</p>" +
                              "<p>If no tool is available, star removal options cannot be used.</p>" },
                   { text: "StarXTerminator", param: this.par.use_starxterminator,
                     toolTip: "<p>Use StarXTerminator to remove stars from an image.</p>" +
                              "<p>You can change some StarXTerminator settings in the <i>Postprocessing / Star stretching and removing</i> section.</p>" },
                   { text: "StarNet2", param: this.par.use_starnet2,
-                    toolTip: "<p>Use StarNet2 to remove stars from an image.</p>" }
+                    toolTip: "<p>Use StarNet2 to remove stars from an image.</p>" },
+                  { text: "MLStarExtraction", param: this.par.use_mlstarextraction,
+                    toolTip: "<p>Use MLStarExtraction to remove stars from an image.</p>" +
+                             "<p>MLStarExtraction is a star removal process included in PixInsight. It is available starting from PixInsight version 1.9.6.</p>" +
+                             "<p>You can change MLStarExtraction settings in the <i>Postprocessing / Star stretching and removing</i> section.</p>" +
+                             "<p>Note that before using MLStarExtraction you need to download a model file and specify it in the <i>Tools / MLStarExtraction</i> section. " +
+                             "If the model file is not specified, it is asked when this option is selected.</p>",
+                    onSelect: () => {
+                        // Model file is required, ask for it if it is not set
+                        if (this.par.mlstarextraction_model_path.val == "" && !this.global.debug_ml_ignore_model_path &&
+                            !this.selectMLStarExtractionModelFile()) {
+                              console.warningln("MLStarExtraction model file is not specified, MLStarExtraction is not used.");
+                              return false;
+                        }
+                        return true;
+                    } }
             ],
-            [ this.par.use_starxterminator, this.par.use_starnet2 ]);
+            [ this.par.use_starxterminator, this.par.use_starnet2, this.par.use_mlstarextraction ]);
 
       // Tools set 4, deconvolution
       var imageToolsSet4 = this.newToolRadioGroup(parent, "Deconvolution/sharpening",

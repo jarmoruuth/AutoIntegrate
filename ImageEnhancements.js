@@ -180,10 +180,14 @@ class AutoIntegrateImageEnhancementsDialog extends Dialog {
 
     this.MLDenoisePathSizerSectionLabel = this.guitools.newSectionLabel(this, "MLDenoise model");
     this.MLDenoisePathSizer = this.guitools.createMLDenoisePathSizer(this);
+    this.MLStarExtractionPathSizerSectionLabel = this.guitools.newSectionLabel(this, "MLStarExtraction model");
+    this.MLStarExtractionPathSizer = this.guitools.createMLStarExtractionPathSizer(this);
 
     this.toolsControl = this.guitools.createImageToolsControl(this);
     this.toolsControl.sizer.add( this.MLDenoisePathSizerSectionLabel );
     this.toolsControl.sizer.add( this.MLDenoisePathSizer );
+    this.toolsControl.sizer.add( this.MLStarExtractionPathSizerSectionLabel );
+    this.toolsControl.sizer.add( this.MLStarExtractionPathSizer );
     this.toolsControl.visible = false;
 
    // -------------------------------------------------------------------------

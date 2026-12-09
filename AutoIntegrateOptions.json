@@ -1,6 +1,6 @@
 {
- "version": "AutoIntegrate v1.90.1",
- "generated": "Wed Dec 09 2026 22:12:52 GMT+0200 (FLE Standard Time)",
+ "version": "AutoIntegrate v1.90.2",
+ "generated": "Thu Dec 10 2026 00:24:33 GMT+0200 (FLE Standard Time)",
  "options": [
   {
    "key": "local_normalization",
@@ -375,7 +375,7 @@
     {
      "kind": "text",
      "label": "",
-     "tooltip": "<p>Coordinates for the first comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator or StarNet2) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
+     "tooltip": "<p>Coordinates for the first comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator, StarNet2 or MLStarExtraction) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
      "values": null,
      "min": null,
      "max": null,
@@ -395,7 +395,7 @@
    "in_gui": true,
    "kind": "text",
    "label": "",
-   "tooltip": "<p>Coordinates for the first comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator or StarNet2) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
+   "tooltip": "<p>Coordinates for the first comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator, StarNet2 or MLStarExtraction) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
    "values": null,
    "min": null,
    "max": null
@@ -411,7 +411,7 @@
     {
      "kind": "text",
      "label": "",
-     "tooltip": "<p>Coordinates for the last comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator or StarNet2) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
+     "tooltip": "<p>Coordinates for the last comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator, StarNet2 or MLStarExtraction) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
      "values": null,
      "min": null,
      "max": null,
@@ -431,7 +431,7 @@
    "in_gui": true,
    "kind": "text",
    "label": "",
-   "tooltip": "<p>Coordinates for the last comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator or StarNet2) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
+   "tooltip": "<p>Coordinates for the last comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator, StarNet2 or MLStarExtraction) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
    "values": null,
    "min": null,
    "max": null
@@ -4169,6 +4169,186 @@
    "max": null
   },
   {
+   "key": "mldenoise_gpu_sessions",
+   "name": "MLDenoise GPU sessions",
+   "type": "I",
+   "def": 2,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "integer",
+     "label": "",
+     "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>On GPUs with little memory, for example 6 GB or less, use 1 session if MLDenoise fails with a memory allocation error.</p>",
+     "values": null,
+     "min": 1,
+     "max": 8,
+     "tab": "Postprocessing",
+     "section": "Noise reduction",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "Noise reduction"
+   ],
+   "in_gui": true,
+   "kind": "integer",
+   "label": "",
+   "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>On GPUs with little memory, for example 6 GB or less, use 1 session if MLDenoise fails with a memory allocation error.</p>",
+   "values": null,
+   "min": 1,
+   "max": 8
+  },
+  {
+   "key": "mlstarextraction_model_path",
+   "name": "MLStarExtraction model path",
+   "type": "S",
+   "def": "",
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "text",
+     "label": "",
+     "tooltip": "<p>Path to the MLStarExtraction model file. Model files have a .xmlm extension.</p><p>MLStarExtraction model files must be downloaded separately and they can be saved to any directory.</p><p>Model file must be specified here, setting it in the PixInsight process does not suffice.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Tools",
+     "section": "MLStarExtraction",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Tools"
+   ],
+   "sections": [
+    "MLStarExtraction"
+   ],
+   "in_gui": true,
+   "kind": "text",
+   "label": "",
+   "tooltip": "<p>Path to the MLStarExtraction model file. Model files have a .xmlm extension.</p><p>MLStarExtraction model files must be downloaded separately and they can be saved to any directory.</p><p>Model file must be specified here, setting it in the PixInsight process does not suffice.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "mlstarextraction_noise",
+   "name": "MLStarExtraction noise",
+   "type": "R",
+   "def": 1,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Noise",
+     "tooltip": "<p>Amount of synthetic background noise added to areas where stars have been removed. Use a value between 0.00 and 1.00.</p>",
+     "values": null,
+     "min": 0,
+     "max": 1,
+     "tab": "Postprocessing",
+     "section": "Star stretching and removing",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "Star stretching and removing"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Noise",
+   "tooltip": "<p>Amount of synthetic background noise added to areas where stars have been removed. Use a value between 0.00 and 1.00.</p>",
+   "values": null,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "mlstarextraction_high_precision",
+   "name": "MLStarExtraction high precision",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "High-precision inference",
+     "tooltip": "<p>Run GPU inference in full float32 precision. Results match CPU inference more closely but processing is somewhat slower.</p><p>Has no effect on CPU inference.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Postprocessing",
+     "section": "Star stretching and removing",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "Star stretching and removing"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "High-precision inference",
+   "tooltip": "<p>Run GPU inference in full float32 precision. Results match CPU inference more closely but processing is somewhat slower.</p><p>Has no effect on CPU inference.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "mlstarextraction_gpu_sessions",
+   "name": "MLStarExtraction GPU sessions",
+   "type": "I",
+   "def": 2,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "integer",
+     "label": "",
+     "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>On GPUs with little memory, for example 6 GB or less, use 1 session if MLStarExtraction fails with a memory allocation error.</p>",
+     "values": null,
+     "min": 1,
+     "max": 8,
+     "tab": "Postprocessing",
+     "section": "Star stretching and removing",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "Star stretching and removing"
+   ],
+   "in_gui": true,
+   "kind": "integer",
+   "label": "",
+   "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>On GPUs with little memory, for example 6 GB or less, use 1 session if MLStarExtraction fails with a memory allocation error.</p>",
+   "values": null,
+   "min": 1,
+   "max": 8
+  },
+  {
    "key": "use_noisexterminator",
    "name": "Use NoiseXTerminator",
    "type": "B",
@@ -4272,6 +4452,42 @@
    "kind": "radiobutton",
    "label": "Star removal / StarNet2",
    "tooltip": "<p>Use StarNet2 to remove stars from an image.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "use_mlstarextraction",
+   "name": "Use MLStarExtraction",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "radiobutton",
+     "label": "Star removal / MLStarExtraction",
+     "tooltip": "<p>Use MLStarExtraction to remove stars from an image.</p><p>MLStarExtraction is a star removal process included in PixInsight. It is available starting from PixInsight version 1.9.6.</p><p>You can change MLStarExtraction settings in the <i>Postprocessing / Star stretching and removing</i> section.</p><p>Note that before using MLStarExtraction you need to download a model file and specify it in the <i>Tools / MLStarExtraction</i> section. If the model file is not specified, it is asked when this option is selected.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Settings",
+     "section": "Tools",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Settings"
+   ],
+   "sections": [
+    "Tools"
+   ],
+   "in_gui": true,
+   "kind": "radiobutton",
+   "label": "Star removal / MLStarExtraction",
+   "tooltip": "<p>Use MLStarExtraction to remove stars from an image.</p><p>MLStarExtraction is a star removal process included in PixInsight. It is available starting from PixInsight version 1.9.6.</p><p>You can change MLStarExtraction settings in the <i>Postprocessing / Star stretching and removing</i> section.</p><p>Note that before using MLStarExtraction you need to download a model file and specify it in the <i>Tools / MLStarExtraction</i> section. If the model file is not specified, it is asked when this option is selected.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -4395,7 +4611,7 @@
     {
      "kind": "checkbox",
      "label": "Auto: built-in tools only",
-     "tooltip": "<p>When <i>Auto</i> is selected in the <i>Settings / Tools</i> section, use only tools that are included in PixInsight, like GradientCorrection, MLDenoise and MultiscaleLinearTransform. Installed external tools like RC Astro tools, StarNet2 and DeepSNR are not selected automatically.</p><p>Tools that are selected explicitly are still used.</p><p>This option is mainly for testing default processing without external tools. In test mode Auto normally skips all AI tools, with this option built-in AI tools like MLDenoise are used.</p>",
+     "tooltip": "<p>When <i>Auto</i> is selected in the <i>Settings / Tools</i> section, use only tools that are included in PixInsight, like GradientCorrection, MLDenoise, MLStarExtraction and MultiscaleLinearTransform. Installed external tools like RC Astro tools, StarNet2 and DeepSNR are not selected automatically.</p><p>Tools that are selected explicitly are still used.</p><p>This option is mainly for testing default processing without external tools. In test mode Auto normally skips all AI tools, with this option built-in AI tools like MLDenoise and MLStarExtraction are used.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -4415,7 +4631,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Auto: built-in tools only",
-   "tooltip": "<p>When <i>Auto</i> is selected in the <i>Settings / Tools</i> section, use only tools that are included in PixInsight, like GradientCorrection, MLDenoise and MultiscaleLinearTransform. Installed external tools like RC Astro tools, StarNet2 and DeepSNR are not selected automatically.</p><p>Tools that are selected explicitly are still used.</p><p>This option is mainly for testing default processing without external tools. In test mode Auto normally skips all AI tools, with this option built-in AI tools like MLDenoise are used.</p>",
+   "tooltip": "<p>When <i>Auto</i> is selected in the <i>Settings / Tools</i> section, use only tools that are included in PixInsight, like GradientCorrection, MLDenoise, MLStarExtraction and MultiscaleLinearTransform. Installed external tools like RC Astro tools, StarNet2 and DeepSNR are not selected automatically.</p><p>Tools that are selected explicitly are still used.</p><p>This option is mainly for testing default processing without external tools. In test mode Auto normally skips all AI tools, with this option built-in AI tools like MLDenoise and MLStarExtraction are used.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -9014,42 +9230,6 @@
     "Favor center",
     "Favor edges"
    ],
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "starxterminator_ai_model",
-   "name": "StarXTerminator AI model",
-   "type": "S",
-   "def": "",
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "text",
-     "label": "",
-     "tooltip": "<p>Select AI model for AI model</p><p>Use the selected AI model. Default AI model is default</p><p>AI models are stored in the PixInsight installation directory and have a .pb extension. At least in Windows they are in PixInsight/library directory.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Postprocessing",
-     "section": "Star stretching and removing",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Star stretching and removing"
-   ],
-   "in_gui": true,
-   "kind": "text",
-   "label": "",
-   "tooltip": "<p>Select AI model for AI model</p><p>Use the selected AI model. Default AI model is default</p><p>AI models are stored in the PixInsight installation directory and have a .pb extension. At least in Windows they are in PixInsight/library directory.</p>",
-   "values": null,
    "min": null,
    "max": null
   },
@@ -14132,7 +14312,7 @@
     {
      "kind": "checkbox",
      "label": "Remove stars",
-     "tooltip": "<p>Run Starnet2 or StarXTerminator on image to generate a starless image and a separate image for the stars.</p><p>When this is selected, enhancements are applied to the starless image. Smaller stars option is run on star images.</p><p>At the end of the processing a combined image can be created from starless and star images. Combine operation can be selected from the combo box.</p><p>Possible combine operations are:</p><ul><li>Add - Use stars+starless formula in Pixelmath</li><li>Screen - Similar to screen in Photoshop</li><li>Lighten - Similar to lighten in Photoshop</li></ul>",
+     "tooltip": "<p>Run StarXTerminator, StarNet2 or MLStarExtraction on image to generate a starless image and a separate image for the stars.</p><p>When this is selected, enhancements are applied to the starless image. Smaller stars option is run on star images.</p><p>At the end of the processing a combined image can be created from starless and star images. Combine operation can be selected from the combo box.</p><p>Possible combine operations are:</p><ul><li>Add - Use stars+starless formula in Pixelmath</li><li>Screen - Similar to screen in Photoshop</li><li>Lighten - Similar to lighten in Photoshop</li></ul>",
      "values": null,
      "min": null,
      "max": null,
@@ -14152,7 +14332,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Remove stars",
-   "tooltip": "<p>Run Starnet2 or StarXTerminator on image to generate a starless image and a separate image for the stars.</p><p>When this is selected, enhancements are applied to the starless image. Smaller stars option is run on star images.</p><p>At the end of the processing a combined image can be created from starless and star images. Combine operation can be selected from the combo box.</p><p>Possible combine operations are:</p><ul><li>Add - Use stars+starless formula in Pixelmath</li><li>Screen - Similar to screen in Photoshop</li><li>Lighten - Similar to lighten in Photoshop</li></ul>",
+   "tooltip": "<p>Run StarXTerminator, StarNet2 or MLStarExtraction on image to generate a starless image and a separate image for the stars.</p><p>When this is selected, enhancements are applied to the starless image. Smaller stars option is run on star images.</p><p>At the end of the processing a combined image can be created from starless and star images. Combine operation can be selected from the combo box.</p><p>Possible combine operations are:</p><ul><li>Add - Use stars+starless formula in Pixelmath</li><li>Screen - Similar to screen in Photoshop</li><li>Lighten - Similar to lighten in Photoshop</li></ul>",
    "values": null,
    "min": null,
    "max": null
