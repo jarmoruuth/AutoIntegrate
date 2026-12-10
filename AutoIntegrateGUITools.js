@@ -1684,9 +1684,26 @@ createGradientCorrectionSizer(parent, level = 1)
             this.mgc_strucure_separation_Label = this.newLabel(parent, "Structure separation", "Structure separation for MultiscaleGradientCorrection.", true);
             this.mgc_strucure_separation_SpinBox = this.newSpinBox(parent, this.par.mgc_structure_separation, 1, 5, this.mgc_strucure_separation_Label.toolTip);
 
+            this.mgc_auto_scale_factors_CheckBox = this.newCheckBox(parent, "Auto scale factors", this.par.mgc_auto_scale_factors,
+                  "<p>Compute the scale factor of each channel automatically. The factor of each channel minimizes the image structures " +
+                  "that remain in the gradient model.</p>" +
+                  "<p>When checked, the Scale value is not used.</p>" +
+                  "<p>Automatic scale factors may fail with narrowband images because MARS reference data is broadband. " +
+                  "If they fail, MultiscaleGradientCorrection is run again with the Scale value.</p>");
+            this.mgc_edge_correction_CheckBox = this.newCheckBox(parent, "Edge correction", this.par.mgc_edge_correction,
+                  "<p>Add gradient models at 1/2, 1/4 and 1/8 of the gradient scale along the edges of the image.</p>" +
+                  "<p>Aggressiveness of the edge correction is from 1 to 3.</p>");
+            this.mgc_edge_aggressiveness_Label = this.newLabel(parent, "Aggressiveness", "<p>Aggressiveness of the edge correction, from 1 to 3.</p>", true);
+            this.mgc_edge_aggressiveness_SpinBox = this.newSpinBox(parent, this.par.mgc_edge_aggressiveness, 1, 3, this.mgc_edge_aggressiveness_Label.toolTip);
+            this.mgc_allow_mars_mosaics_CheckBox = this.newCheckBox(parent, "Allow MARS mosaics", this.par.mgc_allow_mars_mosaics,
+                  "<p>Compose a reference image from several MARS images when no single MARS image contains the target image.</p>" +
+                  "<p>This is a fallback that is used only when needed. It can avoid falling back to another gradient correction method.</p>");
+
             this.MGCGroupBoxSizer0 = this.newHorizontalSizer(6, true, [this.mgc_scale_Label, this.mgc_scale_ComboBox, this.mgs_scale_factor_Edit,
                                                                   this.mgc_strucure_separation_Label, this.mgc_strucure_separation_SpinBox,], 12);
-            this.MGCGroupBoxSizer = this.newVerticalSizer(6, true, [this.MGCGroupBoxSizer0]);
+            this.MGCGroupBoxSizer1 = this.newHorizontalSizer(6, true, [this.mgc_auto_scale_factors_CheckBox, this.mgc_edge_correction_CheckBox,
+                                                                  this.mgc_edge_aggressiveness_Label, this.mgc_edge_aggressiveness_SpinBox, this.mgc_allow_mars_mosaics_CheckBox], 12);
+            this.MGCGroupBoxSizer = this.newVerticalSizer(6, true, [this.MGCGroupBoxSizer0, this.MGCGroupBoxSizer1]);
 
             this.MGCSettingsSection = this.newSectionBarAddArray(parent, null, "MultiscaleGradientCorrection settings", "MGC_Settings_Section",
                                           [ this.MGCGroupBoxSizer ], level);

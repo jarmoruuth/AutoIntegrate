@@ -1481,7 +1481,10 @@ enhancementsGradientCorrection(enhancementsWin)
             this.addEnhancementsStep("Extract background using DBE, bn " + this.par.dbe_use_background_neutralization.val + ", ABE " + this.par.dbe_use_abe.val + 
                                     ", normalize " + this.par.dbe_normalize.val + ", samples " + this.par.dbe_samples_per_row.val + ", min weight " + this.par.dbe_min_weight.val);
       } else if (gc_method == 'MultiscaleGradientCorrection') {
-            this.addEnhancementsStep("Extract background using MultiscaleGradientCorrection");
+            this.addEnhancementsStep("Extract background using MultiscaleGradientCorrection, scale " + this.par.mgc_scale.val +
+                                    (this.par.mgc_auto_scale_factors.val ? ", auto scale factors" : ", scale factor " + this.par.mgc_scale_factor.val) +
+                                    (this.par.mgc_edge_correction.val ? ", edge correction " + this.par.mgc_edge_aggressiveness.val : "") +
+                                    (this.par.mgc_allow_mars_mosaics.val ? ", allow MARS mosaics" : ""));
       } else {
             this.addEnhancementsStep("Extract background using GradientCorrection" +
                                     (this.par.gc_smoothness.val != this.par.gc_smoothness.def ? ", Smoothness " + this.par.gc_smoothness.val : "") + 

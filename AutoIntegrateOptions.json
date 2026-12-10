@@ -1,6 +1,6 @@
 {
  "version": "AutoIntegrate v1.90.2",
- "generated": "Thu Dec 10 2026 22:01:43 GMT+0200 (FLE Standard Time)",
+ "generated": "Fri Dec 11 2026 00:43:02 GMT+0200 (FLE Standard Time)",
  "options": [
   {
    "key": "local_normalization",
@@ -8804,6 +8804,150 @@
    "values": null,
    "min": 1,
    "max": 5
+  },
+  {
+   "key": "mgc_auto_scale_factors",
+   "name": "MGC auto scale factors",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Auto scale factors",
+     "tooltip": "<p>Compute the scale factor of each channel automatically. The factor of each channel minimizes the image structures that remain in the gradient model.</p><p>When checked, the Scale value is not used.</p><p>Automatic scale factors may fail with narrowband images because MARS reference data is broadband. If they fail, MultiscaleGradientCorrection is run again with the Scale value.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Postprocessing",
+     "section": "MultiscaleGradientCorrection settings",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "MultiscaleGradientCorrection settings"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Auto scale factors",
+   "tooltip": "<p>Compute the scale factor of each channel automatically. The factor of each channel minimizes the image structures that remain in the gradient model.</p><p>When checked, the Scale value is not used.</p><p>Automatic scale factors may fail with narrowband images because MARS reference data is broadband. If they fail, MultiscaleGradientCorrection is run again with the Scale value.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "mgc_edge_correction",
+   "name": "MGC edge correction",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Edge correction",
+     "tooltip": "<p>Add gradient models at 1/2, 1/4 and 1/8 of the gradient scale along the edges of the image.</p><p>Aggressiveness of the edge correction is from 1 to 3.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Postprocessing",
+     "section": "MultiscaleGradientCorrection settings",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "MultiscaleGradientCorrection settings"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Edge correction",
+   "tooltip": "<p>Add gradient models at 1/2, 1/4 and 1/8 of the gradient scale along the edges of the image.</p><p>Aggressiveness of the edge correction is from 1 to 3.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "mgc_edge_aggressiveness",
+   "name": "MGC edge aggressiveness",
+   "type": "I",
+   "def": 2,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "integer",
+     "label": "",
+     "tooltip": "<p>Aggressiveness of the edge correction, from 1 to 3.</p>",
+     "values": null,
+     "min": 1,
+     "max": 3,
+     "tab": "Postprocessing",
+     "section": "MultiscaleGradientCorrection settings",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "MultiscaleGradientCorrection settings"
+   ],
+   "in_gui": true,
+   "kind": "integer",
+   "label": "",
+   "tooltip": "<p>Aggressiveness of the edge correction, from 1 to 3.</p>",
+   "values": null,
+   "min": 1,
+   "max": 3
+  },
+  {
+   "key": "mgc_allow_mars_mosaics",
+   "name": "MGC allow MARS mosaics",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Allow MARS mosaics",
+     "tooltip": "<p>Compose a reference image from several MARS images when no single MARS image contains the target image.</p><p>This is a fallback that is used only when needed. It can avoid falling back to another gradient correction method.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Postprocessing",
+     "section": "MultiscaleGradientCorrection settings",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "MultiscaleGradientCorrection settings"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Allow MARS mosaics",
+   "tooltip": "<p>Compose a reference image from several MARS images when no single MARS image contains the target image.</p><p>This is a fallback that is used only when needed. It can avoid falling back to another gradient correction method.</p>",
+   "values": null,
+   "min": null,
+   "max": null
   },
   {
    "key": "ABE_degree",

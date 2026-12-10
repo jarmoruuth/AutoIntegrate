@@ -548,7 +548,11 @@ flowchartFilterFiles(fileNames, filetype)
       return newFileNames;
 }
 
-flowchartNewIntegrationImage(fileName, targetImageName)
+// Open a file as the integrated image for the flowchart run. A light file can be plate
+// solved but an integrated image is not, so the astrometric solution is removed. Otherwise
+// steps that run only on an unsolved image, like ImageSolver before MultiscaleGradientCorrection,
+// would be missing from the flowchart. Keep it when the file itself is used without integration.
+flowchartNewIntegrationImage(fileName, targetImageName, keepAstrometricSolution = false)
 {
       targetImageName = this.util.mapBadWindowNameChars(targetImageName);
       console.writeln("flowchartNewIntegrationImage: " + fileName + ", " + targetImageName);
@@ -574,6 +578,11 @@ flowchartNewIntegrationImage(fileName, targetImageName)
       }
       /* Keep track of the window so that it is closed after the flowchart run. */
       this.global.flowchartWindows[this.global.flowchartWindows.length] = targetImageName;
+
+      if (!keepAstrometricSolution && imgWin.astrometricSolutionSummary().length > 0) {
+            console.writeln("flowchartNewIntegrationImage, clear astrometric solution from " + targetImageName);
+            imgWin.clearAstrometricSolution();
+      }
 
       // Do binning to ensure we work on small images
       console.writeln("flowchartNewIntegrationImage, binning " + targetImageName);
@@ -8016,7 +8025,8 @@ runImageIntegration(channel_images, name, save_to_file, flowchartname)
             var master_image = this.isMasterImageFile(images[0][1]);
             var node = this.flowchart.flowchartOperation(master_image ? "ImageIntegration:master" : "ImageIntegration:skipped");
             if (this.global.get_flowchart_data) {
-                  var image_id = this.flowchartNewIntegrationImage(images[0][1], this.ppar.win_prefix + "Integration_" + name);
+                  // Single image is used as is, so it keeps its astrometric solution
+                  var image_id = this.flowchartNewIntegrationImage(images[0][1], this.ppar.win_prefix + "Integration_" + name, true);
             } else {
                   var image_id = this.useSingleImageAsIntegration(images[0][1], name);
                   this.engine_end_process(node, null, null, false);
@@ -8552,6 +8562,36 @@ runSpectrophotometricFluxCalibration(win)
       this.engine_end_process(node, win, "SpectrophotometricFluxCalibration");
 }
 
+// Print the scale factors MultiscaleGradientCorrection used for each channel.
+// channelData is a read-only table with columns filterId, referenceFluxScaleFactor,
+// targetFluxScaleFactor, referenceFWHM, coefficient, scaleFactor, correlation, automatic.
+printMultiscaleGradientCorrectionChannelData(P)
+{
+      try {
+            // Every read of a table parameter builds a new array, so read it once
+            var channelData = P.channelData;
+            if (channelData == undefined || channelData == null) {
+                  return;
+            }
+            var fmt = (v) => (typeof v == "number" ? v.toFixed(4) : String(v));
+            for (var i = 0; i < channelData.length; i++) {
+                  var row = channelData[i];
+                  if (row.length < 8) {
+                        console.writeln("MultiscaleGradientCorrection channel data: " + row.join(", "));
+                        continue;
+                  }
+                  // Correlation is computed only for automatic scale factors
+                  this.util.addProcessingStep("MultiscaleGradientCorrection channel " + row[0] +
+                        ": scale factor " + fmt(row[5]) +
+                        (row[7] ? " (automatic, correlation " + fmt(row[6]) + ")" : "") +
+                        ", coefficient " + fmt(row[4]));
+            }
+      } catch (e) {
+            // channelData is not available in older versions
+            console.writeln("MultiscaleGradientCorrection channel data not available: " + e);
+      }
+}
+
 runMultiscaleGradientCorrectionProcess(win)
 {
       console.writeln("MultiscaleGradientCorrection using scale " + this.par.mgc_scale.val);
@@ -8584,6 +8624,10 @@ runMultiscaleGradientCorrectionProcess(win)
       P.scaleFactorRK = this.par.mgc_scale_factor.val;
       P.scaleFactorG = this.par.mgc_scale_factor.val;
       P.scaleFactorB = this.par.mgc_scale_factor.val;
+      P.autoScaleFactors = this.par.mgc_auto_scale_factors.val;
+      P.edgeCorrection = this.par.mgc_edge_correction.val;
+      P.edgeAggressiveness = this.par.mgc_edge_aggressiveness.val;
+      P.allowMARSMosaics = this.par.mgc_allow_mars_mosaics.val;
       P.showGradientModel = this.par.GC_output_background_model.val;
 
       if (this.par.debug.val) {
@@ -8592,9 +8636,19 @@ runMultiscaleGradientCorrectionProcess(win)
 
       var succp = P.executeOn(win.mainView, false);
 
+      if (!succp && P.autoScaleFactors) {
+            // Automatic scale factors fail if a channel factor is outside [0.1,10],
+            // for example with narrowband data and broadband MARS reference.
+            // Retry with manual scale factors before giving up.
+            this.util.addProcessingStep("MultiscaleGradientCorrection failed with automatic scale factors, retrying with scale factor " + this.par.mgc_scale_factor.val);
+            P.autoScaleFactors = false;
+            succp = P.executeOn(win.mainView, false);
+      }
+
       if (!succp) {
             console.criticalln("MultiscaleGradientCorrection failed");
       } else {
+            this.printMultiscaleGradientCorrectionChannelData(P);
             if (this.par.debug.val) {
                   this.util.copyWindowEx(win, win.mainView.id + "_MGC_after", true);
             }

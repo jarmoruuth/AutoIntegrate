@@ -492,6 +492,10 @@ this.par = {
       mgc_scale: { val: '1024', def: '1024', name : "MGC scale", type : 'S' },
       mgc_scale_factor: { val: 1.0, def: 1.0, name : "MGC scale factor", type : 'R' },
       mgc_structure_separation: { val: 3, def: 3, name : "MGC structure separation", type : 'I' },
+      mgc_auto_scale_factors: { val: false, def: false, name : "MGC auto scale factors", type : 'B' },
+      mgc_edge_correction: { val: false, def: false, name : "MGC edge correction", type : 'B' },
+      mgc_edge_aggressiveness: { val: 2, def: 2, name : "MGC edge aggressiveness", type : 'I' },
+      mgc_allow_mars_mosaics: { val: false, def: false, name : "MGC allow MARS mosaics", type : 'B' },
       
       ABE_degree: { val: 4, def: 4, name : "ABE degree", type : 'I' },
       ABE_correction: { val: 'Subtraction', def: 'Subtraction', name : "ABE correction", type : 'S' },

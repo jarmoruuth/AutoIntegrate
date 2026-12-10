@@ -40,6 +40,10 @@ constructor(global, util, flowchart, engine) {
       this.par = global.par;
 
       this.solved_imageId = null;           // successfully solved image, used to copy astrometric solution
+      // In the flowchart run ImageSolver is not run. Images that would be solved are marked
+      // with this keyword so imageIsAlreadySolved gives the same result as in processing.
+      // Keywords are copied with the image like the astrometric solution.
+      this.flowchartSolvedKeyword = "AIFCSOLV";
       this.current_telescope_name = "";
       this.blind_solver_available = false;  // set by runImageSolverEx
       this.last_solve_error = "";           // set by runImageSolverEx
@@ -173,6 +177,9 @@ printImageSolverMetadata(solver)
 
 imageIsAlreadySolved(imgWin)
 {
+      if (this.global.get_flowchart_data && this.util.findKeywordName(imgWin, this.flowchartSolvedKeyword)) {
+            return true;
+      }
       return imgWin.astrometricSolutionSummary().length > 0;
 }
 
@@ -449,6 +456,10 @@ runImageSolver(id, fail_is_error = true)
       console.writeln("runImageSolver on image " + id);
       var node = this.flowchart.flowchartOperation("ImageSolver");
       if (this.global.get_flowchart_data) {
+            var imgWin = ImageWindow.windowById(id);
+            if (imgWin != null && !imgWin.isNull) {
+                  this.util.setFITSKeyword(imgWin, this.flowchartSolvedKeyword, "T", "AutoIntegrate flowchart: image is solved");
+            }
             return true;
       }
       var solved = this.runImageSolverVariations(id);
