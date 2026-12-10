@@ -147,7 +147,7 @@ GROUPS = [
     ('cosmetic',     'Cosmetic correction and defects',
      'Hot and cold pixels, linear column and row defects, and banding.'),
     ('quality',      'Frame quality, weighting and filtering',
-     'SubframeSelector measurements, image weights, filter limits and outlier rejection.'),
+     'ImageAnalysis measurements, image weights, filter limits and outlier rejection.'),
     ('registration', 'Registration, binning, drizzle and cropping',
      'StarAlignment, comet alignment, binning, drizzle and cropping to the common area.'),
     ('integration',  'Image integration and pixel rejection',
@@ -222,7 +222,7 @@ RULES = [
      'calibration'),
     (r'^(fix_column_defects|fix_row_defects|skip_cosmeticcorrection|cosmetic_correction_'
      r'|banding_reduction)', 'cosmetic'),
-    (r'^(skip_subframeselector|use_weight|ssweight_limit|sort_order_type|filter_limit|outliers_'
+    (r'^(skip_imageanalysis|use_weight|ssweight_limit|sort_order_type|filter_limit|outliers_'
      r'|use_imageintegration_ssweight)', 'quality'),
     (r'^(staralignment_|comet_|binning|use_drizzle|auto_drizzle|drizzle_|crop_)', 'registration'),
     (r'^(local_normalization|auto_local_normalization|use_localnormalization_multiscale|imageintegration_normalization'

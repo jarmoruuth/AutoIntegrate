@@ -2312,7 +2312,7 @@ fileNamesToEnabledPathSubframes(fileNames)
 {
       var images = [];
       for (var i = 0; i < fileNames.length; i++) {
-            images[images.length] = [ true, fileNames[i], null, null ]; // subframeEnabled, subframePath, localNormalizationDataPath, drizzlePath
+            images[images.length] = [ true, fileNames[i], "", "" ]; // frameEnabled, framePath, frameLocalNormalizationDataPath, frameDrizzleDataPath
       }
       return images;
 }
@@ -2930,7 +2930,7 @@ filterLimit(measurements, name, index_info, limit_val, fileindex, filtered_files
                   filtered_files[filtered_files.length] = measurements[i];
                   measurements[i][1] = false; // measurementEnabled
                   if (ssweight_limit) {
-                        // If this is a SubframeSelector weight limit, then measurementLocked is 1
+                        // If this is a SSWEIGHT limit, then measurementLocked is 1
                         measurements[i][2] = 1;  // measurementLocked for metrics visualizer
                   }
             } else {
@@ -2998,7 +2998,7 @@ getMetricsFilteredOut(measurements, ssweight_limit = false)
 }
 
 // Returns true if the filter is high limit, false if low limit
-// name is the filter name, e.g. 'FWHM', 'Eccentricity', 'PSFSignal', 'PSFPower', 'SNR', 'Stars'
+// name is the filter name, e.g. 'FWHM', 'Eccentricity', 'PSFSignal', 'SNR', 'Stars'
 getFilterHigh(name)
 {
       console.writeln("getFilterHigh " + name);
@@ -3029,63 +3029,73 @@ getScaledValPos(val, min, max)
       }
 }
 
-getSubframeSelectorMeasurements(fileNames, flowchart_name)
+// Column indices of the ImageAnalysis measurements table.
+// Columns 1 and 2 (measurementApproved, measurementLocked) are used directly
+// as [1] and [2]: [1] is the enabled flag and [2] is the reason a measurement
+// is filtered out (0 = not filtered, 1 = SSWEIGHT limit, 2 = outliers).
+// FWHM is measurementFWHMpx, in pixels. Undefined values are stored as zeros.
+measurementColumns()
 {
-      console.writeln("run SubframeSelector on " + fileNames.length + " files");
+      const C = ImageAnalysis;
+      return {
+            path: C.measurements_measurementPath,
+            weight: C.measurements_measurementWeight,
+            FWHM: C.measurements_measurementFWHMpx,
+            eccentricity: C.measurements_measurementEccentricity,
+            PSFSignal: C.measurements_measurementPSFSignalWeight,
+            SNR: C.measurements_measurementSNR,
+            median: C.measurements_measurementMedian,
+            stars: C.measurements_measurementStars
+      };
+}
+
+getImageAnalysisMeasurements(fileNames, flowchart_name)
+{
+      console.writeln("run ImageAnalysis on " + fileNames.length + " files");
       if (flowchart_name) {
             var node = this.flowchart.flowchartOperation(flowchart_name);
       }
 
-      var P = new SubframeSelector;
-      P.nonInteractive = true;
-      P.subframes = this.fileNamesToEnabledPathSubframes(fileNames);     // [ subframeEnabled, subframePath, localNormalizationDataPath, drizzlePath ]
+      var P = new ImageAnalysis;
+      P.task = ImageAnalysis.Task_Measure;
+      P.frames = this.fileNamesToEnabledPathSubframes(fileNames);     // [ frameEnabled, framePath, frameLocalNormalizationDataPath, frameDrizzleDataPath ]
       P.noiseLayers = 2;
-      P.outputDirectory = this.global.outputRootDir + this.global.AutoOutputDir;
-      P.overwriteExistingFiles = true;
       P.maxPSFFits = 8000;
-      /*
-      ** PI 1.8.8-10
-      P.measurements = [ 
-            measurementIndex, measurementEnabled, measurementLocked, measurementPath, measurementWeight,                             0-4
-            measurementFWHM, measurementEccentricity, measurementPSFSignalWeight, measurementPSFPowerWeight, measurementSNRWeight,   5-9
-            measurementMedian, measurementMedianMeanDev, measurementNoise, measurementNoiseRatio, measurementStars,                  10-14
-            measurementStarResidual, measurementFWHMMeanDev, measurementEccentricityMeanDev, measurementStarResidualMeanDev,         15-18
-            measurementAzimuth, measurementAltitude                                                                                  19-20
-            *** New in PI 1.8.9-1
-            measurementPSFFlux, measurementPSFFluxPower, measurementPSFTotalMeanFlux, measurementPSFTotalMeanPowerFlux,              21-24
-            measurementPSFCount, measurementMStar, measurementNStar, measurementPSFSNR, measurementPSFScale,                         25-29
-            measurementPSFScaleSNR                                                                                                   30
-      ];
-     */
-      
+      P.fileCache = false;                  // always measure, cached values could hide measurement changes
+      P.extendedMeasurements = false;       // gradient, banding and trails are not used
+      P.onError = ImageAnalysis.OnError_Continue;
+
       P.executeGlobal();
 
-      console.writeln("SubframeSelector completed");
+      console.writeln("ImageAnalysis completed");
 
       this.printAndSaveProcessValues(P);
       if (flowchart_name) {
             this.engine_end_process(node);
       }
-      this.global.subframeselector_call_count++;
+      this.global.imageanalysis_call_count++;
+
+      // Every read of a table parameter builds a new array, so read it once
+      var measurements = P.measurements;
 
       // Set measurementEnabled to true for all measurements
-      for (var i = 0; i < P.measurements.length; i++) {
-            P.measurements[i][1] = true; // measurementEnabled
-            P.measurements[i][2] = false; // measurementLocked
+      for (var i = 0; i < measurements.length; i++) {
+            measurements[i][1] = true; // measurementEnabled
+            measurements[i][2] = 0; // measurementLocked
       }
 
-      return P.measurements;
+      return measurements;
 }
 
 filterBadPSFImages(fileNames)
 {
       var newFileNames = [];
-      var indexPSFSignal = 7;
+      var indexPSFSignal = this.measurementColumns().PSFSignal;
 
       this.util.addProcessingStep("Filter bad PSF images");
       console.writeln("fileNames[0]=" + fileNames[0]);
 
-      var measurements = this.getSubframeSelectorMeasurements(fileNames, "Filter bad PSF");
+      var measurements = this.getImageAnalysisMeasurements(fileNames, "Filter bad PSF");
 
       for (var i = 0; i < measurements.length; i++) {
             if (measurements[i][indexPSFSignal] >= this.par.ssweight_limit.val && !isNaN(measurements[i][indexPSFSignal])) {
@@ -3102,7 +3112,7 @@ filterBadPSFImages(fileNames)
 
 getImagePSF(imgWin)
 {
-      var indexFWHM = 5;
+      var indexFWHM = this.measurementColumns().FWHM;
 
       console.writeln("Calculate PSF from image " + imgWin.mainView.id);
 
@@ -3119,9 +3129,32 @@ getImagePSF(imgWin)
 
       console.writeln("Using saved image " + fname);
 
-      var measurements = this.getSubframeSelectorMeasurements([ fname ], "Get PSF");
+      var measurements = this.getImageAnalysisMeasurements([ fname ], "Get PSF");
 
       return measurements[0][indexFWHM];
+}
+
+// PSFPower was a SubframeSelector measurement, ImageAnalysis does not have it.
+// Old settings may still have it as a filter limit or sort order type.
+removeObsoleteFilterTypes()
+{
+      var filter_limits = [ this.par.filter_limit1_type, this.par.filter_limit2_type, this.par.filter_limit3_type, this.par.filter_limit4_type ];
+      for (var i = 0; i < filter_limits.length; i++) {
+            if (filter_limits[i].val == 'PSFPower') {
+                  console.warningln("Filter limit PSFPower is no longer supported, filter not used");
+                  filter_limits[i].val = 'None';
+                  if (filter_limits[i].reset != undefined) {
+                        filter_limits[i].reset();
+                  }
+            }
+      }
+      if (this.par.sort_order_type.val == 'PSFPower') {
+            console.warningln("Sort order PSFPower is no longer supported, using SSWEIGHT");
+            this.par.sort_order_type.val = 'SSWEIGHT';
+            if (this.par.sort_order_type.reset != undefined) {
+                  this.par.sort_order_type.reset();
+            }
+      }
 }
 
 // returns [ index, filter_high ]
@@ -3129,21 +3162,20 @@ getImagePSF(imgWin)
 // filter_high is true if the filter is high limit, false if low limit
 findFilterIndex(name)
 {
+      var col = this.measurementColumns();
       switch (name) {
             case 'SSWEIGHT':
-                  return [ 4, false ];
+                  return [ col.weight, false ];
             case 'FWHM':
-                  return [ 5, true ];
+                  return [ col.FWHM, true ];
             case 'Eccentricity':
-                  return [ 6, true ];
+                  return [ col.eccentricity, true ];
             case 'PSFSignal':
-                  return [ 7, false ];
-            case 'PSFPower':
-                  return [ 8, false ];
+                  return [ col.PSFSignal, false ];
             case 'SNR':
-                  return [ 9, false ];
+                  return [ col.SNR, false ];
             case 'Stars':
-                  return [ 14, false ];
+                  return [ col.stars, false ];
             default:
                   this.util.throwFatalError("Unknown measure filtering name " + name);
                   return [ 0, false ];
@@ -3225,19 +3257,13 @@ measurementToTextWithLimit(measurement_name, val)
 
 measurementToText(measurement)
 {
-      var indexWeight = 4;
-      var indexFWHM = 5;
-      var indexEccentricity = 6;
-      var indexPSFSignal = 7;
-      var indexPSFPower = 8;
-      var indexStars = 14;
+      var col = this.measurementColumns();
       var text = "";
-      text += this.measurementToTextWithLimit("SSWEIGHT", measurement[indexWeight]);
-      text += this.measurementToTextWithLimit("FWHM", measurement[indexFWHM]);
-      text += this.measurementToTextWithLimit("Eccentricity", measurement[indexEccentricity]);
-      text += this.measurementToTextWithLimit("PSF Signal", measurement[indexPSFSignal]);
-      text += this.measurementToTextWithLimit("PSF Power", measurement[indexPSFPower]);
-      text += this.measurementToTextWithLimit("Stars", measurement[indexStars]);
+      text += this.measurementToTextWithLimit("SSWEIGHT", measurement[col.weight]);
+      text += this.measurementToTextWithLimit("FWHM", measurement[col.FWHM]);
+      text += this.measurementToTextWithLimit("Eccentricity", measurement[col.eccentricity]);
+      text += this.measurementToTextWithLimit("PSF Signal", measurement[col.PSFSignal]);
+      text += this.measurementToTextWithLimit("Stars", measurement[col.stars]);
       return text;
 }
 
@@ -3294,14 +3320,14 @@ measurementTextForFilename(filename)
 
 sortMeasurements(measurements, filtered_files, sort_order)
 {
-      var indexWeight = 4;
-      var indexFWHM = 5;
-      var indexPSFSignal = 7;
+      var col = this.measurementColumns();
+      var indexWeight = col.weight;
+      var indexPSFSignal = col.PSFSignal;
       var ascending_order = false;
 
       if (sort_order == 'File name') {
             // Sort by File name
-            var sortIndex = 3; // File name is the fourth column
+            var sortIndex = col.path;
             measurements.sort( function(a, b) {
                   let a0 = a[sortIndex];
                   let b0 = b[sortIndex];
@@ -3341,17 +3367,10 @@ sortMeasurements(measurements, filtered_files, sort_order)
 
             // Sorting for files that are filtered out
             if (sortIndex == indexWeight) {
-                  // We have not calculated SSWEIGHT for filtered files so 
-                  // we use FWHM or PSFSignal
-                  if (this.global.pixinsight_version_num < 1080810) {
-                        // Use FWHM for old versions
-                        console.writeln("sortMeasurements, sort filtered files by FWHM");
-                        var filteredSortIndex = indexFWHM;
-                  } else {
-                        // Use PSFSignal for new versions
-                        console.writeln("sortMeasurements, sort filtered files by PSFSignal");
-                        var filteredSortIndex = indexPSFSignal;
-                  }
+                  // We have not calculated SSWEIGHT for filtered files so
+                  // we use PSFSignal
+                  console.writeln("sortMeasurements, sort filtered files by PSFSignal");
+                  var filteredSortIndex = indexPSFSignal;
             } else {
                   // Use filterIndex for sorting
                   var filteredSortIndex = sortIndex;
@@ -3385,24 +3404,30 @@ sortMeasurements(measurements, filtered_files, sort_order)
 //    returns array of [ filename, checked, weight ]
 // else
 //    returns array of [ filename, weight ]
-subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurementFileNames, sort_order = null)
+imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurementFileNames, sort_order = null)
 {
-      console.writeln("subframeSelectorMeasure, input[0] " + fileNames[0]);
+      console.writeln("imageAnalysisMeasure, input[0] " + fileNames[0]);
 
-      var indexPath = 3;
-      var indexWeight = 4;
-      var indexFWHM = 5;
-      var indexEccentricity = 6;
-      var indexPSFSignal = 7;
-      var indexPSFPower = 8;
-      var indexStars = 14;
+      var col = this.measurementColumns();
+      var indexPath = col.path;
+      var indexWeight = col.weight;
+      var indexFWHM = col.FWHM;
+      var indexEccentricity = col.eccentricity;
+      var indexPSFSignal = col.PSFSignal;
+      var indexSNRWeight = col.SNR;
+      var indexStars = col.stars;
       var fast_mode = false;
 
+      this.removeObsoleteFilterTypes();
+      if (sort_order == 'PSFPower') {
+            sort_order = this.par.sort_order_type.val;
+      }
+
       if (this.global.get_flowchart_data) {
-            if (this.par.use_fastintegration.val && this.par.fastintegration_fast_subframeselector.val) {
-                  var node = this.flowchart.flowchartOperation("Fast SubframeSelector");
+            if (this.par.use_fastintegration.val && this.par.fastintegration_fast_imageanalysis.val) {
+                  var node = this.flowchart.flowchartOperation("Fast ImageAnalysis");
             } else {
-                  var node =  this.flowchart.flowchartOperation("SubframeSelector");
+                  var node =  this.flowchart.flowchartOperation("ImageAnalysis");
             }
             var ssFiles = [];
             for (var i = 0; i < fileNames.length; i++) {
@@ -3411,33 +3436,24 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
             return ssFiles;
       }
 
-      /* Index for indexSNRWeight has changed at some point.
-       * I assume it is in old position before version 1.8.8.10.
-       */
-      if (this.global.pixinsight_version_num < 1080810) {
-            var indexSNRWeight = 7;
-      } else {
-            var indexSNRWeight = 9;
-      }
-
-      if (this.par.use_fastintegration.val && this.par.fastintegration_fast_subframeselector.val) {
-            var node = this.flowchart.flowchartOperation("Fast SubframeSelector");
+      if (this.par.use_fastintegration.val && this.par.fastintegration_fast_imageanalysis.val) {
+            var node = this.flowchart.flowchartOperation("Fast ImageAnalysis");
             fast_mode = true;
       } else {
-            var node = this.flowchart.flowchartOperation("SubframeSelector");
+            var node = this.flowchart.flowchartOperation("ImageAnalysis");
       }
 
       if (this.global.saved_measurements == null) {
             // collect new measurements
-            console.writeln("subframeSelectorMeasure, collect measurements");
-            this.global.saved_measurements = this.getSubframeSelectorMeasurements(measurementFileNames, null);
+            console.writeln("imageAnalysisMeasure, collect measurements");
+            this.global.saved_measurements = this.getImageAnalysisMeasurements(measurementFileNames, null);
             this.global.saved_measurements_sorted = null;
       }
 
       // Find measurements from this.global.saved_measurements
       // We may have collected more measurements using measurementFileNames than we
       // have in files in fileNames so we create a new array
-      console.writeln("subframeSelectorMeasure, use saved measurements");
+      console.writeln("imageAnalysisMeasure, use saved measurements");
       var measurements = null;
       for (var retrycount = 0; retrycount < 2; retrycount++) {
             measurements = [];
@@ -3455,42 +3471,39 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
             }
             if (fast_mode && measurements.length == this.global.saved_measurements.length) {
                   // Fast mode, we have less measurements than files, found all measurements
-                  console.writeln("subframeSelectorMeasure, fast mode, found all " + measurements.length + " measurements");
+                  console.writeln("imageAnalysisMeasure, fast mode, found all " + measurements.length + " measurements");
                   break;
             } else if (measurements.length == fileNames.length) {
                   // We have found all measurements for the files
-                  console.writeln("subframeSelectorMeasure, found all measurements for " + fileNames.length + " files");
+                  console.writeln("imageAnalysisMeasure, found all measurements for " + fileNames.length + " files");
                   break;
             } else {
                   // We have found some measurements, but not all
                   // something went wrong, list are not compatible, generate new ones
-                  console.writeln("subframeSelectorMeasure, found " + measurements.length + " measurements for " + fileNames.length + " files");
-                  console.writeln("subframeSelectorMeasure, saved_measurements[0][indexPath] " + this.global.saved_measurements[0][indexPath]);
-                  console.writeln("subframeSelectorMeasure, saved measurements not found for " + fileNames[i]);
-                  console.writeln("subframeSelectorMeasure, retry measurements");
+                  console.writeln("imageAnalysisMeasure, found " + measurements.length + " measurements for " + fileNames.length + " files");
+                  console.writeln("imageAnalysisMeasure, saved_measurements[0][indexPath] " + this.global.saved_measurements[0][indexPath]);
+                  console.writeln("imageAnalysisMeasure, saved measurements not found for " + fileNames[i]);
+                  console.writeln("imageAnalysisMeasure, retry measurements");
                   measurements = null;
-                  console.writeln("subframeSelectorMeasure, collect new measurements");
-                  this.global.saved_measurements = this.getSubframeSelectorMeasurements(measurementFileNames, null);
+                  console.writeln("imageAnalysisMeasure, collect new measurements");
+                  this.global.saved_measurements = this.getImageAnalysisMeasurements(measurementFileNames, null);
                   this.global.saved_measurements_sorted = null;
                   continue; // Retry to find measurements
             }
       }
 
       if (this.global.testmode) {
-            if (this.global.subframeselector_call_count > 1) {
-                  // We should call subframe selector only once in normal processing
-                  this.util.throwFatalError("subframeSelectorMeasure, subframe selector called multiple times, this is not allowed in test mode.");
+            if (this.global.imageanalysis_call_count > 1) {
+                  // We should call ImageAnalysis only once in normal processing
+                  this.util.throwFatalError("imageAnalysisMeasure, ImageAnalysis called multiple times, this is not allowed in test mode.");
             }
       }
 
       if (measurements == null) {
-            this.util.throwFatalError("subframeSelectorMeasure, could not find measurements for all files. Please check that all files are available and that the measurement files are not corrupted.");
+            this.util.throwFatalError("imageAnalysisMeasure, could not find measurements for all files. Please check that all files are available and that the measurement files are not corrupted.");
       }
 
       this.engine_end_process(node);     // Update procesing time
-
-      // Close measurements and expressions windows
-      this.util.closeAllWindowsSubstr("SubframeSelector");
 
       // Reset measurementEnabled and measurementLocked
       // measurementEnabled is true for all measurements, measurementLocked is 0
@@ -3511,14 +3524,11 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
             measurements = this.filterOutliers(measurements, "FWHM", indexFWHM, this.par.outliers_fwhm.val, indexPath, filtered_files);
             measurements = this.filterOutliers(measurements, "Eccentricity", indexEccentricity, this.par.outliers_ecc.val, indexPath, filtered_files);
             measurements = this.filterOutliers(measurements, "SNR", indexSNRWeight, this.par.outliers_snr.val, indexPath, filtered_files);
-            if (this.global.pixinsight_version_num >= 1080810) {
-                  measurements = this.filterOutliers(measurements, "PSF Signal", indexPSFSignal, this.par.outliers_psfsignal.val, indexPath, filtered_files);
-                  measurements = this.filterOutliers(measurements, "PSF Power", indexPSFPower, this.par.outliers_psfpower.val, indexPath, filtered_files);
-            }
+            measurements = this.filterOutliers(measurements, "PSF Signal", indexPSFSignal, this.par.outliers_psfsignal.val, indexPath, filtered_files);
             measurements = this.filterOutliers(measurements, "Stars", indexStars, this.par.outliers_stars.val, indexPath, filtered_files);
       }
 
-      console.writeln("subframeSelectorMeasure:calculate weight");
+      console.writeln("imageAnalysisMeasure:calculate weight");
 
       /* Calculate weight */
       var FWHMMin = this.findMin(measurements, indexFWHM);
@@ -3527,22 +3537,13 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
       var EccentricityMax = this.findMax(measurements, indexEccentricity);
       var SNRWeightMin = this.findMin(measurements, indexSNRWeight);
       var SNRWeightMax = this.findMax(measurements, indexSNRWeight);
-      if (this.global.pixinsight_version_num >= 1080810) {
-            var PSFSignalMin = this.findMin(measurements, indexPSFSignal);
-            var PSFSignalMax = this.findMax(measurements, indexPSFSignal);
-            var PSFPowerMin = this.findMin(measurements, indexPSFPower);
-            var PSFPowerMax = this.findMax(measurements, indexPSFPower);
-      } else {
-            var PSFSignalMin = 0;
-            var PSFSignalMax = 0;
-            var PSFPowerMin = 0;
-            var PSFPowerMax = 0;
-      }
+      var PSFSignalMin = this.findMin(measurements, indexPSFSignal);
+      var PSFSignalMax = this.findMax(measurements, indexPSFSignal);
       var StarsMin = this.findMin(measurements, indexStars);
       var StarsMax = this.findMax(measurements, indexStars);
 
-      console.writeln("FWHMMin " + FWHMMin + ", EccMin " + EccentricityMin + ", SNRMin " + SNRWeightMin + ", PSFSignalMin " + PSFSignalMin + ", PSFPowerMin " + PSFPowerMin + ", StarsMin " + StarsMin);
-      console.writeln("FWHMMax " + FWHMMax + ", EccMax " + EccentricityMax + ", SNRMax " + SNRWeightMax + ", PSFSignalMax " + PSFSignalMax + ", PSFPowerMax " + PSFPowerMax + ", StarsMax " + StarsMax);
+      console.writeln("FWHMMin " + FWHMMin + ", EccMin " + EccentricityMin + ", SNRMin " + SNRWeightMin + ", PSFSignalMin " + PSFSignalMin + ", StarsMin " + StarsMin);
+      console.writeln("FWHMMax " + FWHMMax + ", EccMax " + EccentricityMax + ", SNRMax " + SNRWeightMax + ", PSFSignalMax " + PSFSignalMax + ", StarsMax " + StarsMax);
 
       var filter_high = false;
       for (var i = 0; i < measurements.length; i++) {
@@ -3591,9 +3592,6 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
                               10;
                         break;
                   case 'PSF Signal':
-                        if (this.global.pixinsight_version_num < 1080810) {
-                              this.util.throwFatalError("Option " + this.par.use_weight.val + " is not supported in this version of PixInsight");
-                        }
                         SSWEIGHT = measurements[i][indexPSFSignal];
                         if (isNaN(SSWEIGHT)) {
                               SSWEIGHT = 0;
@@ -3601,9 +3599,6 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
                         }
                         break;
                   case 'PSF Signal scaled':
-                        if (this.global.pixinsight_version_num < 1080810) {
-                              this.util.throwFatalError("Option " + this.par.use_weight.val + " is not supported in this version of PixInsight");
-                        }
                         SSWEIGHT = 99 * this.getScaledValPos(measurements[i][indexPSFSignal], PSFSignalMin, PSFSignalMax) + 1;
                         break;
                   case 'FWHM scaled':
@@ -3627,7 +3622,7 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
                   SSWEIGHT = 0;
             }
             console.writeln("SSWEIGHT " + SSWEIGHT + ", FWHM " + FWHM + ", Ecc " + Eccentricity + ", SNR " + SNRWeight + 
-                              ", Stars " + measurements[i][indexStars] + ", PSFSignal " + measurements[i][indexPSFSignal] + ", PSFPower " + measurements[i][indexPSFPower] +
+                              ", Stars " + measurements[i][indexStars] + ", PSFSignal " + measurements[i][indexPSFSignal] +
                               ", " + measurements[i][indexPath]);
             // set SSWEIGHT to indexWeight column
             measurements[i][indexWeight] = SSWEIGHT;
@@ -3684,13 +3679,13 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
 
       if (weight_filtering) {
             this.sortMeasurements(measurements, filtered_files, sort_order);
-            console.writeln("subframeSelectorMeasure, " + filtered_files.length + " discarded files");
+            console.writeln("imageAnalysisMeasure, " + filtered_files.length + " discarded files");
             if (this.par.debug.val) {
                   for (var i = 0; i < filtered_files.length; i++) {
                         console.writeln(filtered_files[i][indexPath]);
                   }
             }
-            console.writeln("subframeSelectorMeasure, " + measurements.length + " accepted files");
+            console.writeln("imageAnalysisMeasure, " + measurements.length + " accepted files");
             if (this.par.debug.val) {
                   for (var i = 0; i < measurements.length; i++) {
                         console.writeln(measurements[i][indexPath]);
@@ -3734,15 +3729,15 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
                   return ssFiles;
             }
       } else {
-            console.writeln("subframeSelectorMeasure, output[0] " + ssFiles[0][0]);
+            console.writeln("imageAnalysisMeasure, output[0] " + ssFiles[0][0]);
             return ssFiles;
       }
 }
 
-runSubframeSelector(fileNames)
+runImageAnalysis(fileNames)
 {
-      if (this.par.use_fastintegration.val && this.par.fastintegration_fast_subframeselector.val) {
-            this.util.addProcessingStepAndStatusInfo("Run SubframeSelector on subset of files");
+      if (this.par.use_fastintegration.val && this.par.fastintegration_fast_imageanalysis.val) {
+            this.util.addProcessingStepAndStatusInfo("Run ImageAnalysis on subset of files");
             var fast_measure = true;
             // Measure only 32 images, picked evenly from the whole list so that
             // the reference image can come from any part of the session
@@ -3751,16 +3746,15 @@ runSubframeSelector(fileNames)
             for (var i = 0; i < cnt; i++) {
                   measured_files.push(fileNames[Math.floor(i * fileNames.length / cnt)]);
             }
-            this.util.addProcessingStep("Fast SubframeSelector, measure " + cnt + " of " + fileNames.length + " files");
+            this.util.addProcessingStep("Fast ImageAnalysis, measure " + cnt + " of " + fileNames.length + " files");
       } else {
-            this.util.addProcessingStepAndStatusInfo("Run SubframeSelector");
+            this.util.addProcessingStepAndStatusInfo("Run ImageAnalysis");
             var fast_measure = false;
             var measured_files = fileNames;
       }
       console.writeln("input[0] " + fileNames[0]);
 
-      var ssWeights = this.subframeSelectorMeasure(measured_files, this.par.image_weight_testing.val, false, measured_files);
-      // SubframeSelectorOutput(P.measurements); Does not write weight keyword
+      var ssWeights = this.imageAnalysisMeasure(measured_files, this.par.image_weight_testing.val, false, measured_files);
 
       if (this.global.get_flowchart_data) {
             var names_and_weights = { filenames: fileNames, ssweights: ssWeights, postfix: "" /* "_a" */ };
@@ -3830,7 +3824,7 @@ runSubframeSelector(fileNames)
                   newFileNames[newFileNames.length] = newFilePath;
             }
       }
-      this.util.addProcessingStep("runSubframeSelector, input " + fileNames.length + " files, output " + newFileNames.length + " files");
+      this.util.addProcessingStep("runImageAnalysis, input " + fileNames.length + " files, output " + newFileNames.length + " files");
       console.writeln("output[0] " + newFileNames[0]);
 
       var names_and_weights = { filenames: newFileNames, ssweights: ssWeights, postfix: postfix };
@@ -3848,7 +3842,7 @@ findBestSSWEIGHT(parent, names_and_weights, filename_postfix)
             this.util.throwFatalError("Inconsistent lengths, filenames.length=" + names_and_weights.filenames.length + ", ssweights.length=" + names_and_weights.ssweights.length);
       }
 
-      if (this.par.use_fastintegration.val && this.par.fastintegration_fast_subframeselector.val) {
+      if (this.par.use_fastintegration.val && this.par.fastintegration_fast_imageanalysis.val) {
             var ssweight_limit = 0;
       } else {
             var ssweight_limit = this.par.ssweight_limit.val;
@@ -6963,9 +6957,9 @@ append_image_for_integrate(images, new_image, ssweight)
       images[len][1] = new_image;
 }
 
-/* After SubframeSelector run StarAlignment on *.xisf files.
+/* After ImageAnalysis run StarAlignment on *.xisf files.
    The output will be *_r.xisf files.
-   old: After SubframeSelector run StarAlignment on *_a.xisf files.
+   old: After ImageAnalysis run StarAlignment on *_a.xisf files.
    old: The output will be *_a_r.xisf files.
 */
 runStarAlignment(imagetable, refImage)
@@ -7913,21 +7907,22 @@ checkFilesExist(imagearray)
       return succp;
 }
 
-// Find the image whose background (SubframeSelector measurementMedian) is closest
+// Find the image whose background (ImageAnalysis measurementMedian) is closest
 // to the median background of the set. This minimizes average normalization
 // corrections in LocalNormalization. Falls back to best_image if measurements
-// are not available (SubframeSelector was not run).
+// are not available (ImageAnalysis was not run).
 findLocalNormalizationReference(images, best_image)
 {
-      var indexPath = 3;
-      var indexMedian = 10;
+      var col = this.measurementColumns();
+      var indexPath = col.path;
+      var indexMedian = col.median;
 
       if (this.global.saved_measurements == null || this.global.saved_measurements.length == 0) {
             console.writeln("findLocalNormalizationReference, no saved measurements, using best_image");
             return best_image;
       }
 
-      // Match each image to its SubframeSelector median value by base filename
+      // Match each image to its ImageAnalysis median value by base filename
       var medians = [];
       for (var i = 0; i < images.length; i++) {
             var imgName = File.extractName(images[i][1]);
@@ -10257,7 +10252,7 @@ runBlurXTerminator(imgWin, correct_only)
             }
             if (psf == null) {
                   this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
-                  this.util.throwFatalError("Cannot run BlurXTerminator, AutoIntegrateMEDFWHM is not calculated. Maybe subframe selector was not run, or not using XISF/FITS image with proper header values.");
+                  this.util.throwFatalError("Cannot run BlurXTerminator, AutoIntegrateMEDFWHM is not calculated. Maybe ImageAnalysis was not run, or not using XISF/FITS image with proper header values.");
             }
             console.writeln("Using PSF " + psf + " from AutoIntegrateMEDFWHM value");
       } else if (this.par.bxt_image_psf.val) {
@@ -13065,7 +13060,7 @@ isAllRGBImages(filtered_lights)
  * if we have bias, dark or flat files, run  image calibration
  * by default run cosmetic correction
  * for color files do debayering
- * by default run subframe selector
+ * by default run ImageAnalysis
  * run star alignment
  * optionally run local normalization 
  * find files for each L, R, G and B channels
@@ -13176,7 +13171,7 @@ createChannelImages(parent, auto_continue)
                   return this.retval.INCOMPLETE;
             }
 
-            /* Open dialog files and run SubframeSelector on them
+            /* Open dialog files and run ImageAnalysis on them
              * to assigns SSWEIGHT.
              */
             var fileNames;
@@ -13311,7 +13306,7 @@ createChannelImages(parent, auto_continue)
             }
 
             // With integrated master images, like WBPP master lights, skip steps that are
-            // meant for single light frames. SubframeSelector is still run to get median
+            // meant for single light frames. ImageAnalysis is still run to get median
             // FWHM and StarAlignment to align masters from different filters.
             var master_lights = this.isMasterLightFiles(this.lightFileNames);
             if (master_lights) {
@@ -13502,33 +13497,33 @@ createChannelImages(parent, auto_continue)
             }
 
             /********************************************************************
-             * SubframeSelector
+             * ImageAnalysis
              * 
-             * Run SubframeSelector that assigns SSWEIGHT for each file.
+             * Run ImageAnalysis that assigns SSWEIGHT for each file.
              * We overwite existing .xisf files (old: Output is *_a.xisf files.)
              ********************************************************************/
-            if (!this.par.skip_subframeselector.val 
+            if (!this.par.skip_imageanalysis.val 
                 && !this.par.start_from_imageintegration.val
                 && !this.par.cropinfo_only.val) 
             {
-                  /* Run SubframeSelector that assigns SSWEIGHT for each file.
+                  /* Run ImageAnalysis that assigns SSWEIGHT for each file.
                    * We overwite existing .xisf files (old: Output is *_a.xisf files.)
                    */
                   if (this.par.image_weight_testing.val) {
-                        var names_and_weights = this.runSubframeSelector(fileNames);
+                        var names_and_weights = this.runImageAnalysis(fileNames);
                   } else {
-                        if (this.par.use_fastintegration.val && this.par.fastintegration_fast_subframeselector.val) {
+                        if (this.par.use_fastintegration.val && this.par.fastintegration_fast_imageanalysis.val) {
                               // Cannot use previously processed files.
                               var fileProcessedStatus = { processed: [], unprocessed: fileNames };
                         } else {
                               var fileProcessedStatus = this.getFileProcessedStatus(fileNames, '' /* '_a' */);
                         }
                         if (fileProcessedStatus.unprocessed.length == 0) {
-                              var node = this.flowchart.flowchartOperation("SubframeSelector");
+                              var node = this.flowchart.flowchartOperation("ImageAnalysis");
                               var names_and_weights = { filenames: fileProcessedStatus.processed, ssweights: [], postfix: '' /* '_a' */ };
                               this.engine_end_process(node);     // Update procesing time
                         } else {
-                              var names_and_weights = this.runSubframeSelector(fileProcessedStatus.unprocessed);
+                              var names_and_weights = this.runImageAnalysis(fileProcessedStatus.unprocessed);
                               names_and_weights.filenames = names_and_weights.filenames.concat(fileProcessedStatus.processed);
                         }
                   }
@@ -17041,8 +17036,8 @@ autoDrizzleSettingsReason()
             return "comet alignment";
       } else if (this.par.start_from_imageintegration.val) {
             return "start from ImageIntegration";
-      } else if (this.par.skip_subframeselector.val) {
-            return "SubframeSelector is not run";
+      } else if (this.par.skip_imageanalysis.val) {
+            return "ImageAnalysis is not run";
       } else {
             return null;
       }
@@ -17050,7 +17045,7 @@ autoDrizzleSettingsReason()
 
 // Auto drizzle. Use drizzle if images are undersampled, there are enough images
 // for drizzle in every filter and the drizzled image is not too large. Must be
-// called after SubframeSelector has measured median FWHM and before StarAlignment
+// called after ImageAnalysis has measured median FWHM and before StarAlignment
 // that generates drizzle data.
 // filtered_lights has light files for each filter, fileNames are the files to be aligned.
 resolveAutoDrizzle(filtered_lights, fileNames)
@@ -17390,7 +17385,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
       this.util.printMemoryStatus("Start processing");
 
        this.stepno = 1;
-       this.global.subframeselector_call_count = 0;
+       this.global.imageanalysis_call_count = 0;
 
        if (this.par.fast_mode.val) {
             if (this.ppar.win_prefix == "")  {
@@ -18270,7 +18265,7 @@ getProcessDefaultValues()
       this.printProcessDefaultValues("new ImageCalibration", new ImageCalibration);
       this.printProcessDefaultValues("new IntegerResample", new IntegerResample);
       this.printProcessDefaultValues("new CosmeticCorrection", new CosmeticCorrection);
-      this.printProcessDefaultValues("new SubframeSelector", new SubframeSelector);
+      this.printProcessDefaultValues("new ImageAnalysis", new ImageAnalysis);
       this.printProcessDefaultValues("new PixelMath", new PixelMath);
       if (this.par.use_starnet2.val) {
             try {
@@ -18356,7 +18351,7 @@ this.autointegrateNarrowbandPaletteBatch = autointegrateNarrowbandPaletteBatch;
 this.enhancementsProcessingEngine = this.enhancementsProcessingEngine;
 
 // Utility processing functions
-this.subframeSelectorMeasure = subframeSelectorMeasure;
+this.imageAnalysisMeasure = imageAnalysisMeasure;
 this.getFilterValues = getFilterValues;
 this.getMetricsFilteredOut = getMetricsFilteredOut;
 this.measurementTextForFilename = measurementTextForFilename;

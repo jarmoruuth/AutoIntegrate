@@ -1597,11 +1597,25 @@ readOneParameterFromPersistentModuleSettings(name, type)
       }
 }
 
+// Old names of a parameter as an array. Parameter oldname can be
+// a single name or an array of names, newest first.
+paramOldNames(param)
+{
+      if (param.oldname == undefined) {
+            return [];
+      } else if (Array.isArray(param.oldname)) {
+            return param.oldname;
+      } else {
+            return [ param.oldname ];
+      }
+}
+
 readParameterFromSettings(param)
 {
       var val = this.readOneParameterFromPersistentModuleSettings(param.name, param.type);
-      if (val == null && param.oldname != undefined) {
-            val = this.readOneParameterFromPersistentModuleSettings(param.oldname, param.type);
+      var oldnames = this.paramOldNames(param);
+      for (var i = 0; val == null && i < oldnames.length; i++) {
+            val = this.readOneParameterFromPersistentModuleSettings(oldnames[i], param.type);
       }
       if (val != null) {
             this.global.setParameterValue(param, val);
@@ -1670,9 +1684,10 @@ writeParameterToSettings(param)
                         this.throwFatalError("Unknown type '" + param.type + '" for parameter ' + name);
                         break;
             }
-            if (param.oldname != undefined) {
-                  // remove old name
-                  Settings.remove("AutoIntegrate" + '/' + this.mapBadChars(param.oldname));
+            // remove old names
+            var oldnames = this.paramOldNames(param);
+            for (var i = 0; i < oldnames.length; i++) {
+                  Settings.remove("AutoIntegrate" + '/' + this.mapBadChars(oldnames[i]));
             }
       } else {
             // default value, remove possible setting
@@ -2555,7 +2570,7 @@ getSettingsFromJson(settings)
                   var param = this.par[x];
                   if (param.name == settings[i][0]) {
                         var name_found = true;
-                  } else if (param.oldname != undefined && param.oldname == settings[i][0]) {
+                  } else if (this.paramOldNames(param).indexOf(settings[i][0]) >= 0) {
                         var name_found = true;
                   } else {
                         var name_found = false;
@@ -2686,8 +2701,14 @@ readJsonFile(fname, lights_only)
             }
       }
       if (saveInfo.saved_measurements != null && saveInfo.saved_measurements != undefined) {
-            console.writeln("Restored subframe selector measurements");
-            this.global.saved_measurements = saveInfo.saved_measurements;
+            if (saveInfo.saved_measurements_format == "ImageAnalysis") {
+                  console.writeln("Restored ImageAnalysis measurements");
+                  this.global.saved_measurements = saveInfo.saved_measurements;
+            } else {
+                  // Old SubframeSelector measurements have a different column layout
+                  console.writeln("Ignored old SubframeSelector measurements, files are measured again");
+                  this.global.saved_measurements = null;
+            }
             this.global.saved_measurements_sorted = null;
       }
       if (saveInfo.flowchartData != null && saveInfo.flowchartData != undefined) {
@@ -2844,6 +2865,8 @@ initJsonSaveInfo(fileInfoList, save_settings, saveDir)
             }
             if (this.global.saved_measurements != null) {
                   saveInfo.saved_measurements = this.global.saved_measurements;
+                  // Column layout of the measurements table
+                  saveInfo.saved_measurements_format = "ImageAnalysis";
             }
             if (this.global.flowchartData != null) {
                   saveInfo.flowchartData = this.global.flowchartData;

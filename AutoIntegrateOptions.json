@@ -1,6 +1,6 @@
 {
  "version": "AutoIntegrate v1.90.2",
- "generated": "Thu Dec 10 2026 00:24:33 GMT+0200 (FLE Standard Time)",
+ "generated": "Thu Dec 10 2026 22:01:43 GMT+0200 (FLE Standard Time)",
  "options": [
   {
    "key": "local_normalization",
@@ -149,8 +149,8 @@
    "max": null
   },
   {
-   "key": "skip_subframeselector",
-   "name": "No SubframeSelector",
+   "key": "skip_imageanalysis",
+   "name": "No ImageAnalysis",
    "type": "B",
    "def": false,
    "tip": "",
@@ -158,8 +158,8 @@
    "controls": [
     {
      "kind": "checkbox",
-     "label": "No SubframeSelector",
-     "tooltip": "<p>Do not run SubframeSelector to get image weights.</p><p>When this option is used then the first image in the list is used as a reference image unless reference image is selected manually.</p>",
+     "label": "No ImageAnalysis",
+     "tooltip": "<p>Do not run ImageAnalysis to get image weights.</p><p>When this option is used then the first image in the list is used as a reference image unless reference image is selected manually.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -178,8 +178,8 @@
    ],
    "in_gui": true,
    "kind": "checkbox",
-   "label": "No SubframeSelector",
-   "tooltip": "<p>Do not run SubframeSelector to get image weights.</p><p>When this option is used then the first image in the list is used as a reference image unless reference image is selected manually.</p>",
+   "label": "No ImageAnalysis",
+   "tooltip": "<p>Do not run ImageAnalysis to get image weights.</p><p>When this option is used then the first image in the list is used as a reference image unless reference image is selected manually.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -563,7 +563,7 @@
     {
      "kind": "checkbox",
      "label": "Gradient correction on light images",
-     "tooltip": "<p>Use gradient correction on all light images. It is run early in the processing after cosmetic correction and debayering, before SubframeSelector and star alignment.</p><p>Not used with integrated master images like WBPP master lights, then gradient correction is run on integrated images.</p>",
+     "tooltip": "<p>Use gradient correction on all light images. It is run early in the processing after cosmetic correction and debayering, before ImageAnalysis and star alignment.</p><p>Not used with integrated master images like WBPP master lights, then gradient correction is run on integrated images.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -583,7 +583,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Gradient correction on light images",
-   "tooltip": "<p>Use gradient correction on all light images. It is run early in the processing after cosmetic correction and debayering, before SubframeSelector and star alignment.</p><p>Not used with integrated master images like WBPP master lights, then gradient correction is run on integrated images.</p>",
+   "tooltip": "<p>Use gradient correction on all light images. It is run early in the processing after cosmetic correction and debayering, before ImageAnalysis and star alignment.</p><p>Not used with integrated master images like WBPP master lights, then gradient correction is run on integrated images.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -1571,7 +1571,7 @@
     {
      "kind": "checkbox",
      "label": "Image weight testing ",
-     "tooltip": "<p>Run only SubframeSelector to output image weight information and outlier filtering into AutoIntegrate.log AutoWeights.json. Json file can be loaded as input file list.</p><p>With this option no output image files are written.</p>",
+     "tooltip": "<p>Run only ImageAnalysis to output image weight information and outlier filtering into AutoIntegrate.log AutoWeights.json. Json file can be loaded as input file list.</p><p>With this option no output image files are written.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -1591,7 +1591,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Image weight testing ",
-   "tooltip": "<p>Run only SubframeSelector to output image weight information and outlier filtering into AutoIntegrate.log AutoWeights.json. Json file can be loaded as input file list.</p><p>With this option no output image files are written.</p>",
+   "tooltip": "<p>Run only ImageAnalysis to output image weight information and outlier filtering into AutoIntegrate.log AutoWeights.json. Json file can be loaded as input file list.</p><p>With this option no output image files are written.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -1931,7 +1931,7 @@
     {
      "kind": "checkbox",
      "label": "Fast mode",
-     "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like SubframeSelector see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
+     "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like ImageAnalysis see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -1951,7 +1951,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Fast mode",
-   "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like SubframeSelector see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
+   "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like ImageAnalysis see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -1967,7 +1967,7 @@
     {
      "kind": "list",
      "label": "",
-     "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like SubframeSelector see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
+     "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like ImageAnalysis see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
      "values": [
       "Subset",
       "S",
@@ -1991,7 +1991,7 @@
    "in_gui": true,
    "kind": "list",
    "label": "",
-   "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like SubframeSelector see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
+   "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like ImageAnalysis see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
    "values": [
     "Subset",
     "S",
@@ -2479,7 +2479,7 @@
     {
      "kind": "checkbox",
      "label": "Auto",
-     "tooltip": "<p>Use drizzle automatically when <i>Drizzle</i> is not checked and images are undersampled.</p><p>Drizzle is used when the median FWHM measured by SubframeSelector is less than 2 pixels, every filter has at least 20 images and the drizzled image is not larger than 150 megapixels. Drizzle scale is taken from the <i>Drizzle, scale</i> value.</p><p>Drizzle needs dithered images. Auto drizzle cannot detect from the images whether they are dithered, so this option is off by default. Do not use this option with images that are not dithered.</p><p>Auto drizzle is not used in fast mode, with FastIntegration, comet alignment, or when SubframeSelector is not run. The decision is shown in the Auto decisions list at the end of processing.</p>",
+     "tooltip": "<p>Use drizzle automatically when <i>Drizzle</i> is not checked and images are undersampled.</p><p>Drizzle is used when the median FWHM measured by ImageAnalysis is less than 2 pixels, every filter has at least 20 images and the drizzled image is not larger than 150 megapixels. Drizzle scale is taken from the <i>Drizzle, scale</i> value.</p><p>Drizzle needs dithered images. Auto drizzle cannot detect from the images whether they are dithered, so this option is off by default. Do not use this option with images that are not dithered.</p><p>Auto drizzle is not used in fast mode, with FastIntegration, comet alignment, or when ImageAnalysis is not run. The decision is shown in the Auto decisions list at the end of processing.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -2499,7 +2499,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Auto",
-   "tooltip": "<p>Use drizzle automatically when <i>Drizzle</i> is not checked and images are undersampled.</p><p>Drizzle is used when the median FWHM measured by SubframeSelector is less than 2 pixels, every filter has at least 20 images and the drizzled image is not larger than 150 megapixels. Drizzle scale is taken from the <i>Drizzle, scale</i> value.</p><p>Drizzle needs dithered images. Auto drizzle cannot detect from the images whether they are dithered, so this option is off by default. Do not use this option with images that are not dithered.</p><p>Auto drizzle is not used in fast mode, with FastIntegration, comet alignment, or when SubframeSelector is not run. The decision is shown in the Auto decisions list at the end of processing.</p>",
+   "tooltip": "<p>Use drizzle automatically when <i>Drizzle</i> is not checked and images are undersampled.</p><p>Drizzle is used when the median FWHM measured by ImageAnalysis is less than 2 pixels, every filter has at least 20 images and the drizzled image is not larger than 150 megapixels. Drizzle scale is taken from the <i>Drizzle, scale</i> value.</p><p>Drizzle needs dithered images. Auto drizzle cannot detect from the images whether they are dithered, so this option is off by default. Do not use this option with images that are not dithered.</p><p>Auto drizzle is not used in fast mode, with FastIntegration, comet alignment, or when ImageAnalysis is not run. The decision is shown in the Auto decisions list at the end of processing.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -3531,7 +3531,7 @@
     {
      "kind": "checkbox",
      "label": "Use median PSF",
-     "tooltip": "<p>Use median FWHM from subframe selector as PSF value. It can be useful when PSF cannot be calculated from the image.</p><p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p><p>Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p>",
+     "tooltip": "<p>Use median FWHM from ImageAnalysis as PSF value. It can be useful when PSF cannot be calculated from the image.</p><p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p><p>Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -3551,7 +3551,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Use median PSF",
-   "tooltip": "<p>Use median FWHM from subframe selector as PSF value. It can be useful when PSF cannot be calculated from the image.</p><p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p><p>Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p>",
+   "tooltip": "<p>Use median FWHM from ImageAnalysis as PSF value. It can be useful when PSF cannot be calculated from the image.</p><p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p><p>Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -7612,7 +7612,6 @@
       "FWHM",
       "Eccentricity",
       "PSFSignal",
-      "PSFPower",
       "SNR",
       "Stars",
       "File name"
@@ -7641,7 +7640,6 @@
     "FWHM",
     "Eccentricity",
     "PSFSignal",
-    "PSFPower",
     "SNR",
     "Stars",
     "File name"
@@ -7666,7 +7664,6 @@
       "FWHM",
       "Eccentricity",
       "PSFSignal",
-      "PSFPower",
       "SNR",
       "Stars"
      ],
@@ -7694,7 +7691,6 @@
     "FWHM",
     "Eccentricity",
     "PSFSignal",
-    "PSFPower",
     "SNR",
     "Stars"
    ],
@@ -7754,7 +7750,6 @@
       "FWHM",
       "Eccentricity",
       "PSFSignal",
-      "PSFPower",
       "SNR",
       "Stars"
      ],
@@ -7782,7 +7777,6 @@
     "FWHM",
     "Eccentricity",
     "PSFSignal",
-    "PSFPower",
     "SNR",
     "Stars"
    ],
@@ -7842,7 +7836,6 @@
       "FWHM",
       "Eccentricity",
       "PSFSignal",
-      "PSFPower",
       "SNR",
       "Stars"
      ],
@@ -7870,7 +7863,6 @@
     "FWHM",
     "Eccentricity",
     "PSFSignal",
-    "PSFPower",
     "SNR",
     "Stars"
    ],
@@ -7930,7 +7922,6 @@
       "FWHM",
       "Eccentricity",
       "PSFSignal",
-      "PSFPower",
       "SNR",
       "Stars"
      ],
@@ -7958,7 +7949,6 @@
     "FWHM",
     "Eccentricity",
     "PSFSignal",
-    "PSFPower",
     "SNR",
     "Stars"
    ],
@@ -8176,42 +8166,6 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "PSF Signal",
-   "tooltip": "<p>Skipping outliers can be useful when processing very large data sets and manual filtering gets too complicated</p><p>Option 'SSWEIGHT' will filter out outliers based on the calculated SSWEIGHT value. It is an alternative to using a fixed Limit value.</p><p>All other options will filter out outliers based on individual values.</p>",
-   "values": null,
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "outliers_psfpower",
-   "name": "Outliers PSF Power",
-   "type": "B",
-   "def": false,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "checkbox",
-     "label": "PSF Power",
-     "tooltip": "<p>Skipping outliers can be useful when processing very large data sets and manual filtering gets too complicated</p><p>Option 'SSWEIGHT' will filter out outliers based on the calculated SSWEIGHT value. It is an alternative to using a fixed Limit value.</p><p>All other options will filter out outliers based on individual values.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Preprocessing",
-     "section": "Weighting and filtering",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Preprocessing"
-   ],
-   "sections": [
-    "Weighting and filtering"
-   ],
-   "in_gui": true,
-   "kind": "checkbox",
-   "label": "PSF Power",
    "tooltip": "<p>Skipping outliers can be useful when processing very large data sets and manual filtering gets too complicated</p><p>Option 'SSWEIGHT' will filter out outliers based on the calculated SSWEIGHT value. It is an alternative to using a fixed Limit value.</p><p>All other options will filter out outliers based on individual values.</p>",
    "values": null,
    "min": null,
@@ -10474,8 +10428,8 @@
    "max": 4
   },
   {
-   "key": "fastintegration_fast_subframeselector",
-   "name": "FastIntegration fast SubframeSelector",
+   "key": "fastintegration_fast_imageanalysis",
+   "name": "FastIntegration fast ImageAnalysis",
    "type": "B",
    "def": true,
    "tip": "",
@@ -10483,8 +10437,8 @@
    "controls": [
     {
      "kind": "checkbox",
-     "label": "Fast SubframeSelector",
-     "tooltip": "<p>Run SubframeSelector only to a subset of images when using FastIntegration. SubframeSelector is used only to find the reference image.</p><p>When this option is used then 32 images picked evenly from the whole list are used to find the reference image unless reference image is selected manually. Outlier filtering is not done since only a subset of images is measured.</p>",
+     "label": "Fast ImageAnalysis",
+     "tooltip": "<p>Run ImageAnalysis only to a subset of images when using FastIntegration. ImageAnalysis is used only to find the reference image.</p><p>When this option is used then 32 images picked evenly from the whole list are used to find the reference image unless reference image is selected manually. Outlier filtering is not done since only a subset of images is measured.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -10503,8 +10457,8 @@
    ],
    "in_gui": true,
    "kind": "checkbox",
-   "label": "Fast SubframeSelector",
-   "tooltip": "<p>Run SubframeSelector only to a subset of images when using FastIntegration. SubframeSelector is used only to find the reference image.</p><p>When this option is used then 32 images picked evenly from the whole list are used to find the reference image unless reference image is selected manually. Outlier filtering is not done since only a subset of images is measured.</p>",
+   "label": "Fast ImageAnalysis",
+   "tooltip": "<p>Run ImageAnalysis only to a subset of images when using FastIntegration. ImageAnalysis is used only to find the reference image.</p><p>When this option is used then 32 images picked evenly from the whole list are used to find the reference image unless reference image is selected manually. Outlier filtering is not done since only a subset of images is measured.</p>",
    "values": null,
    "min": null,
    "max": null

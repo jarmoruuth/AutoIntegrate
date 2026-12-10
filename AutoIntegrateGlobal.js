@@ -234,7 +234,7 @@ this.par = {
       fix_column_defects: { val: false, def: false, name : "Fix column defects", type : 'B', ignore_used: true }, // Does not work in V8
       fix_row_defects: { val: false, def: false, name : "Fix row defects", type : 'B', ignore_used: true },       // Does not work in V8
       skip_cosmeticcorrection: { val: false, def: false, name : "No Cosmetic correction", type : 'B', oldname: "Cosmetic correction" },
-      skip_subframeselector: { val: false, def: false, name : "No SubframeSelector", type : 'B', oldname : "SubframeSelector" },
+      skip_imageanalysis: { val: false, def: false, name : "No ImageAnalysis", type : 'B', oldname : [ "No SubframeSelector", "SubframeSelector" ] },
       staralignment_sensitivity: { val: 0.5, def: 0.5, name : "StarAlignment sensitivity", type : 'R' },
       staralignment_maxstarsdistortion: { val: 0.6, def: 0.6, name : "StarAlignment distortion", type : 'R' },
       staralignment_structurelayers: { val: 5, def: 5, name : "StarAlignment layers", type : 'I' },
@@ -474,7 +474,6 @@ this.par = {
       outliers_ecc: { val: false, def: false, name : "Outliers eccentricity", type : 'B' },
       outliers_snr: { val: false, def: false, name : "Outliers SNR", type : 'B' },
       outliers_psfsignal: { val: false, def: false, name : "Outliers PSF Signal", type : 'B' },
-      outliers_psfpower: { val: false, def: false, name : "Outliers PSF Power", type : 'B' },
       outliers_stars: { val: false, def: false, name : "Outliers Stars", type : 'B' },
       outliers_method: { val: 'Two sigma', def: 'Two sigma', name : "Outlier method", type : 'S' },
       outliers_minmax: { val: false, def: false, name : "Outlier min max", type : 'B' },
@@ -540,7 +539,7 @@ this.par = {
       fastintegration_iterations: { val: 2, def: 2, name : "FastIntegration iterations", type : 'I' },
       fastintegration_max_flux: { val: 0.5, def: 0.5, name : "FastIntegration max flux", type : 'R' },
       fastintegration_errortolerance: { val: 1.5, def: 1.5, name : "FastIntegration error tolerance", type : 'R' },
-      fastintegration_fast_subframeselector: { val: true, def: true, name : "FastIntegration fast SubframeSelector", type : 'B' },
+      fastintegration_fast_imageanalysis: { val: true, def: true, name : "FastIntegration fast ImageAnalysis", type : 'B', oldname : "FastIntegration fast SubframeSelector" },
       fastintegration_skip_cosmeticcorrection: { val: true, def: true, name : "FastIntegration skip CosmeticCorrection", type : 'B' },
       drizzle_function: { val: 'Square', def: 'Square', name : "Drizzle function", type : 'S' },
       drizzle_fast_mode: { val: true, def: true, name : "Drizzle fast mode", type : 'B' },
@@ -876,7 +875,7 @@ this.exclusion_areas = {
       image_height: 0   // image height for exclusion areas
 };
 
-this.subframeselector_call_count = 0;     // number of times SubframeSelector was called, for debugging
+this.imageanalysis_call_count = 0;     // number of times ImageAnalysis was called, for debugging
 this.substack_number = 0;
 
 this.processed_channel_images = [];

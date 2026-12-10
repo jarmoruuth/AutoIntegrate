@@ -77,7 +77,7 @@ Generic steps for all files
    is used by the CosmeticCorrection.
 3. By default run CosmeticCorrection for each file.
 4. OSC/RAW files are debayered.
-5. SubframeSelector is run on files to measure and generate SSWEIGHT for
+5. ImageAnalysis is run on files to measure and generate SSWEIGHT for
    each file. Output is *_a.xisf files.
 6. Files are scanned and the file with highest SSWEIGHT is selected as a
    reference.
@@ -489,8 +489,9 @@ readParametersFromProcessIcon()
       for (let x in this.par) {
             var param = this.par[x];
             var val = this.readOneParameterFromProcessIcon(param.name, param.type);
-            if (val == null && param.oldname != undefined) {
-                  val = this.readOneParameterFromProcessIcon(param.oldname, param.type);
+            var oldnames = this.util.paramOldNames(param);
+            for (var i = 0; val == null && i < oldnames.length; i++) {
+                  val = this.readOneParameterFromProcessIcon(oldnames[i], param.type);
             }
             if (val != null) {
                   this.global.setParameterValue(param, val);

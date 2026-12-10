@@ -85,7 +85,7 @@ These are standalone PixInsight scripts that reuse AutoIntegrate modules via `#i
 
 1. File selection (lights, calibration frames)
 2. Calibration (bias, dark, flat processing)
-3. Quality assessment (SubframeSelector)
+3. Quality assessment (ImageAnalysis)
 4. Star alignment (StarAlign)
 5. Image integration (ImageIntegration with rejection)
 6. Post-processing (crop, gradient correction, histogram, noise reduction)

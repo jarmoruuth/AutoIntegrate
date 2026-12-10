@@ -1,5 +1,5 @@
 // AutoIntegrate Astro Image Metrics Visualizer Dialog
-// For SubFrame Selector metrics visualization
+// For ImageAnalysis metrics visualization
 // Converted to V8 / ES6 class syntax
 
 #ifndef AUTOINTEGRATEMETRICSVISUALIZER_JS

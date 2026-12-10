@@ -199,8 +199,8 @@ this.filterSectionbarcontrols = [];
 this.extract_channel_mapping_values = [ "None", "LRGB", "HSO", "HOS" ];
 this.RGBNB_mapping_values = [ 'H', 'S', 'O', '' ];
 this.use_weight_values = [ 'Generic', 'Noise', 'Stars', 'PSF Signal', 'PSF Signal scaled', 'FWHM scaled', 'Eccentricity scaled', 'SNR scaled', 'Star count' ];
-this.filter_limit_values = [ 'None', 'FWHM', 'Eccentricity', 'PSFSignal', 'PSFPower', 'SNR', 'Stars'];
-this.filter_sort_values = [ 'SSWEIGHT', 'FWHM', 'Eccentricity', 'PSFSignal', 'PSFPower', 'SNR', 'Stars', 'File name' ];
+this.filter_limit_values = [ 'None', 'FWHM', 'Eccentricity', 'PSFSignal', 'SNR', 'Stars'];
+this.filter_sort_values = [ 'SSWEIGHT', 'FWHM', 'Eccentricity', 'PSFSignal', 'SNR', 'Stars', 'File name' ];
 this.outliers_methods = [ 'Two sigma', 'One sigma', 'IQR' ];
 this.use_linear_fit_values = [ 'Auto', 'Min RGB', 'Max RGB', 'Min LRGB', 'Max LRGB', 'Red', 'Green', 'Blue', 'Luminance', 'No linear fit' ];
 this.use_clipping_values = [ 'Auto1', 'Auto2', 'Percentile', 'Sigma', 'Averaged sigma', 'Winsorised sigma', 'Linear fit', 'ESD', 'None' ]; 
@@ -229,7 +229,7 @@ this.screen_size = "Unknown";       // Screen wxh size as a string
 this.screen_width = 0;              // Screen width in pixels
 this.screen_height = 0;             // Screen height in pixels
 
-this.metricsVisualizerToolTip =            "<p>Show SubframeSelector metrics visualizer dialog.</p>" +
+this.metricsVisualizerToolTip =            "<p>Show ImageAnalysis metrics visualizer dialog.</p>" +
                                           "<p>Before using metrics visualizer, ensure that you have loaded light files.</p>" +
                                           "<p>Filtering settings in the <i>Preprocessing / Weighting and filtering settings</i> section " +
                                           "are used for visualization.</p>" +
@@ -2238,24 +2238,24 @@ setReferenceImageInTreeBox(parent, node, reference_image, filename_postfix, filt
       }
 }
 
-guiSubframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurementFileNames, sort_order = null)
+guiImageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurementFileNames, sort_order = null)
 {
-      console.writeln("guiSubframeSelectorMeasure: fileNames.length " +  fileNames.length +", saved_measurements.length " + (this.global.saved_measurements ? this.global.saved_measurements.length : 0));
+      console.writeln("guiImageAnalysisMeasure: fileNames.length " +  fileNames.length +", saved_measurements.length " + (this.global.saved_measurements ? this.global.saved_measurements.length : 0));
       if (this.global.saved_measurements && fileNames.length != this.global.saved_measurements.length) {
-            console.writeln("guiSubframeSelectorMeasure: fileNames.length != saved_measurements.length, need to measure all files");
+            console.writeln("guiImageAnalysisMeasure: fileNames.length != saved_measurements.length, need to measure all files");
             if (this.okToMeasureAllFiles(fileNames.length, this.global.saved_measurements.length)) {
                   // User confirmed, clear old measurements
-                  console.writeln("guiSubframeSelectorMeasure: clearing old measurements");
+                  console.writeln("guiImageAnalysisMeasure: clearing old measurements");
                   this.global.saved_measurements = null;
                   this.global.saved_measurements_sorted = null;
             }
       }
-      // Disable fast subframe selector while running this function to get measurements from all files
-      var saved_fastintegration_fast_subframeselector = this.par.fastintegration_fast_subframeselector.val;
+      // Disable fast ImageAnalysis while running this function to get measurements from all files
+      var saved_fastintegration_fast_imageanalysis = this.par.fastintegration_fast_imageanalysis.val;
 
-      var ret = this.engine.subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurementFileNames, sort_order);
+      var ret = this.engine.imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurementFileNames, sort_order);
 
-      this.par.fastintegration_fast_subframeselector.val = saved_fastintegration_fast_subframeselector;
+      this.par.fastintegration_fast_imageanalysis.val = saved_fastintegration_fast_imageanalysis;
 
       return ret;
 }
@@ -2271,7 +2271,7 @@ findBestImageFromTreeBoxFiles(treebox)
             return false;
       }
 
-      if (this.global.saved_measurements == null && !this.okToRunSubframeSelector()) {
+      if (this.global.saved_measurements == null && !this.okToRunImageAnalysis()) {
             return false;
       }
       this.util.addStatusInfo("Finding...");
@@ -2285,7 +2285,7 @@ findBestImageFromTreeBoxFiles(treebox)
       var all_files = checked_files.concat(unchecked_files);
 
       // get array of [ filename, weight ]
-      var ssWeights = this.guiSubframeSelectorMeasure(checked_files, false, false, all_files);
+      var ssWeights = this.guiImageAnalysisMeasure(checked_files, false, false, all_files);
 
       this.filtering_changed = false;
 
@@ -2623,6 +2623,8 @@ metricsVisualizerFilters(parent)
             return;
       }
 
+      this.engine.removeObsoleteFilterTypes();
+
       if (this.par.filter_limit1_type.val == 'None' &&
           this.par.filter_limit2_type.val == 'None' &&
           this.par.filter_limit3_type.val == 'None' &&
@@ -2702,9 +2704,9 @@ metricsVisualizerFilters(parent)
       }
 }
 
-okToRunSubframeSelector()
+okToRunImageAnalysis()
 {
-      var messagebox = new MessageBox("There are no measurements available. Do you want to run SubframeSelector now?",
+      var messagebox = new MessageBox("There are no measurements available. Do you want to run ImageAnalysis now?",
                                           "AutoIntegrate", StdIcon.Warning, StdButton.Yes, StdButton.No);
       if (messagebox.execute() != StdButton.Yes) {
             console.writeln("Cancelled.");
@@ -2736,7 +2738,7 @@ measureTreeBoxFiles(parent, pageIndex)
             return false;
       }
 
-      if (this.global.saved_measurements == null && !this.okToRunSubframeSelector()) {
+      if (this.global.saved_measurements == null && !this.okToRunImageAnalysis()) {
             return false;
       }
       console.noteln("Measuring...");
@@ -2751,7 +2753,7 @@ measureTreeBoxFiles(parent, pageIndex)
 
       var all_files = checked_files.concat(unchecked_files);
 
-      this.guiSubframeSelectorMeasure(all_files, false, false, all_files);
+      this.guiImageAnalysisMeasure(all_files, false, false, all_files);
 
       this.filtering_changed = false;
 
@@ -2791,7 +2793,7 @@ filterTreeBoxFiles(parent, pageIndex)
 
       // get treeboxfiles which is array of [ filename, checked, weight ]
       // sorted by weight
-      var treeboxfiles = this.guiSubframeSelectorMeasure(checked_files, true, true, all_files, this.par.sort_order_type.val);
+      var treeboxfiles = this.guiImageAnalysisMeasure(checked_files, true, true, all_files, this.par.sort_order_type.val);
 
       this.filtering_changed = false;
       this.util.updateStatusInfoLabel("Filtering done, " + treeboxfiles.length + " files", true);
@@ -5323,8 +5325,8 @@ AutoIntegrateDialog()
       this.CosmeticCorrectionCheckBox = this.guitools.newCheckBox(this, "No CosmeticCorrection", this.par.skip_cosmeticcorrection, 
             "<p>Do not run CosmeticCorrection on image files.</p>" +
             "<p>Can be useful when doing Comet align.</p>" );
-      this.SubframeSelectorCheckBox = this.guitools.newCheckBox(this, "No SubframeSelector", this.par.skip_subframeselector, 
-            "<p>Do not run SubframeSelector to get image weights.</p>" +
+      this.ImageAnalysisCheckBox = this.guitools.newCheckBox(this, "No ImageAnalysis", this.par.skip_imageanalysis, 
+            "<p>Do not run ImageAnalysis to get image weights.</p>" +
             "<p>When this option is used then the first image in the list is used as a reference image unless reference image is selected manually.</p>");
       this.CometAlignCheckBox = this.guitools.newCheckBox(this, "Comet align", this.par.comet_align, 
             "<p>If checked, run CometAlign process using settings in the <i>Preprocessing / CometAlignment settings</i> section.</p>" +
@@ -5360,7 +5362,7 @@ AutoIntegrateDialog()
             "<p>Light file list should include all registered *_r.xisf files. The result will be AutoCropInfo.xisf file " +
             "that can be used to crop files to common area during AutoContinue.</p>" );
       this.imageWeightTestingCheckBox = this.guitools.newCheckBox(this, "Image weight testing ", this.par.image_weight_testing, 
-            "<p>Run only SubframeSelector to output image weight information and outlier filtering into AutoIntegrate.log AutoWeights.json. " +
+            "<p>Run only ImageAnalysis to output image weight information and outlier filtering into AutoIntegrate.log AutoWeights.json. " +
             "Json file can be loaded as input file list.</p>" +
             "<p>With this option no output image files are written.</p>" );
       this.earlyPSFCheckCheckBox = this.guitools.newCheckBox(this, "Early PSF check", this.par.early_PSF_check, 
@@ -5424,7 +5426,7 @@ AutoIntegrateDialog()
             "<p>With color/OSC images this does the same thing as <i>Gradient correction on combined images</i>.</p>" );
       this.GC_on_lights_CheckBox = this.guitools.newCheckBox(this, "Gradient correction on light images", this.par.GC_on_lights, 
             "<p>Use gradient correction on all light images. It is run early in the processing after cosmetic correction and debayering, " +
-            "before SubframeSelector and star alignment.</p>" +
+            "before ImageAnalysis and star alignment.</p>" +
             "<p>Not used with integrated master images like WBPP master lights, then gradient correction is run on integrated images.</p>" );
       this.use_GC_L_RGB_CheckBox = this.guitools.newCheckBox(this, "Gradient correction on combined images", this.par.use_GC_on_L_RGB, 
             "<p>Use gradient correction on L and combined RGB images while image is still in linear mode.</p>" );
@@ -5508,7 +5510,7 @@ AutoIntegrateDialog()
             "<li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li>" +
             "</ul>" +
             "<p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p>" +
-            "<p>Image quality checks like SubframeSelector see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p>" +
+            "<p>Image quality checks like ImageAnalysis see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p>" +
             "<p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). " + 
             "Option Subset and other AutoContinue starting points ignore fast mode.</p>";
       this.fast_mode_CheckBox = this.guitools.newCheckBox(this, "Fast mode", this.par.fast_mode, fast_mode_tooltip);
@@ -5549,13 +5551,13 @@ AutoIntegrateDialog()
       this.drizzle_scale_SpinBox = this.guitools.newSpinBox(this, this.par.drizzle_scale, 1, 10, this.use_drizzle_CheckBox.toolTip);
       this.auto_drizzle_CheckBox = this.guitools.newCheckBox(this, "Auto", this.par.auto_drizzle,
             "<p>Use drizzle automatically when <i>Drizzle</i> is not checked and images are undersampled.</p>" +
-            "<p>Drizzle is used when the median FWHM measured by SubframeSelector is less than 2 pixels, " +
+            "<p>Drizzle is used when the median FWHM measured by ImageAnalysis is less than 2 pixels, " +
             "every filter has at least 20 images and the drizzled image is not larger than 150 megapixels. " +
             "Drizzle scale is taken from the <i>Drizzle, scale</i> value.</p>" +
             "<p>Drizzle needs dithered images. Auto drizzle cannot detect from the images whether they are dithered, " +
             "so this option is off by default. Do not use this option with images that are not dithered.</p>" +
             "<p>Auto drizzle is not used in fast mode, with FastIntegration, comet alignment, or when " +
-            "SubframeSelector is not run. The decision is shown in the Auto decisions list at the end of processing.</p>");
+            "ImageAnalysis is not run. The decision is shown in the Auto decisions list at the end of processing.</p>");
 
       this.drizzleSizer = new HorizontalSizer;
       this.drizzleSizer.spacing = 2;
@@ -5796,7 +5798,7 @@ AutoIntegrateDialog()
       this.otherParamsSet01.margin = 6;
       this.otherParamsSet01.spacing = 4;
       this.otherParamsSet01.add( this.CosmeticCorrectionCheckBox );
-      this.otherParamsSet01.add( this.SubframeSelectorCheckBox );
+      this.otherParamsSet01.add( this.ImageAnalysisCheckBox );
       this.otherParamsSet01.add( this.imageintegration_clipping_CheckBox );
       this.otherParamsSet01.add( this.forceNewMask_CheckBox );
       this.otherParamsSet01.add( this.no_mask_contrast_CheckBox );
@@ -6289,7 +6291,7 @@ AutoIntegrateDialog()
             "<p>Get PSF value from image using FWHM.</p>" + 
             "<p>" + this.guitools.BXT_no_PSF_tip + "</p>" );
       this.bxtMedianPSF = this.guitools.newCheckBox(this, "Use median PSF", this.par.bxt_median_psf, 
-            "<p>Use median FWHM from subframe selector as PSF value. It can be useful when PSF cannot be calculated from the image.</p>" + 
+            "<p>Use median FWHM from ImageAnalysis as PSF value. It can be useful when PSF cannot be calculated from the image.</p>" + 
             "<p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p>" + 
             "<p>" + this.guitools.BXT_no_PSF_tip + "</p>" );
       this.bxtCorrectOnlyBeforeCC = this.guitools.newCheckBox(this, "Correct only before CC", this.par.bxt_correct_only_before_cc, 
@@ -6794,7 +6796,6 @@ AutoIntegrateDialog()
       this.outlier_ecc_CheckBox = this.guitools.newCheckBox(this, "Ecc", this.par.outliers_ecc, outlier_filtering_tooltip, this.setFilteringChanged);
       this.outlier_snr_CheckBox = this.guitools.newCheckBox(this, "SNR", this.par.outliers_snr, outlier_filtering_tooltip, this.setFilteringChanged);
       this.outlier_psfsignal_CheckBox = this.guitools.newCheckBox(this, "PSF Signal", this.par.outliers_psfsignal, outlier_filtering_tooltip, this.setFilteringChanged);
-      this.outlier_psfpower_CheckBox = this.guitools.newCheckBox(this, "PSF Power", this.par.outliers_psfpower, outlier_filtering_tooltip, this.setFilteringChanged);
       this.outlier_stars_CheckBox = this.guitools.newCheckBox(this, "Stars", this.par.outliers_stars, outlier_filtering_tooltip, this.setFilteringChanged);
 
       this.weightGroupBoxLabel = this.guitools.newSectionLabel(this, "Image weight calculation settings");
@@ -6842,7 +6843,6 @@ AutoIntegrateDialog()
       this.weightGroupBoxSizer2.add( this.outlier_ecc_CheckBox );
       this.weightGroupBoxSizer2.add( this.outlier_snr_CheckBox );
       this.weightGroupBoxSizer2.add( this.outlier_psfsignal_CheckBox );
-      this.weightGroupBoxSizer2.add( this.outlier_psfpower_CheckBox );
       this.weightGroupBoxSizer2.add( this.outlier_stars_CheckBox );
       this.weightGroupBoxSizer2.addStretch();
 
@@ -7152,8 +7152,8 @@ AutoIntegrateDialog()
                   "<p>Increase the value if you have a dense starfield. Smaller values can be used for sparse starfields.</p>");
       this.fastIntegrationErrorTolerance = this.guitools.newNumericEdit(this, 'Error tolerance', this.par.fastintegration_errortolerance, 0, 4, 
                   "<p>Alignment error tolerance. You can try increasing the value if alignment fails.</p>");
-      this.fastIntegrationSubframeSelectorCheckBox = this.guitools.newCheckBox(this, "Fast SubframeSelector", this.par.fastintegration_fast_subframeselector, 
-            "<p>Run SubframeSelector only to a subset of images when using FastIntegration. SubframeSelector is used only to find the reference image.</p>" +
+      this.fastIntegrationImageAnalysisCheckBox = this.guitools.newCheckBox(this, "Fast ImageAnalysis", this.par.fastintegration_fast_imageanalysis, 
+            "<p>Run ImageAnalysis only to a subset of images when using FastIntegration. ImageAnalysis is used only to find the reference image.</p>" +
             "<p>When this option is used then 32 images picked evenly from the whole list are used to find the reference image unless reference image is selected manually. " +
             "Outlier filtering is not done since only a subset of images is measured.</p>");
       this.fastIntegrationCosmeticCorrectionCheckBox = this.guitools.newCheckBox(this, "Skip CosmeticCorrection", this.par.fastintegration_skip_cosmeticcorrection, 
@@ -7163,7 +7163,7 @@ AutoIntegrateDialog()
       this.fastIntegrationSettingsSizer1 = new HorizontalSizer;
       this.fastIntegrationSettingsSizer1.spacing = 4;
       this.fastIntegrationSettingsSizer1.toolTip = "Settings for FastIntegration.";
-      this.fastIntegrationSettingsSizer1.add( this.fastIntegrationSubframeSelectorCheckBox );
+      this.fastIntegrationSettingsSizer1.add( this.fastIntegrationImageAnalysisCheckBox );
       this.fastIntegrationSettingsSizer1.add( this.fastIntegrationCosmeticCorrectionCheckBox );
       this.fastIntegrationSettingsSizer1.addStretch();
 
