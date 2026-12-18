@@ -183,6 +183,40 @@ imageIsAlreadySolved(imgWin)
       return imgWin.astrometricSolutionSummary().length > 0;
 }
 
+// If an image has already been solved, copy its astrometric solution to imgWin.
+// Images processed together are registered to each other, so the solution is the same.
+// Returns true if the solution was copied.
+copySolutionFromSolvedImage(imgWin)
+{
+      if (this.par.target_forcesolve.val || !this.solved_imageId || this.solved_imageId == imgWin.mainView.id) {
+            return false;
+      }
+      let solved_imageWin = ImageWindow.windowById(this.solved_imageId);
+      if (solved_imageWin == null || solved_imageWin.isNull) {
+            return false;
+      }
+      if (this.global.get_flowchart_data) {
+            // Flowchart images are not solved, mark the image as solved like the solved image
+            if (!this.imageIsAlreadySolved(solved_imageWin)) {
+                  return false;
+            }
+            this.util.setFITSKeyword(imgWin, this.flowchartSolvedKeyword, "T", "AutoIntegrate flowchart: image is solved");
+            return true;
+      }
+      if (solved_imageWin.astrometricSolutionSummary().length == 0) {
+            return false;
+      }
+      if (solved_imageWin.mainView.image.width != imgWin.mainView.image.width ||
+          solved_imageWin.mainView.image.height != imgWin.mainView.image.height)
+      {
+            console.writeln("copySolutionFromSolvedImage: image size differs from solved image " + this.solved_imageId + ", not copying");
+            return false;
+      }
+      console.writeln("copySolutionFromSolvedImage: copy astrometric solution from an already solved image " + this.solved_imageId + " to " + imgWin.mainView.id);
+      imgWin.copyAstrometricSolution(solved_imageWin);
+      return true;
+}
+
 runImageSolverEx(id, use_defaults, xpixsz_multiplier)
 {
       console.writeln("runImageSolverEx: image " + id + ", use default info " + use_defaults);
@@ -203,15 +237,8 @@ runImageSolverEx(id, use_defaults, xpixsz_multiplier)
                   return true;
             }
       }
-      if (!this.par.target_forcesolve.val && this.solved_imageId) {
-            let solved_imageWin = ImageWindow.windowById(this.solved_imageId);
-            if (solved_imageWin != null && solved_imageWin.astrometricSolutionSummary().length > 0) {
-                  // Image does not have astrometric solution but we have already solved an image.
-                  // Copy the astrometric solution from the solved image.
-                  console.writeln("runImageSolverEx: copy astrometric solution from an already solved image image " + this.solved_imageId + " to " + imgWin.mainView.id);
-                  imgWin.copyAstrometricSolution(solved_imageWin);
-                  return true;
-            }
+      if (this.copySolutionFromSolvedImage(imgWin)) {
+            return true;
       }
 
       this.util.addProcessingStepAndStatusInfo("ImageSolver on image " + imgWin.mainView.id);
@@ -459,6 +486,7 @@ runImageSolver(id, fail_is_error = true)
             var imgWin = ImageWindow.windowById(id);
             if (imgWin != null && !imgWin.isNull) {
                   this.util.setFITSKeyword(imgWin, this.flowchartSolvedKeyword, "T", "AutoIntegrate flowchart: image is solved");
+                  this.solved_imageId = id;
             }
             return true;
       }

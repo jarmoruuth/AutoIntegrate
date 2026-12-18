@@ -1687,9 +1687,9 @@ createGradientCorrectionSizer(parent, level = 1)
             this.mgc_auto_scale_factors_CheckBox = this.newCheckBox(parent, "Auto scale factors", this.par.mgc_auto_scale_factors,
                   "<p>Compute the scale factor of each channel automatically. The factor of each channel minimizes the image structures " +
                   "that remain in the gradient model.</p>" +
-                  "<p>When checked, the Scale value is not used.</p>" +
-                  "<p>Automatic scale factors may fail with narrowband images because MARS reference data is broadband. " +
-                  "If they fail, MultiscaleGradientCorrection is run again with the Scale value.</p>");
+                  "<p>When checked, the Scale value is not used. This is the default, like in WBPP.</p>" +
+                  "<p>With dual narrowband mode the cleaning factors of the green and blue channels are also optimized.</p>" +
+                  "<p>If automatic scale factors fail, MultiscaleGradientCorrection is run again with the Scale value.</p>");
             this.mgc_edge_correction_CheckBox = this.newCheckBox(parent, "Edge correction", this.par.mgc_edge_correction,
                   "<p>Add gradient models at 1/2, 1/4 and 1/8 of the gradient scale along the edges of the image.</p>" +
                   "<p>Aggressiveness of the edge correction is from 1 to 3.</p>");
@@ -1703,7 +1703,20 @@ createGradientCorrectionSizer(parent, level = 1)
                                                                   this.mgc_strucure_separation_Label, this.mgc_strucure_separation_SpinBox,], 12);
             this.MGCGroupBoxSizer1 = this.newHorizontalSizer(6, true, [this.mgc_auto_scale_factors_CheckBox, this.mgc_edge_correction_CheckBox,
                                                                   this.mgc_edge_aggressiveness_Label, this.mgc_edge_aggressiveness_SpinBox, this.mgc_allow_mars_mosaics_CheckBox], 12);
-            this.MGCGroupBoxSizer = this.newVerticalSizer(6, true, [this.MGCGroupBoxSizer0, this.MGCGroupBoxSizer1]);
+            this.mgc_dual_narrowband_Label = this.newLabel(parent, "Dual narrowband",
+                  "<p>Dual narrowband mode for color images acquired with dual narrowband filters that pass the H-alpha and [O III] lines. " +
+                  "The red channel is corrected with the Ha MARS data and the green and blue channels with the OIII MARS data. " +
+                  "Gradient models are computed on channels cleaned of the contribution of the other emission line, and the " +
+                  "corrected image keeps its original channel content.</p>" +
+                  "<p>With <i>Auto scale factors</i> the cleaning factors are also optimized for each image.</p>" +
+                  "<p><b>Auto</b> uses dual narrowband mode when the SPCC filter set is a dual narrowband filter, " +
+                  "like Seestar LP, Optolong L-eXtreme or IDAS NBZ II. With SPCC filter set Auto, Seestar LP filter is detected " +
+                  "from image keywords.</p>" +
+                  "<p><b>On</b> uses dual narrowband mode for all color images, <b>Off</b> never uses it.</p>" +
+                  "<p>Has no effect on mono images. Requires PixInsight 1.9.6 build 1725 or newer.</p>", true);
+            this.mgc_dual_narrowband_ComboBox = this.newComboBox(parent, this.par.mgc_dual_narrowband, [ 'Auto', 'On', 'Off' ], this.mgc_dual_narrowband_Label.toolTip);
+            this.MGCGroupBoxSizer2 = this.newHorizontalSizer(6, true, [this.mgc_dual_narrowband_Label, this.mgc_dual_narrowband_ComboBox], 12);
+            this.MGCGroupBoxSizer = this.newVerticalSizer(6, true, [this.MGCGroupBoxSizer0, this.MGCGroupBoxSizer1, this.MGCGroupBoxSizer2]);
 
             this.MGCSettingsSection = this.newSectionBarAddArray(parent, null, "MultiscaleGradientCorrection settings", "MGC_Settings_Section",
                                           [ this.MGCGroupBoxSizer ], level);

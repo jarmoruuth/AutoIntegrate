@@ -8531,7 +8531,81 @@ setSpectrophotometricFilterCurves(P, win)
       P.deviceQECurveName = qecurve.name;
 }
 
-runSpectrophotometricFluxCalibration(win)
+// Check if MultiscaleGradientCorrection dual narrowband mode is used for a color image.
+// With Auto it is used when the SPCC filter set, or the Seestar LP filter with Auto
+// filter set, is a dual narrowband filter that passes the H-alpha and [O III] lines.
+useMGCDualNarrowband(win)
+{
+      var mode = this.par.mgc_dual_narrowband.val;
+      if (mode == 'Off') {
+            return false;
+      }
+      if (mode == 'Auto') {
+            var filterSet = this.spccFilters.resolveFilterSet(this.par.spcc_filter_set.val, false, this.getSeestarFilter(win));
+            if (!filterSet.dual_narrowband) {
+                  return false;
+            }
+            console.writeln("MultiscaleGradientCorrection dual narrowband, Auto using filter set " + filterSet.name);
+      }
+      if ((new MultiscaleGradientCorrection).dualNarrowbandMode === undefined) {
+            this.util.addWarningStatus("MultiscaleGradientCorrection has no dual narrowband mode, update PixInsight to use it");
+            return false;
+      }
+      return true;
+}
+
+// MultiscaleGradientCorrection and SpectrophotometricFluxCalibration setup for the image.
+// Returns { dual_narrowband, narrowband, marsFilters, wavelengths } where marsFilters and
+// wavelengths have one value for mono images and three values for color images.
+// - Color images use R, G and B MARS filters, or with dual narrowband mode Ha, OIII and OIII.
+// - Color images mapped from narrowband channels, where each channel is a single emission
+//   line like in SHO or HOO, use the MARS filter and wavelength of each line.
+// - Mono narrowband channel images use the MARS filter and wavelength of their emission line,
+//   other mono images use the L MARS filter.
+getMGCSetup(win)
+{
+      var lines = { H: { marsFilter: "Ha", wavelength: 656.3 },
+                    O: { marsFilter: "OIII", wavelength: 500.7 },
+                    S: { marsFilter: "SII", wavelength: 671.6 } };
+      var narrowband_files = this.is_narrowband_files && !this.is_rgb_files && !this.is_color_files;
+      if (win.mainView.image.isColor) {
+            if (this.useMGCDualNarrowband(win)) {
+                  return { dual_narrowband: true, narrowband: true, marsFilters: [ "Ha", "OIII", "OIII" ], wavelengths: [ 656.3, 500.7, 500.7 ] };
+            }
+            if (narrowband_files) {
+                  var mappings = [ this.local_R_mapping, this.local_G_mapping, this.local_B_mapping ];
+                  var channel_lines = mappings.map((m) => (m == null ? null : lines[String(m).trim()]));
+                  if (channel_lines.every((l) => l != null)) {
+                        return { dual_narrowband: false, narrowband: true,
+                                 marsFilters: channel_lines.map((l) => l.marsFilter),
+                                 wavelengths: channel_lines.map((l) => l.wavelength) };
+                  }
+            }
+            return { dual_narrowband: false, narrowband: narrowband_files, marsFilters: [ "R", "G", "B" ], wavelengths: [ 656.3, 500.7, 500.7 ] };
+      }
+      var line = lines[this.findChannelFromNameIf(win.mainView.id)];
+      if (line) {
+            return { dual_narrowband: false, narrowband: true, marsFilters: [ line.marsFilter ], wavelengths: [ line.wavelength ] };
+      }
+      return { dual_narrowband: false, narrowband: narrowband_files, marsFilters: [ "L" ], wavelengths: [ 656.3 ] };
+}
+
+// Set MARS filters from setup to MultiscaleGradientCorrection.
+setMGCMARSFilters(P, mgcSetup)
+{
+      if (mgcSetup.marsFilters.length == 1) {
+            P.grayMARSFilter = mgcSetup.marsFilters[0];
+      } else {
+            P.grayMARSFilter = "L";
+            P.redMARSFilter = mgcSetup.marsFilters[0];
+            P.greenMARSFilter = mgcSetup.marsFilters[1];
+            P.blueMARSFilter = mgcSetup.marsFilters[2];
+      }
+      this.util.addProcessingStep("MultiscaleGradientCorrection MARS filter" + (mgcSetup.marsFilters.length == 1 ? " " : "s ") +
+                                  mgcSetup.marsFilters.join(", ") + (mgcSetup.dual_narrowband ? ", dual narrowband mode" : ""));
+}
+
+runSpectrophotometricFluxCalibration(win, mgcSetup = null)
 {
       var node = this.flowchart.flowchartOperation("SpectrophotometricFluxCalibration");
 
@@ -8539,18 +8613,23 @@ runSpectrophotometricFluxCalibration(win)
             return;
       }
 
+      if (mgcSetup == null) {
+            mgcSetup = this.getMGCSetup(win);
+      }
+
       var P = new SpectrophotometricFluxCalibration;
-      P.narrowbandMode = this.is_narrowband_files && !this.is_rgb_files && !this.is_color_files;
+      P.narrowbandMode = mgcSetup.narrowband;
       P.grayFilterTrCurve = "300,0,380,0,400,1,500,1,675,1,710,0,800,0";
       P.grayFilterName = "Astronomik UV-IR Block L-2";
       this.setSpectrophotometricFilterCurves(P, win);
-      P.grayFilterWavelength = 656.3;
+      var wl = mgcSetup.wavelengths;
+      P.grayFilterWavelength = wl[0];
       P.grayFilterBandwidth = 3.0;
-      P.redFilterWavelength = 656.3;
+      P.redFilterWavelength = wl.length == 3 ? wl[0] : 656.3;
       P.redFilterBandwidth = 3.0;
-      P.greenFilterWavelength = 500.7;
+      P.greenFilterWavelength = wl.length == 3 ? wl[1] : 500.7;
       P.greenFilterBandwidth = 3.0;
-      P.blueFilterWavelength = 500.7;
+      P.blueFilterWavelength = wl.length == 3 ? wl[2] : 500.7;
       P.blueFilterBandwidth = 3.0;
       P.broadbandIntegrationStepSize = 0.50;
       P.narrowbandIntegrationSteps = 10;
@@ -8579,7 +8658,8 @@ runSpectrophotometricFluxCalibration(win)
       P.generateTextFiles = false;
       P.outputDirectory = "";
 
-      console.writeln("SpectrophotometricFluxCalibration on " + win.mainView.id);
+      console.writeln("SpectrophotometricFluxCalibration on " + win.mainView.id +
+                      (P.narrowbandMode ? ", narrowband mode, wavelength" + (wl.length == 1 ? " " : "s ") + wl.join(", ") : ""));
       
       try {
             var succp = P.executeOn(win.mainView, false);
@@ -8629,7 +8709,24 @@ printMultiscaleGradientCorrectionChannelData(P)
       }
 }
 
-runMultiscaleGradientCorrectionProcess(win)
+// Execute MultiscaleGradientCorrection, retry with manual scale factors if automatic ones fail
+// and retry_manual is true.
+executeMultiscaleGradientCorrection(P, win, retry_manual = true)
+{
+      var succp = P.executeOn(win.mainView, false);
+
+      if (!succp && P.autoScaleFactors && retry_manual) {
+            // Automatic scale factors fail if a channel factor is outside [0.1,10],
+            // for example with narrowband data and broadband MARS reference.
+            // Retry with manual scale factors before giving up.
+            this.util.addProcessingStep("MultiscaleGradientCorrection failed with automatic scale factors, retrying with scale factor " + this.par.mgc_scale_factor.val);
+            P.autoScaleFactors = false;
+            succp = P.executeOn(win.mainView, false);
+      }
+      return succp;
+}
+
+runMultiscaleGradientCorrectionProcess(win, mgcSetup = null)
 {
       console.writeln("MultiscaleGradientCorrection using scale " + this.par.mgc_scale.val);
 
@@ -8647,10 +8744,14 @@ runMultiscaleGradientCorrectionProcess(win)
       // Set other parameters
       P.command = "";
       P.useMARSDatabase = true;
-      P.grayMARSFilter = "L";
-      P.redMARSFilter = "R";
-      P.greenMARSFilter = "G";
-      P.blueMARSFilter = "B";
+      if (mgcSetup == null) {
+            mgcSetup = this.getMGCSetup(win);
+      }
+      this.setMGCMARSFilters(P, mgcSetup);
+      if (mgcSetup.dual_narrowband) {
+            // Gradient models are computed on channels cleaned of the other emission line
+            P.dualNarrowbandMode = true;
+      }
       P.referenceImageId = "";
       P.gradientScale = parseInt(this.par.mgc_scale.val);
       P.structureSeparation = this.par.mgc_structure_separation.val;
@@ -8671,15 +8772,18 @@ runMultiscaleGradientCorrectionProcess(win)
             this.util.copyWindowEx(win, win.mainView.id + "_MGC_before", true);
       }
 
-      var succp = P.executeOn(win.mainView, false);
+      // With SII the likely reason for a failure is missing SII MARS data, so the
+      // retry with manual scale factors is done only after the retry with Ha
+      var has_sii = mgcSetup.marsFilters.indexOf("SII") != -1;
+      var succp = this.executeMultiscaleGradientCorrection(P, win, !has_sii);
 
-      if (!succp && P.autoScaleFactors) {
-            // Automatic scale factors fail if a channel factor is outside [0.1,10],
-            // for example with narrowband data and broadband MARS reference.
-            // Retry with manual scale factors before giving up.
-            this.util.addProcessingStep("MultiscaleGradientCorrection failed with automatic scale factors, retrying with scale factor " + this.par.mgc_scale_factor.val);
-            P.autoScaleFactors = false;
-            succp = P.executeOn(win.mainView, false);
+      if (!succp && has_sii) {
+            // MARS databases may have no SII data, retry using the nearest line Ha
+            mgcSetup.marsFilters = mgcSetup.marsFilters.map((f) => (f == "SII" ? "Ha" : f));
+            this.util.addProcessingStep("MultiscaleGradientCorrection failed with SII MARS filter, retrying with Ha");
+            this.setMGCMARSFilters(P, mgcSetup);
+            P.autoScaleFactors = this.par.mgc_auto_scale_factors.val;
+            succp = this.executeMultiscaleGradientCorrection(P, win);
       }
 
       if (!succp) {
@@ -8712,6 +8816,11 @@ runMultiscaleGradientCorrection(win, replaceTarget, postfix, from_lights)
 
 
       if (!this.imageSolver.imageIsAlreadySolved(win)) {
+            // Copy solution from an already solved image, then BlurXTerminator
+            // and ImageSolver below are not needed
+            this.imageSolver.copySolutionFromSolvedImage(win);
+      }
+      if (!this.imageSolver.imageIsAlreadySolved(win)) {
 #ifdef AUTOINTEGRATE_STANDALONE
             this.util.throwFatalError("Image " + win.mainView.id + " is not plate solved. Please run PlateSolveProcess first.");
 #endif
@@ -8724,8 +8833,10 @@ runMultiscaleGradientCorrection(win, replaceTarget, postfix, from_lights)
             }
             this.imageSolver.runImageSolver(win.mainView.id);
       }
-      this.runSpectrophotometricFluxCalibration(win);
-      if (this.runMultiscaleGradientCorrectionProcess(win)) {
+      // Flux calibration and gradient correction must use the same filters
+      var mgcSetup = this.global.get_flowchart_data ? null : this.getMGCSetup(win);
+      this.runSpectrophotometricFluxCalibration(win, mgcSetup);
+      if (this.runMultiscaleGradientCorrectionProcess(win, mgcSetup)) {
             return GC_id;
       } else {
             if (!replaceTarget) {
