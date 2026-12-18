@@ -6236,7 +6236,7 @@ AutoIntegrateDialog()
       //
       this.noiseReductionGroupBoxLabel6 = this.guitools.newSectionLabel(this, "MLDenoise settings");
 
-      this.mldenoiseModelInfoLabel = this.guitools.newLabel(this, "MLDenoise model file is set in the Tools / MLDenoise section.", "", true);
+      this.mldenoiseModelInfoLabel = this.guitools.newLabel(this, "MLDenoise model file is set in the Tools / MLDenoise section or in the MLDenoise preferences.", "", true);
       this.mldenoiseModelInfoSizer = this.guitools.newHorizontalSizer(2, true, [ this.mldenoiseModelInfoLabel ]);
 
       this.mldenoiseAmountEdit = this.guitools.newNumericEdit(this, "Amount", this.par.mldenoise_amount, 0, 1, 

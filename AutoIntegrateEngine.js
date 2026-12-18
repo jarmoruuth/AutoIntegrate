@@ -6026,10 +6026,47 @@ disableMLInferenceCache(P, process_name)
       }
 }
 
-// Returns true if model file is set for a built-in ML process, or model path is ignored for debugging
-isMLModelSet(param)
+// Model file from the process preferences. Starting from PixInsight 1.9.6 build 1725 (MachineLearning module 1.1.1)
+// a new instance of MLDenoise or MLStarExtraction has the model file of the preferences
+// in modelPath. Returns an empty string with older versions or if no model is selected.
+getMLPreferencesModelPath(newProcess)
 {
-      return this.global.debug_ml_ignore_model_path || (param.val != "" && File.exists(param.val));
+      try {
+            var P = newProcess();
+            return (P.modelPath == undefined || P.modelPath == null) ? "" : String(P.modelPath);
+      } catch (e) {
+            return "";
+      }
+}
+
+// Returns true if model file is set for a built-in ML process, either in the script
+// or in the process preferences, or model path is ignored for debugging
+isMLModelSet(param, newProcess)
+{
+      if (this.global.debug_ml_ignore_model_path) {
+            return true;
+      }
+      if (param.val != "") {
+            return File.exists(param.val);
+      }
+      return this.getMLPreferencesModelPath(newProcess).length > 0;
+}
+
+// Check that a new ML process instance P has a model file. If model path is empty
+// in the script, the model file of the process preferences is used.
+checkMLModelPath(P, process_name, modelPath)
+{
+      if (modelPath != "" || this.global.debug_ml_ignore_model_path) {
+            return;
+      }
+      if (P.modelPath.length > 0) {
+            console.writeln(process_name + " using model file from " + process_name + " preferences: " + P.modelPath);
+            return;
+      }
+      this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
+      this.util.throwFatalError(process_name + " model file is not set. Set the model file in the Tools / " + process_name +
+                                " section, or select it in the " + process_name + " preferences (wrench icon). " +
+                                "Using the preferences needs PixInsight 1.9.6 build 1725 or newer.");
 }
 
 createNewMLStarExtraction(star_mask, linear_data)
@@ -6068,6 +6105,7 @@ createNewMLStarExtraction(star_mask, linear_data)
             }
             this.util.throwFatalError("MLStarExtraction failed");
       }
+      this.checkMLModelPath(P, "MLStarExtraction", modelPath);
       return P;
 }
 
@@ -10604,6 +10642,7 @@ runMLDenoise(imgWin)
             }
             this.util.throwFatalError("MLDenoise failed. ");
       }
+      this.checkMLModelPath(P, "MLDenoise", modelPath);
 
       /* Execute on image.
        */
@@ -17089,7 +17128,7 @@ resolveAutoTools()
       ]);
       this.resolveAutoTool("noise removal", [
             { name: "MLDenoise", ai: true, param: this.par.use_mldenoise,
-              available: () => this.isMLModelSet(this.par.mldenoise_model_path) &&
+              available: () => this.isMLModelSet(this.par.mldenoise_model_path, () => new MLDenoise) &&
                                this.isProcessAvailable(() => new MLDenoise) },
             { name: "NoiseXTerminator", ai: true, external: true, param: this.par.use_noisexterminator, available: () => this.isProcessAvailable(() => new NoiseXTerminator) },
             { name: "DeepSNR", ai: true, external: true, param: this.par.use_deepsnr, available: () => this.isProcessAvailable(() => new DeepSNR) },
@@ -17099,7 +17138,7 @@ resolveAutoTools()
             { name: "StarXTerminator", ai: true, external: true, param: this.par.use_starxterminator, available: () => this.isProcessAvailable(() => new StarXTerminator) },
             { name: "StarNet2", ai: true, external: true, param: this.par.use_starnet2, available: () => this.isProcessAvailable(() => new StarNet2) },
             { name: "MLStarExtraction", ai: true, param: this.par.use_mlstarextraction,
-              available: () => this.isMLModelSet(this.par.mlstarextraction_model_path) &&
+              available: () => this.isMLModelSet(this.par.mlstarextraction_model_path, () => new MLStarExtraction) &&
                                this.isProcessAvailable(() => new MLStarExtraction) }
       ]);
       this.resolveAutoTool("deconvolution", [
@@ -17491,8 +17530,10 @@ check_available_processes()
                   this.par.use_mldenoise.val = false;
             }
             if (this.par.use_mldenoise.val) {
-                  if (this.par.mldenoise_model_path.val == "" && !this.global.debug_ml_ignore_model_path) {
-                        this.util.throwFatalError("MLDenoise model path is not specified, set the model file in the Tools / MLDenoise section");
+                  if (this.par.mldenoise_model_path.val == "" && !this.isMLModelSet(this.par.mldenoise_model_path, () => new MLDenoise)) {
+                        this.util.throwFatalError("MLDenoise model file is not set. Set the model file in the Tools / MLDenoise section, " +
+                                                  "or select it in the MLDenoise preferences (wrench icon). " +
+                                                  "Using the preferences needs PixInsight 1.9.6 build 1725 or newer.");
                   }
             }
       }
@@ -17505,8 +17546,10 @@ check_available_processes()
                   this.par.use_mlstarextraction.val = false;
             }
             if (this.par.use_mlstarextraction.val) {
-                  if (this.par.mlstarextraction_model_path.val == "" && !this.global.debug_ml_ignore_model_path) {
-                        this.util.throwFatalError("MLStarExtraction model path is not specified, set the model file in the Tools / MLStarExtraction section");
+                  if (this.par.mlstarextraction_model_path.val == "" && !this.isMLModelSet(this.par.mlstarextraction_model_path, () => new MLStarExtraction)) {
+                        this.util.throwFatalError("MLStarExtraction model file is not set. Set the model file in the Tools / MLStarExtraction section, " +
+                                                  "or select it in the MLStarExtraction preferences (wrench icon). " +
+                                                  "Using the preferences needs PixInsight 1.9.6 build 1725 or newer.");
                   }
             }
       }

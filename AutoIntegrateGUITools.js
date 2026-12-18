@@ -692,7 +692,8 @@ createMLModelPathSizer(parent, process_name, param, selectFunc)
       var modelPathLabel = this.newLabel(parent, "Model",
             "<p>Path to the " + process_name + " model file. Model files have a .xmlm extension.</p>" +
             "<p>" + process_name + " model files must be downloaded separately and they can be saved to any directory.</p>" +
-            "<p>Model file must be specified here, setting it in the PixInsight process does not suffice.</p>" +
+            "<p>If empty, the model file selected in the " + process_name + " preferences (wrench icon) is used. " +
+            "This needs PixInsight 1.9.6 build 1725 or newer, with older versions the model file must be specified here.</p>" +
             "<p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. " +
             "The value is automatically restored when the script starts.</p>"
 #ifndef AUTOINTEGRATE_STANDALONE
@@ -859,17 +860,17 @@ createImageToolsControl(parent)
                     toolTip: "<p>Select the best available noise removal tool automatically when processing starts. " +
                              "AI based tools are preferred.</p>" +
                              "<p>Tools are checked in the order they are listed: MLDenoise, NoiseXTerminator, DeepSNR. " +
-                             "MLDenoise is used only if the model file is set in the <i>Tools / MLDenoise</i> section.</p>" +
+                             "MLDenoise is used only if the model file is set in the <i>Tools / MLDenoise</i> section or in the MLDenoise preferences.</p>" +
                              "<p>If no tool is available, noise removal is done using MultiscaleLinearTransform.</p>" },
                   { text: "MLDenoise", param: this.par.use_mldenoise,
                     toolTip: "<p>Use MLDenoise for noise reduction.</p>" +
                              "<p>MLDenoise is a noise reduction process included in PixInsight. It is available starting from PixInsight version 1.9.5.</p>" +
                              "<p>You can change noise reduction settings in the <i>Postprocessing / Noise reduction</i> section.</p>" +
-                             "<p>Note that before using MLDenoise you need to download a model file and specify it in the <i>Tools / MLDenoise</i> section. " +
-                             "If the model file is not specified, it is asked when this option is selected.</p>",
+                             "<p>Note that before using MLDenoise you need to download a model file and select it in the MLDenoise preferences " +
+                             "or specify it in the <i>Tools / MLDenoise</i> section. If the model file is not set, it is asked when this option is selected.</p>",
                     onSelect: () => {
-                        // Model file is required, ask for it if it is not set
-                        if (this.par.mldenoise_model_path.val == "" && !this.global.debug_ml_ignore_model_path &&
+                        // Model file is required, ask for it if it is not set here or in MLDenoise preferences
+                        if (!this.engine.isMLModelSet(this.par.mldenoise_model_path, () => new MLDenoise) &&
                             !this.selectMLDenoiseModelFile()) {
                               console.warningln("MLDenoise model file is not specified, MLDenoise is not used.");
                               return false;
@@ -899,7 +900,7 @@ createImageToolsControl(parent)
                   { text: "Auto", param: null,
                     toolTip: "<p>Select the best available star removal tool automatically when processing starts.</p>" +
                              "<p>Tools are checked in the order they are listed: StarXTerminator, StarNet2, MLStarExtraction. " +
-                             "MLStarExtraction is used only if the model file is set in the <i>Tools / MLStarExtraction</i> section.</p>" +
+                             "MLStarExtraction is used only if the model file is set in the <i>Tools / MLStarExtraction</i> section or in the MLStarExtraction preferences.</p>" +
                              "<p>If no tool is available, star removal options cannot be used.</p>" },
                   { text: "StarXTerminator", param: this.par.use_starxterminator,
                     toolTip: "<p>Use StarXTerminator to remove stars from an image.</p>" +
@@ -910,11 +911,11 @@ createImageToolsControl(parent)
                     toolTip: "<p>Use MLStarExtraction to remove stars from an image.</p>" +
                              "<p>MLStarExtraction is a star removal process included in PixInsight. It is available starting from PixInsight version 1.9.6.</p>" +
                              "<p>You can change MLStarExtraction settings in the <i>Postprocessing / Star stretching and removing</i> section.</p>" +
-                             "<p>Note that before using MLStarExtraction you need to download a model file and specify it in the <i>Tools / MLStarExtraction</i> section. " +
-                             "If the model file is not specified, it is asked when this option is selected.</p>",
+                             "<p>Note that before using MLStarExtraction you need to download a model file and select it in the MLStarExtraction preferences " +
+                             "or specify it in the <i>Tools / MLStarExtraction</i> section. If the model file is not set, it is asked when this option is selected.</p>",
                     onSelect: () => {
-                        // Model file is required, ask for it if it is not set
-                        if (this.par.mlstarextraction_model_path.val == "" && !this.global.debug_ml_ignore_model_path &&
+                        // Model file is required, ask for it if it is not set here or in MLStarExtraction preferences
+                        if (!this.engine.isMLModelSet(this.par.mlstarextraction_model_path, () => new MLStarExtraction) &&
                             !this.selectMLStarExtractionModelFile()) {
                               console.warningln("MLStarExtraction model file is not specified, MLStarExtraction is not used.");
                               return false;
