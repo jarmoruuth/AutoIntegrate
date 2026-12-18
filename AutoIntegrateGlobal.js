@@ -33,8 +33,12 @@ this.autointegrate_info = "MLStarExtraction";               // For updates.xri
 
 this.autointegrate_version_info = [
         "Changes since the previous version:",
-        "- Changes for PixInsight build 1723",
-        "- Added MLStarExtraction support"
+        "- Changes for PixInsight build 1725",
+        "- Added MLStarExtraction support",
+        "- ImageAnalysis replaces SubframeSelector",
+        "- ImageIntegration: Biweight location combination, weight overshoot protection, CFA flats",
+        "- MultiscaleGradientCorrection: dual narrowband mode, narrowband MARS data, new options",
+        "- ML model file can be set in process preferences"
   ];
 
 /* Interface version changes:
