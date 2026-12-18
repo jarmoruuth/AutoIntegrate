@@ -7415,6 +7415,31 @@ runDrizzleIntegration(integrationImageId, images, name, local_normalization, dri
       return new_name;
 }
 
+// Protection against abnormally high weights, like in WBPP: Per image method,
+// used only with weights computed from image metadata, not with SSWEIGHT keyword.
+// Call after P.weightMode is set.
+setImageIntegrationWeightOvershoot(P)
+{
+      if (ImageIntegration.WeightOvershoot_PerImage === undefined) {
+            // Older ImageIntegration, no Per image method
+            return;
+      }
+      var protectedWeightModes = [
+            ImageIntegration.PSFSignalWeight,
+            ImageIntegration.PSFSNR,
+            ImageIntegration.PSFScaleSNR,
+            ImageIntegration.SNREstimate
+      ];
+      P.weightOvershootProtection = this.par.imageintegration_weight_overshoot.val && protectedWeightModes.indexOf(P.weightMode) >= 0;
+      if (P.weightOvershootProtection) {
+            P.weightOvershootMethod = ImageIntegration.WeightOvershoot_PerImage;
+            P.weightOvershootThreshold = 0.1;
+            P.weightOvershootRemove = this.par.imageintegration_weight_overshoot_reject.val;
+            this.util.addProcessingStep("Using ImageIntegration weight overshoot protection" +
+                                        (P.weightOvershootRemove ? ", reject abnormally weighted images" : ""));
+      }
+}
+
 getRejectionAlgorithm(numimages)
 {
       if (this.par.use_clipping.val == 'None') {
@@ -7711,10 +7736,22 @@ runBasicIntegration(images, name, local_normalization)
             case 'Maximum':
                   P.combination = ImageIntegration.Maximum;
                   break;
+            case 'Biweight location':
+                  if (ImageIntegration.BiweightLocation !== undefined) {
+                        // Biweight location parameters use ImageIntegration defaults
+                        P.combination = ImageIntegration.BiweightLocation;
+                        P.generateBiweightRejectionMaps = false;
+                  } else {
+                        console.warningln("Biweight location combination needs ImageIntegration 1.8.0 or newer, using Average");
+                        P.combination = ImageIntegration.Average;
+                  }
+                  break;
             default:
                   P.combination = ImageIntegration.Average;
                   break;
       }
+
+      this.setImageIntegrationWeightOvershoot(P);
 
       P.minWeight = this.par.ssweight_limit.val;     /* Default: 0.005, we use the value from the script parameter */
       if (local_normalization) {

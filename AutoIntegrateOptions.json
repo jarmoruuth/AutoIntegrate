@@ -1,6 +1,6 @@
 {
  "version": "AutoIntegrate v1.90.2",
- "generated": "Fri Dec 11 2026 00:43:02 GMT+0200 (FLE Standard Time)",
+ "generated": "Fri Dec 18 2026 22:23:48 GMT+0200 (FLE Standard Time)",
  "options": [
   {
    "key": "local_normalization",
@@ -9824,12 +9824,13 @@
     {
      "kind": "list",
      "label": "",
-     "tooltip": "<p>Pixel combination operation</p>",
+     "tooltip": "<p>Pixel combination operation</p><p><b>Average</b> gives the best signal-to-noise ratio and is the default.</p><p><b>Biweight location</b> is a weighted Tukey's biweight location. It rejects outliers implicitly with practically the signal-to-noise ratio of Average. It is used together with the selected rejection. Needs ImageIntegration 1.8.0 or newer, otherwise Average is used.</p>",
      "values": [
       "Average",
       "Median",
       "Minimum",
-      "Maximum"
+      "Maximum",
+      "Biweight location"
      ],
      "min": null,
      "max": null,
@@ -9849,13 +9850,86 @@
    "in_gui": true,
    "kind": "list",
    "label": "",
-   "tooltip": "<p>Pixel combination operation</p>",
+   "tooltip": "<p>Pixel combination operation</p><p><b>Average</b> gives the best signal-to-noise ratio and is the default.</p><p><b>Biweight location</b> is a weighted Tukey's biweight location. It rejects outliers implicitly with practically the signal-to-noise ratio of Average. It is used together with the selected rejection. Needs ImageIntegration 1.8.0 or newer, otherwise Average is used.</p>",
    "values": [
     "Average",
     "Median",
     "Minimum",
-    "Maximum"
+    "Maximum",
+    "Biweight location"
    ],
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "imageintegration_weight_overshoot",
+   "name": "ImageIntegration weight overshoot protection",
+   "type": "B",
+   "def": true,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Weight overshoot protection",
+     "tooltip": "<p>Protection against abnormally high image weights, like in WBPP. A weight is abnormal when it is greater than ten times the upper quartile of the weights. Abnormal weights are replaced with the median weight.</p><p>Used only when ImageIntegration computes weights from image metadata, not with the SSWEIGHT keyword.</p><p>Needs ImageIntegration 1.8.0 or newer.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Integration",
+     "section": "Image integration",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Integration"
+   ],
+   "sections": [
+    "Image integration"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Weight overshoot protection",
+   "tooltip": "<p>Protection against abnormally high image weights, like in WBPP. A weight is abnormal when it is greater than ten times the upper quartile of the weights. Abnormal weights are replaced with the median weight.</p><p>Used only when ImageIntegration computes weights from image metadata, not with the SSWEIGHT keyword.</p><p>Needs ImageIntegration 1.8.0 or newer.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "imageintegration_weight_overshoot_reject",
+   "name": "ImageIntegration reject abnormally weighted images",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Reject abnormally weighted images",
+     "tooltip": "<p>With weight overshoot protection, give abnormally weighted images zero weight so they are excluded from the integration instead of using the median weight.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Integration",
+     "section": "Image integration",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Integration"
+   ],
+   "sections": [
+    "Image integration"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Reject abnormally weighted images",
+   "tooltip": "<p>With weight overshoot protection, give abnormally weighted images zero weight so they are excluded from the integration instead of using the median weight.</p>",
+   "values": null,
    "min": null,
    "max": null
   },

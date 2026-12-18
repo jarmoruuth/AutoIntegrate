@@ -206,7 +206,7 @@ this.use_linear_fit_values = [ 'Auto', 'Min RGB', 'Max RGB', 'Min LRGB', 'Max LR
 this.use_clipping_values = [ 'Auto1', 'Auto2', 'Percentile', 'Sigma', 'Averaged sigma', 'Winsorised sigma', 'Linear fit', 'ESD', 'None' ]; 
 this.narrowband_linear_fit_values = [ 'Auto', 'Min', 'Max', 'H', 'S', 'O', 'None' ];
 this.imageintegration_normalization_values = [ 'Additive', 'Adaptive', 'None' ];
-this.imageintegration_combination_values = [ 'Average', 'Median', 'Minimum', 'Maximum' ];
+this.imageintegration_combination_values = [ 'Average', 'Median', 'Minimum', 'Maximum', 'Biweight location' ];
 this.noise_reduction_strength_values = [ '0', '1', '2', '3', '4', '5', '6'];
 this.column_count_values = [ 'Auto', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10',
                             '11', '12', '13', '14', '15', '16', '17', '18', '19', '20' ];
@@ -6984,7 +6984,11 @@ AutoIntegrateDialog()
       // normalization
       this.ImageIntegrationCombinationLabel = new Label( this );
       this.ImageIntegrationCombinationLabel.text = "Combination";
-      this.ImageIntegrationCombinationLabel.toolTip = "<p>Pixel combination operation</p>";
+      this.ImageIntegrationCombinationLabel.toolTip = "<p>Pixel combination operation</p>" +
+            "<p><b>Average</b> gives the best signal-to-noise ratio and is the default.</p>" +
+            "<p><b>Biweight location</b> is a weighted Tukey's biweight location. It rejects outliers implicitly " +
+            "with practically the signal-to-noise ratio of Average. It is used together with the selected rejection. " +
+            "Needs ImageIntegration 1.8.0 or newer, otherwise Average is used.</p>";
       this.ImageIntegrationCombinationLabel.textAlignment = TextAlignment.Left|TextAlignment.VertCenter;
       this.ImageIntegrationCombinationComboBox = this.guitools.newComboBox(this, this.par.integration_combination, this.imageintegration_combination_values, this.ImageIntegrationCombinationLabel.toolTip);
 
@@ -7097,6 +7101,21 @@ AutoIntegrateDialog()
       this.ImageIntegrationRejectionSettingsSizer4.add( this.ImageIntegrationLargeScaleRejectionLowCheckBox );
       this.ImageIntegrationRejectionSettingsSizer4.addStretch();
 
+      this.ImageIntegrationWeightOvershootCheckBox = this.guitools.newCheckBox(this, "Weight overshoot protection", this.par.imageintegration_weight_overshoot,
+            "<p>Protection against abnormally high image weights, like in WBPP. A weight is abnormal when it is " +
+            "greater than ten times the upper quartile of the weights. Abnormal weights are replaced with the median weight.</p>" +
+            "<p>Used only when ImageIntegration computes weights from image metadata, not with the SSWEIGHT keyword.</p>" +
+            "<p>Needs ImageIntegration 1.8.0 or newer.</p>");
+      this.ImageIntegrationWeightOvershootRejectCheckBox = this.guitools.newCheckBox(this, "Reject abnormally weighted images", this.par.imageintegration_weight_overshoot_reject,
+            "<p>With weight overshoot protection, give abnormally weighted images zero weight so they are excluded " +
+            "from the integration instead of using the median weight.</p>");
+
+      this.ImageIntegrationRejectionSettingsSizer5 = new HorizontalSizer;
+      this.ImageIntegrationRejectionSettingsSizer5.spacing = 4;
+      this.ImageIntegrationRejectionSettingsSizer5.add( this.ImageIntegrationWeightOvershootCheckBox );
+      this.ImageIntegrationRejectionSettingsSizer5.add( this.ImageIntegrationWeightOvershootRejectCheckBox );
+      this.ImageIntegrationRejectionSettingsSizer5.addStretch();
+
       var ImageIntegrationMemoryToolTip =
             "<p>Setting a non-zero buffer size or stack size disables automatic memory size in ImageIntegration and uses the given values. " +
             "Value 0 uses the ImageIntegration default. If only one value is set, the other one uses the ImageIntegration default " +
@@ -7140,6 +7159,7 @@ AutoIntegrateDialog()
       this.clippingGroupBoxSizer.add( this.ImageIntegrationRejectionSettingsSizer2 );
       this.clippingGroupBoxSizer.add( this.ImageIntegrationRejectionSettingsSizer3 );
       this.clippingGroupBoxSizer.add( this.ImageIntegrationRejectionSettingsSizer4 );
+      this.clippingGroupBoxSizer.add( this.ImageIntegrationRejectionSettingsSizer5 );
       this.clippingGroupBoxSizer.add( this.ImageIntegrationMemorySizer );
       this.clippingGroupBoxSizer.addSpacing( 8 );
       this.clippingGroupBoxSizer.add( this.ImageIntegrationSubstackSettingsSizer );

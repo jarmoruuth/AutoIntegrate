@@ -379,6 +379,14 @@ runImageIntegrationFlats(images, name, filterName)
       P.normalization = ImageIntegration.MultiplicativeWithScaling;
       P.rejection = ImageIntegration.PercentileClip;
       P.rejectionNormalization = ImageIntegration.EqualizeFluxes;
+      if (P.enableCFA !== undefined) {
+            // CFA flats: normalization statistics for each CFA cell instead of the whole
+            // mosaic, like in WBPP. ImageIntegration and Debayer CFA pattern enums are compatible.
+            P.enableCFA = this.engine.is_color_files && this.engine.local_debayer_pattern != 'None';
+            if (P.enableCFA) {
+                  P.cfaPattern = this.global.debayerPattern_enums[this.global.debayerPattern_values.indexOf(this.engine.local_debayer_pattern)];
+            }
+      }
       if (this.par.stars_in_flats.val) {
             P.pcClipLow = 0.010;
             P.pcClipHigh = 0.010;

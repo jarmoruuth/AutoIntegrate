@@ -521,6 +521,8 @@ this.par = {
       STF_linking: { val: 'Auto', def: 'Auto', name : "RGB channel linking", type : 'S', applies : "color" },
       imageintegration_normalization: { val: 'Additive', def: 'Additive', name : "ImageIntegration Normalization", type : 'S' },
       integration_combination: { val: 'Average', def: 'Average', name : "ImageIntegration Combination", type : 'S' },
+      imageintegration_weight_overshoot: { val: true, def: true, name : "ImageIntegration weight overshoot protection", type : 'B' },
+      imageintegration_weight_overshoot_reject: { val: false, def: false, name : "ImageIntegration reject abnormally weighted images", type : 'B' },
       use_clipping: { val: 'Auto2', def: 'Auto2', name : "ImageIntegration rejection", type : 'S' },
 
       target_type: { val: 'Default', def: 'Default', name : "Target type", type : 'S' },
