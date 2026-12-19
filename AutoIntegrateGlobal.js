@@ -28,17 +28,19 @@ super();
 
 /* Following variables are AUTOMATICALLY PROCESSED so do not change format.
  */
-this.autointegrate_version = "AutoIntegrate v1.90.2";       // Version, also updated into updates.xri
+this.autointegrate_version = "AutoIntegrate v1.90.2 test1"; // Version, also updated into updates.xri
 this.autointegrate_info = "MLStarExtraction";               // For updates.xri
 
 this.autointegrate_version_info = [
         "Changes since the previous version:",
-        "- Changes for PixInsight build 1725",
         "- Added MLStarExtraction support",
-        "- ImageAnalysis replaces SubframeSelector",
-        "- ImageIntegration: Biweight location combination, weight overshoot protection, CFA flats",
-        "- MultiscaleGradientCorrection: dual narrowband mode, narrowband MARS data, new options",
-        "- ML model file can be set in process preferences"
+        "- ImageAnalysis replaced with SubframeSelector",
+        "- ImageIntegration: Biweight location combination,",
+        "  weight overshoot protection, CFA flats",
+        "- MultiscaleGradientCorrection: dual narrowband mode,",
+        "  narrowband MARS data, new options",
+        "- ML model file can be set in process preferences",
+        "  starting from PixInsight build 1725"
   ];
 
 /* Interface version changes:
