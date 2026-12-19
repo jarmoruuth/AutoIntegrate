@@ -1,6 +1,6 @@
 {
  "version": "AutoIntegrate v1.90.2",
- "generated": "Fri Dec 18 2026 23:54:41 GMT+0200 (FLE Standard Time)",
+ "generated": "Sat Dec 19 2026 22:14:01 GMT+0200 (FLE Standard Time)",
  "options": [
   {
    "key": "local_normalization",
@@ -4035,7 +4035,7 @@
     {
      "kind": "text",
      "label": "",
-     "tooltip": "<p>Path to the MLDenoise model file. Model files have a .xmlm extension.</p><p>MLDenoise model files must be downloaded separately and they can be saved to any directory.</p><p>Model file must be specified here, setting it in the PixInsight process does not suffice.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+     "tooltip": "<p>Path to the MLDenoise model file. Model files have a .xmlm extension.</p><p>MLDenoise model files must be downloaded separately and they can be saved to any directory.</p><p>If empty, the model file selected in the MLDenoise preferences (wrench icon) is used. This needs PixInsight 1.9.6 build 1725 or newer, with older versions the model file must be specified here.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -4055,7 +4055,7 @@
    "in_gui": true,
    "kind": "text",
    "label": "",
-   "tooltip": "<p>Path to the MLDenoise model file. Model files have a .xmlm extension.</p><p>MLDenoise model files must be downloaded separately and they can be saved to any directory.</p><p>Model file must be specified here, setting it in the PixInsight process does not suffice.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+   "tooltip": "<p>Path to the MLDenoise model file. Model files have a .xmlm extension.</p><p>MLDenoise model files must be downloaded separately and they can be saved to any directory.</p><p>If empty, the model file selected in the MLDenoise preferences (wrench icon) is used. This needs PixInsight 1.9.6 build 1725 or newer, with older versions the model file must be specified here.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -4215,7 +4215,7 @@
     {
      "kind": "text",
      "label": "",
-     "tooltip": "<p>Path to the MLStarExtraction model file. Model files have a .xmlm extension.</p><p>MLStarExtraction model files must be downloaded separately and they can be saved to any directory.</p><p>Model file must be specified here, setting it in the PixInsight process does not suffice.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+     "tooltip": "<p>Path to the MLStarExtraction model file. Model files have a .xmlm extension.</p><p>MLStarExtraction model files must be downloaded separately and they can be saved to any directory.</p><p>If empty, the model file selected in the MLStarExtraction preferences (wrench icon) is used. This needs PixInsight 1.9.6 build 1725 or newer, with older versions the model file must be specified here.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -4235,7 +4235,7 @@
    "in_gui": true,
    "kind": "text",
    "label": "",
-   "tooltip": "<p>Path to the MLStarExtraction model file. Model files have a .xmlm extension.</p><p>MLStarExtraction model files must be downloaded separately and they can be saved to any directory.</p><p>Model file must be specified here, setting it in the PixInsight process does not suffice.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+   "tooltip": "<p>Path to the MLStarExtraction model file. Model files have a .xmlm extension.</p><p>MLStarExtraction model files must be downloaded separately and they can be saved to any directory.</p><p>If empty, the model file selected in the MLStarExtraction preferences (wrench icon) is used. This needs PixInsight 1.9.6 build 1725 or newer, with older versions the model file must be specified here.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -4395,7 +4395,7 @@
     {
      "kind": "radiobutton",
      "label": "Noise removal / MLDenoise",
-     "tooltip": "<p>Use MLDenoise for noise reduction.</p><p>MLDenoise is a noise reduction process included in PixInsight. It is available starting from PixInsight version 1.9.5.</p><p>You can change noise reduction settings in the <i>Postprocessing / Noise reduction</i> section.</p><p>Note that before using MLDenoise you need to download a model file and specify it in the <i>Tools / MLDenoise</i> section. If the model file is not specified, it is asked when this option is selected.</p>",
+     "tooltip": "<p>Use MLDenoise for noise reduction.</p><p>MLDenoise is a noise reduction process included in PixInsight. It is available starting from PixInsight version 1.9.5.</p><p>You can change noise reduction settings in the <i>Postprocessing / Noise reduction</i> section.</p><p>Note that before using MLDenoise you need to download a model file and select it in the MLDenoise preferences or specify it in the <i>Tools / MLDenoise</i> section. If the model file is not set, it is asked when this option is selected.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -4415,7 +4415,7 @@
    "in_gui": true,
    "kind": "radiobutton",
    "label": "Noise removal / MLDenoise",
-   "tooltip": "<p>Use MLDenoise for noise reduction.</p><p>MLDenoise is a noise reduction process included in PixInsight. It is available starting from PixInsight version 1.9.5.</p><p>You can change noise reduction settings in the <i>Postprocessing / Noise reduction</i> section.</p><p>Note that before using MLDenoise you need to download a model file and specify it in the <i>Tools / MLDenoise</i> section. If the model file is not specified, it is asked when this option is selected.</p>",
+   "tooltip": "<p>Use MLDenoise for noise reduction.</p><p>MLDenoise is a noise reduction process included in PixInsight. It is available starting from PixInsight version 1.9.5.</p><p>You can change noise reduction settings in the <i>Postprocessing / Noise reduction</i> section.</p><p>Note that before using MLDenoise you need to download a model file and select it in the MLDenoise preferences or specify it in the <i>Tools / MLDenoise</i> section. If the model file is not set, it is asked when this option is selected.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -4467,7 +4467,7 @@
     {
      "kind": "radiobutton",
      "label": "Star removal / MLStarExtraction",
-     "tooltip": "<p>Use MLStarExtraction to remove stars from an image.</p><p>MLStarExtraction is a star removal process included in PixInsight. It is available starting from PixInsight version 1.9.6.</p><p>You can change MLStarExtraction settings in the <i>Postprocessing / Star stretching and removing</i> section.</p><p>Note that before using MLStarExtraction you need to download a model file and specify it in the <i>Tools / MLStarExtraction</i> section. If the model file is not specified, it is asked when this option is selected.</p>",
+     "tooltip": "<p>Use MLStarExtraction to remove stars from an image.</p><p>MLStarExtraction is a star removal process included in PixInsight. It is available starting from PixInsight version 1.9.6.</p><p>You can change MLStarExtraction settings in the <i>Postprocessing / Star stretching and removing</i> section.</p><p>Note that before using MLStarExtraction you need to download a model file and select it in the MLStarExtraction preferences or specify it in the <i>Tools / MLStarExtraction</i> section. If the model file is not set, it is asked when this option is selected.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -4487,7 +4487,7 @@
    "in_gui": true,
    "kind": "radiobutton",
    "label": "Star removal / MLStarExtraction",
-   "tooltip": "<p>Use MLStarExtraction to remove stars from an image.</p><p>MLStarExtraction is a star removal process included in PixInsight. It is available starting from PixInsight version 1.9.6.</p><p>You can change MLStarExtraction settings in the <i>Postprocessing / Star stretching and removing</i> section.</p><p>Note that before using MLStarExtraction you need to download a model file and specify it in the <i>Tools / MLStarExtraction</i> section. If the model file is not specified, it is asked when this option is selected.</p>",
+   "tooltip": "<p>Use MLStarExtraction to remove stars from an image.</p><p>MLStarExtraction is a star removal process included in PixInsight. It is available starting from PixInsight version 1.9.6.</p><p>You can change MLStarExtraction settings in the <i>Postprocessing / Star stretching and removing</i> section.</p><p>Note that before using MLStarExtraction you need to download a model file and select it in the MLStarExtraction preferences or specify it in the <i>Tools / MLStarExtraction</i> section. If the model file is not set, it is asked when this option is selected.</p>",
    "values": null,
    "min": null,
    "max": null

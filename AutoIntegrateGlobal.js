@@ -360,12 +360,12 @@ this.par = {
       mldenoise_amount: { val: 0.90, def: 0.90, name : "MLDenoise amount", type : 'R' },
       mldenoise_high_precision: { val: false, def: false, name : "MLDenoise high precision", type : 'B' },
       mldenoise_local_support: { val: false, def: false, name : "MLDenoise local support", type : 'B' },
-      mldenoise_gpu_sessions: { val: 2, def: 2, name : "MLDenoise GPU sessions", type : 'I' },
+      mldenoise_gpu_sessions: { val: 1, def: 1, name : "MLDenoise GPU sessions", type : 'I' },
 
       mlstarextraction_model_path: { val: "", def: "", name : "MLStarExtraction model path", type : 'S', skip_reset: true },
       mlstarextraction_noise: { val: 1.00, def: 1.00, name : "MLStarExtraction noise", type : 'R' },
       mlstarextraction_high_precision: { val: false, def: false, name : "MLStarExtraction high precision", type : 'B' },
-      mlstarextraction_gpu_sessions: { val: 2, def: 2, name : "MLStarExtraction GPU sessions", type : 'I' },
+      mlstarextraction_gpu_sessions: { val: 1, def: 1, name : "MLStarExtraction GPU sessions", type : 'I' },
 
       use_noisexterminator: { val: false, def: false, name : "Use NoiseXTerminator", type : 'B' },
       use_mldenoise: { val: false, def: false, name : "Use MLDenoise", type : 'B' },

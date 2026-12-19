@@ -6252,7 +6252,7 @@ AutoIntegrateDialog()
             "<p>Default MLDenoise mask settings are used.</p>");
       this.mldenoiseGPUSessionsLabel = this.guitools.newLabel(this, "GPU sessions", 
             "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p>" +
-            "<p>On GPUs with little memory, for example 6 GB or less, use 1 session if MLDenoise fails with a memory allocation error.</p>");
+            "<p>Default is 1 session, GPU memory is more important than speed when several AI tools are run one after another.</p>");
       this.mldenoiseGPUSessionsSpinBox = this.guitools.newSpinBox(this, this.par.mldenoise_gpu_sessions, 1, 8, this.mldenoiseGPUSessionsLabel.toolTip);
       this.mldenoiseOptionsSizer = this.guitools.newHorizontalSizer(2, true, [ this.mldenoiseHighPrecisionCheckBox, this.mldenoiseLocalSupportCheckBox,
                                                                               this.mldenoiseGPUSessionsLabel, this.mldenoiseGPUSessionsSpinBox ]);
@@ -6345,7 +6345,7 @@ AutoIntegrateDialog()
             "<p>Has no effect on CPU inference.</p>");
       this.mlstarextractionGPUSessionsLabel = this.guitools.newLabel(this, "GPU sessions", 
             "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p>" +
-            "<p>On GPUs with little memory, for example 6 GB or less, use 1 session if MLStarExtraction fails with a memory allocation error.</p>");
+            "<p>Default is 1 session, GPU memory is more important than speed when several AI tools are run one after another.</p>");
       this.mlstarextractionGPUSessionsSpinBox = this.guitools.newSpinBox(this, this.par.mlstarextraction_gpu_sessions, 1, 8, this.mlstarextractionGPUSessionsLabel.toolTip);
       this.mlstarextractionOptionsSizer = this.guitools.newHorizontalSizer(2, true, [ this.mlstarextractionNoiseEdit, this.mlstarextractionHighPrecisionCheckBox,
                                                                                      this.mlstarextractionGPUSessionsLabel, this.mlstarextractionGPUSessionsSpinBox ]);
