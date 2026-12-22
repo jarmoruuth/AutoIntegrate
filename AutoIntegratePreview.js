@@ -605,6 +605,11 @@ class AutoIntegratePreviewControl extends Frame
             var preview = this.parent.parent;
             if (preview.par.debug.val) console.writeln(preview.name + ":onPaint");
              var graphics = new Graphics(this); // VectorGraphics
+             // Paint events that arrive while a process like SPCC is running may get an incomplete
+             // Graphics object without drawing methods, skip those.
+             if (typeof graphics.fillRect != 'function') {
+                   return;
+             }
              if (preview.global.ppar.preview.black_background) {
                   var background_color = 0xff000000; // black
                   var border_color = 0xff000000;     // black

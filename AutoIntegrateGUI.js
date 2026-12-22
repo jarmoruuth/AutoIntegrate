@@ -4952,6 +4952,11 @@ newHistogramControl(parent)
       histogramViewControl.aiInfo = { histogramBitmap: bitmap, scaledValues: null, cumulativeValues: null, percentageValues: null, log_x_scale: false };
       histogramViewControl.onPaint = function(x0, y0, x1, y1) {
             var graphics = new Graphics(this);  // VectorGraphics
+            // Paint events that arrive while a process like SPCC is running may get an incomplete
+            // Graphics object without drawing methods, skip those.
+            if (typeof graphics.drawBitmap != 'function') {
+                  return;
+            }
             graphics.antialiasing = true;
             graphics.drawBitmap(0, 0, this.aiInfo.histogramBitmap);
             graphics.end();

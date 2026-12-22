@@ -497,6 +497,11 @@ newCurvesGraphControl(parent)
             var w = this.width;
             var h = this.height;
             var g = new Graphics(this);
+            // Paint events that arrive while a process like SPCC is running may get an incomplete
+            // Graphics object without drawing methods, skip those.
+            if (typeof g.fillRect != 'function') {
+                  return;
+            }
             g.antialiasing = true;
             g.fillRect(0, 0, w, h, new Brush(0xff000000));
             g.pen = new Pen(0xff404040, 0);
