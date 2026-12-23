@@ -1821,7 +1821,7 @@ openImageFiles(filetype, lights_only, json_only, filetype_is_full_caption)
                   if (pagearray[this.global.pages.LIGHTS] == null) {
                         return null;
                   } else {
-                        return this.treeboxfilesToFilenames(pagearray[this.global.pages.LIGHTS].files);
+                        return this.treeboxfilesToFilenames(pagearray[this.global.pages.LIGHTS]);
                   }
             } else {
                   return pagearray;

@@ -3022,6 +3022,7 @@ saveJsonFileEx(parent, save_settings, autosave_json_filename, default_json_filen
                               break;
                         case this.global.pages.FLAT_DARKS:
                               name = "FlatDarks";
+                              filterSet = this.global.flatDarkFilterSet;
                               break;
                         default:
                               name = "Unknown";
