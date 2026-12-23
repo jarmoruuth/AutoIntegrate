@@ -102,7 +102,11 @@ constructor() {
     };  //setAmount()
  
     /// function to set highlightProtect mode
+    /// If sigmaValue is not given then the current sigma value is used.
     this.setHighlightProtect=function(doHighlightProtect,sigmaValue){
+       if (sigmaValue==undefined){
+          sigmaValue=this.dSigma;
+       }
        if ( this.DEBUGGING_MODE_ON ){
           console.writeln("SetHighlightProtect=",doHighlightProtect,sigmaValue);
        }
@@ -212,17 +216,30 @@ constructor() {
              // FIXME maybe use new noise estimate functionality as used by imageIntegration.
              var dGlobalSigma=1.4826*targetImage.avgDev();
  
-             // Chec image statistics. If highlight protect, ignore unusually bright pixels.
+             // If highlight protect, ignore unusually bright pixels in row medians.
              if ( this.DEBUGGING_MODE_ON ){
                 console.writeln("BandingEngine.doStatistics(), dGlobalSigma=",dGlobalSigma,", dSigma=",this.dSigma, ", doHiglightProtect=",this.bDoHighlightProtect);
              }
 
+             // Use range clipping to reject bright pixels. Target image can be the image in
+             // the view so save old values and restore them after the channel is done.
+             var oldLowRangeClippingEnabled=targetImage.lowRangeClippingEnabled;
+             var oldHighRangeClippingEnabled=targetImage.highRangeClippingEnabled;
+             var oldRangeClipHigh=targetImage.rangeClipHigh;
+             if (this.bDoHighlightProtect){
+                targetImage.lowRangeClippingEnabled=false;
+                targetImage.highRangeClippingEnabled=true;
+                targetImage.rangeClipHigh=rGBGlobalMedian+this.dSigma*dGlobalSigma;
+             }
+
              //now determine the medians for each row.
+             var bAborted=false;
              var lineRect=new Rect(targetWidth,1);
              for (var row=0; row<targetHeight;++row) {
                 var statusString="Computing statistics for channel "+chan+", row "+row;
                 if(!this.statusFunction(statusString,false)) {
-                   return;
+                   bAborted=true;
+                   break;
                 }
                 lineRect.moveTo(0,row);
                 targetImage.selectedRect=lineRect;
@@ -230,8 +247,21 @@ constructor() {
                 var rGBRowMedian=targetImage.median();
                 // store fix factor into fixImage
                 var fixFactor=rGBGlobalMedian-rGBRowMedian;
+                if (this.bDoHighlightProtect && rGBRowMedian==0){
+                   // Median is zero if all pixels in the row were rejected, do not change the row
+                   fixFactor=0;
+                }
                 fixImage.fill(fixFactor);  //much faster than apply()!
              }  // for row
+
+             if (this.bDoHighlightProtect){
+                targetImage.rangeClipHigh=oldRangeClipHigh;
+                targetImage.lowRangeClippingEnabled=oldLowRangeClippingEnabled;
+                targetImage.highRangeClippingEnabled=oldHighRangeClippingEnabled;
+             }
+             if (bAborted){
+                return;
+             }
           }  //for channel
  
  
