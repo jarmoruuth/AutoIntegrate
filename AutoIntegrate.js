@@ -424,7 +424,7 @@ readPersistentSettings()
             console.writeln("AutoIntegrate: Restored useSingleColumn '" + tempSetting + "' from settings.");
             this.ppar.use_single_column = tempSetting;
       }
-      var tempSetting = Settings.read("AutoIntegrate" + "/useMoreTabs ", DataType.Boolean);
+      var tempSetting = Settings.read("AutoIntegrate" + "/useMoreTabs", DataType.Boolean);
       if (Settings.lastReadOK) {
             console.writeln("AutoIntegrate: Restored useMoreTabs '" + tempSetting + "' from settings.");
             this.ppar.use_more_tabs = tempSetting;
@@ -434,7 +434,7 @@ readPersistentSettings()
             console.writeln("AutoIntegrate: Restored filesInTab '" + tempSetting + "' from settings.");
             this.ppar.files_in_tab = tempSetting;
       }
-      var tempSetting = Settings.read("AutoIntegrate" + "/showStartupImage ", DataType.Boolean);
+      var tempSetting = Settings.read("AutoIntegrate" + "/showStartupImage", DataType.Boolean);
       if (Settings.lastReadOK) {
             console.writeln("AutoIntegrate: Restored showStartupImage '" + tempSetting + "' from settings.");
             this.ppar.show_startup_image = tempSetting;

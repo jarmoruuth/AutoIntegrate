@@ -1744,9 +1744,9 @@ updatePreviewNoImageInControl(control)
                   // scale the bitmap
                   let scale = 1;
                   if (bitmap.height > 1080) {
-                        scale = bitmap.height / 1080;
+                        scale = 1080 / bitmap.height;
                   }
-                  var scaled_bitmap = bitmap.scaledTo(bitmap.width * scale, bitmap.height * scale);
+                  var scaled_bitmap = bitmap.scaledTo(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
                   bitmap.clear();
                   bitmap = scaled_bitmap;
             }
