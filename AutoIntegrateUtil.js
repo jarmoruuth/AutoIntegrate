@@ -1460,13 +1460,14 @@ getOutputDir(filePath)
                   console.writeln("outputDir empty filePath");
             }
             // Check if some directory in this.global.openedLightsDirectories is a prefix
-            // for the outputDir, then we use the directory from the list
+            // for the outputDir, then we use the directory from the list. A relative output
+            // directory given by the user is a subdirectory of that directory.
             if (this.global.openedLightsDirectories.length > 0) {
                   for (var i = 0; i < this.global.openedLightsDirectories.length; i++) {
                         var dir = this.ensurePathEndSlash(this.global.openedLightsDirectories[i]);
                         console.writeln("getOutputDir, openedLightsDirectories[ " + i + "] " + dir);
                         if (outputDir.startsWith(dir)) {
-                              outputDir = dir;
+                              outputDir = this.normalizePath(this.ensurePathEndSlash(dir + this.global.outputRootDir));
                               console.noteln("getOutputDir, using openedLightsDirectory " + outputDir);
                               break;
                         }

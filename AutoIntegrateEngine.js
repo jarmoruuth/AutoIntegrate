@@ -3729,6 +3729,7 @@ imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurement
                         // save to a file
                         let weightsFile = this.util.ensure_win_prefix("AutoWeights.json");
                         let outputDir = this.util.getOutputDir(treeboxfiles[0][0]);
+                        this.util.ensureDir(outputDir);
                         let outputFile = outputDir + weightsFile;
                         console.noteln("Write weights to " + outputFile);
                         var file = new File();

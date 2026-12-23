@@ -1948,12 +1948,13 @@ addOutputDir(parent)
       lbl.textAlignment = TextAlignment.Left|TextAlignment.VertCenter;
       lbl.toolTip = "<p>Give output root directory.</p>" +
                     "<p>If no directory is given then the path to the " + 
-                    "first light file is used as the output root directory." + 
+                    "first light file is used as the output root directory. " + 
                     "If lights files are read using a directory option then the selected directory " +
                     "is used as an output directory." +
                     "</p><p>" + 
                     "If a relative path is given then it will be appended " + 
-                    "to the first light file path.</p>" +
+                    "to the first light file path, or to the selected directory if lights files " +
+                    "are read using a directory option.</p>" +
                     "<p>If output directory is given with AutoContinue then output " + 
                     "goes to that directory and not into directory subtree.</p>" +
                     "<p>If directory does not exist it is created.</p>";
