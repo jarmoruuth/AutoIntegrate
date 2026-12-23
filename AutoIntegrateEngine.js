@@ -5425,7 +5425,7 @@ processChannelImage(image_id, is_luminance)
       }
       if (this.par.GC_before_channel_combination.val) {
             if (this.par.smoothbackground.val > 0) {
-                  this.smoothBackgroundBeforeGC(image_id, this.par.smoothbackground.val, true);
+                  this.smoothBackgroundBeforeGC(this.util.findWindow(image_id), this.par.smoothbackground.val, true);
             }
             // Optionally do GC on channel images
             this.runGradientCorrectionBeforeChannelCombination(image_id);
@@ -6637,12 +6637,21 @@ customMapping(RGBmapping, filtered_lights)
 
             if (this.par.debug.val) console.writeln('customMapping: flowchartParentBegin("Channels")');
             this.flowchart.flowchartParentBegin("Channels");
+            if (this.luminance_id != null 
+                && images.indexOf(this.luminance_id) == -1
+                && (this.par.GC_before_channel_combination.val || this.par.remove_stars_channel.val))
+            {
+                  // Luminance image is not used in mapping so it is not processed in the loop below
+                  this.flowchart.flowchartChildBegin("L");
+                  this.processChannelImage(this.luminance_id, true);
+                  this.flowchart.flowchartChildEnd("L");
+            }
             for (var i = 0; i < images.length; i++) {
                   if (this.par.debug.val) console.writeln('customMapping: flowchartChildBegin(findChannelFromName(images[i]))');
                   this.flowchart.flowchartChildBegin(this.findChannelFromName(images[i]));
 
                   this.cropImageIf(images[i]);
-                  this.processChannelImage(images[i], false);
+                  this.processChannelImage(images[i], images[i] == this.luminance_id);
                   
                   if (this.par.debug.val) console.writeln('customMapping: flowchartChildEnd(findChannelFromName(images[i]))');
                   this.flowchart.flowchartChildEnd(this.findChannelFromName(images[i]));
