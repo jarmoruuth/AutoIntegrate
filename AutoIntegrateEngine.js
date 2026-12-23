@@ -1241,6 +1241,29 @@ checkOptions()
       if (this.par.local_normalization.val && this.par.use_fastintegration.val) {
             this.util.throwFatalError("Local normalization and fast integration cannot be used together.");
       }
+      if (!this.par.skip_color_calibration.val && !this.par.monochrome_image.val
+          && (this.par.use_spcc.val || (this.par.auto_spcc.val && !this.autoOptionsDisabledInTestMode())))
+      {
+            // SPCC may be used, check the value here so we do not fail after a long processing
+            this.getSPCCLimitMagnitude();
+      }
+}
+
+// Get SPCC limit magnitude as a number, or null if it is Auto.
+// An invalid value is a fatal error.
+getSPCCLimitMagnitude()
+{
+      var txt = String(this.par.spcc_limit_magnitude.val).trim();
+      if (txt.toUpperCase() == 'AUTO') {
+            return null;
+      }
+      // Number does not accept extra characters like parseFloat, for example decimal comma in 12,5
+      var limit_magnitude = txt == '' ? NaN : Number(txt);
+      if (!isFinite(limit_magnitude)) {
+            this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
+            this.util.throwFatalError("Invalid SPCC limit magnitude '" + txt + "', it must be Auto or a number like 12.5");
+      }
+      return limit_magnitude;
 }
 
 setMaskChecked(imgWin, maskWin)
@@ -12029,17 +12052,14 @@ runSPCC(imgWin, phase)
             P.broadbandIntegrationStepSize = 0.50;
             P.narrowbandIntegrationSteps = 10;
             // catalogId not set: the process default uses the most recent installed Gaia /SP release (DR4/SP, else DR3/SP)
-            if (this.par.spcc_limit_magnitude.val.toUpperCase() == 'AUTO') {
+            var limit_magnitude = this.getSPCCLimitMagnitude();
+            if (limit_magnitude == null) {
                   console.writeln("SpectrophotometricColorCalibration using Auto limit magnitude.");
                   P.limitMagnitude = 12.00;
                   P.autoLimitMagnitude = true;
             } else {
                   P.autoLimitMagnitude = false;
-                  P.limitMagnitude = parseFloat(this.par.spcc_limit_magnitude.val);
-                  if (P.limitMagnitude == NaN) {
-                        this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-                        this.util.throwFatalError("Invalid limit magnitude " + this.par.spcc_limit_magnitude.val);
-                  }
+                  P.limitMagnitude = limit_magnitude;
                   if (P.limitMagnitude > 30) {
                         console.writeln("SpectrophotometricColorCalibration adjusting limit magnitude from " + P.limitMagnitude  + " to 30.");
                         P.limitMagnitude = 30;
