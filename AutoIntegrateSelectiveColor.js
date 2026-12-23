@@ -501,12 +501,13 @@ applyPreset(name) {
     this.updateAdjustmentControls();
 }
 
-createSelectiveColorSizer(parent) {
+// Checkbox is not needed when selective color is the only option in the dialog
+createSelectiveColorSizer(parent, show_checkbox = true) {
     
-#ifndef AUTOINTEGRATE_STANDALONE
-    this.selectiveCColorCheckBox = this.guitools.newCheckBox(parent, "Selective color", this.par.enhancements_selective_color, 
+    if (show_checkbox) {
+        this.selectiveCColorCheckBox = this.guitools.newCheckBox(parent, "Selective color", this.par.enhancements_selective_color, 
             "<p>Enhance colors.</p>");
-#endif // AUTOINTEGRATE_STANDALONE
+    }
 
     this.selectiveColorPresetLabel = this.guitools.newLabel(parent, "Presets", "");
     this.selectiveColorPresetComboBox = this.guitools.newComboBox(parent, this.par.enhancements_selective_color_preset, this.selective_color_preset_values, "",
@@ -514,10 +515,10 @@ createSelectiveColorSizer(parent) {
 
     this.topSizer = new HorizontalSizer;
     this.topSizer.spacing = 4;
-#ifndef AUTOINTEGRATE_STANDALONE
-    this.topSizer.add(this.selectiveCColorCheckBox);
-    this.topSizer.addSpacing(20);
-#endif // AUTOINTEGRATE_STANDALONE
+    if (show_checkbox) {
+        this.topSizer.add(this.selectiveCColorCheckBox);
+        this.topSizer.addSpacing(20);
+    }
     this.topSizer.add(this.selectiveColorPresetLabel);
     this.topSizer.add(this.selectiveColorPresetComboBox);
     this.topSizer.addStretch();

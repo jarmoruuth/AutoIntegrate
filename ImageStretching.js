@@ -179,10 +179,10 @@ class AutoIntegrateImageStretchingDialog extends Dialog {
     this.stretchingChoiceGroupBox.sizer = this.stretchingChoiceSizer;
 
     this.targetImageSizer = this.enhancements_gui.createTargetImageSizer(this);
-    this.enhancements_gui.apply_completed_callback = (apply_ok) => {
-        // We do stretching here so we set the value to true
-        // With reset option it may have been reset to false (default)
-        this.global.par.enhancements_stretch.val = true;
+    this.enhancements_gui.before_apply_callback = () => {
+        // Use only the option of this script. It may have been set to false with Reset button,
+        // and other options may be set in saved settings.
+        this.util.resetHiddenEnhancementsOptions(this.global.par.enhancements_stretch);
     };
     this.targetImageGroupBox = new GroupBox(this);
     this.targetImageGroupBox.title = "Target image";

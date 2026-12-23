@@ -100,6 +100,10 @@ class AutoIntegrateNarrowbandCombinationsDialog extends Dialog {
     setPreviewImage(image)
     {
         if (this.global.debug) console.writeln("AutoIntegrateNarrowbandCombinationsDialog::setPreviewImage");
+        if (image == null) {
+            // Preview not created yet
+            return;
+        }
         this.previewControl.SetImage(image, "[Preview]");
     }
 
@@ -263,6 +267,9 @@ class AutoIntegrateNarrowbandCombinationsDialog extends Dialog {
                                     true,
                                     "NarrowbandCombinations_temp"
             );
+
+            // Do only the narrowband mapping, other options may be set in saved settings
+            this.util.resetHiddenEnhancementsOptions();
 
             // Process the temp view
             this.engine.enhancements.enhancementsProcessingEngine(this, tempWindow.mainView.id, true);

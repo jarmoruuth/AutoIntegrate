@@ -2371,45 +2371,53 @@ remove_autocontinue_prefix(id)
       }
 }
 
+getNonStarlessOptions()
+{
+      return [
+            this.par.enhancements_backgroundneutralization,
+            this.par.enhancements_GC,
+            this.par.enhancements_banding_reduction,
+            this.par.enhancements_darker_background,
+            this.par.enhancements_darker_highlights,
+            this.par.enhancements_ET,
+            this.par.enhancements_HDRMLT,
+            this.par.enhancements_LHE,
+            this.par.enhancements_contrast,
+            this.par.enhancements_stretch,
+            this.par.enhancements_autostf,
+            this.par.enhancements_shadowclipping,
+            this.par.enhancements_smoothbackground,
+            this.par.enhancements_noise_reduction,
+            this.par.enhancements_ACDNR,
+            this.par.enhancements_color_noise,
+            this.par.enhancements_star_noise_reduction,
+            this.par.enhancements_sharpen,
+            this.par.enhancements_unsharpmask,
+            this.par.enhancements_highpass_sharpen,
+            this.par.enhancements_saturation,
+            this.par.enhancements_clarity,
+            this.par.enhancements_smaller_stars,
+            this.par.enhancements_normalize_channels,
+            this.par.enhancements_adjust_channels,
+            this.par.enhancements_shadow_enhance,
+            this.par.enhancements_highlight_enhance,
+            this.par.enhancements_gamma,
+            this.par.enhancements_auto_contrast,
+            this.par.enhancements_color_calibration,
+            this.par.enhancements_ha_mapping,
+            this.par.enhancements_solve_image,
+            this.par.enhancements_signature,
+            this.par.enhancements_rotate,
+            this.par.enhancements_fix_star_cores,
+            this.par.enhancements_selective_color,
+            this.par.enhancements_curves,
+            this.par.enhancements_highlight_color
+      ];
+}
+
 is_non_starless_option()
 {
-      return this.par.enhancements_backgroundneutralization.val ||
-             this.par.enhancements_GC.val || 
-             this.par.enhancements_banding_reduction.val ||
-             this.par.enhancements_darker_background.val || 
-             this.par.enhancements_darker_highlights.val ||
-             this.par.enhancements_ET.val || 
-             this.par.enhancements_HDRMLT.val || 
-             this.par.enhancements_LHE.val || 
-             this.par.enhancements_contrast.val ||
-             this.par.enhancements_stretch.val ||
-             this.par.enhancements_autostf.val ||
-             this.par.enhancements_shadowclipping.val ||
-             this.par.enhancements_smoothbackground.val ||
-             this.par.enhancements_noise_reduction.val ||
-             this.par.enhancements_ACDNR.val ||
-             this.par.enhancements_color_noise.val ||
-             this.par.enhancements_sharpen.val ||
-             this.par.enhancements_unsharpmask.val ||
-             this.par.enhancements_highpass_sharpen.val ||
-             this.par.enhancements_saturation.val ||
-             this.par.enhancements_clarity.val ||
-             this.par.enhancements_smaller_stars.val ||
-             this.par.enhancements_normalize_channels.val ||
-             this.par.enhancements_adjust_channels.val ||
-             this.par.enhancements_shadow_enhance.val ||
-             this.par.enhancements_highlight_enhance.val ||
-             this.par.enhancements_gamma.val ||
-             this.par.enhancements_auto_contrast.val ||
-             this.par.enhancements_color_calibration.val ||
-             this.par.enhancements_ha_mapping.val ||
-             this.par.enhancements_solve_image.val ||
-             this.par.enhancements_signature.val ||
-             this.par.enhancements_rotate.val ||
-             this.par.enhancements_fix_star_cores.val ||
-             this.par.enhancements_selective_color.val ||
-             this.par.enhancements_curves.val ||
-             this.par.enhancements_highlight_color.val;
+      return this.getNonStarlessOptions().some((param) => param.val);
 }
 
 is_enhancements_option()
@@ -2419,17 +2427,46 @@ is_enhancements_option()
              this.is_non_starless_option();
 }
 
+getNarrowbandOptions()
+{
+      return [
+            this.par.fix_narrowband_star_color,
+            this.par.run_orange_hue_shift,
+            this.par.run_hue_shift,
+            this.par.run_foraxx_mapping,
+            this.par.run_enhancements_narrowband_mapping,
+            this.par.run_orangeblue_colors,
+            this.par.run_narrowband_SCNR,
+            this.par.leave_some_green,
+            this.par.remove_magenta_color
+      ];
+}
+
 is_narrowband_option()
 {
-      return this.par.fix_narrowband_star_color.val ||
-             this.par.run_orange_hue_shift.val ||
-             this.par.run_hue_shift.val ||
-             this.par.run_foraxx_mapping.val ||
-             this.par.run_enhancements_narrowband_mapping.val ||
-             this.par.run_orangeblue_colors.val ||
-             this.par.run_narrowband_SCNR.val ||
-             this.par.leave_some_green.val ||
-             this.par.remove_magenta_color.val;
+      return this.getNarrowbandOptions().some((param) => param.val);
+}
+
+// Turn off enhancements options that do not have a control in the current dialog.
+// Used in standalone scripts, saved settings and Json files may have options that the
+// user cannot see in the dialog. If enabled_param is given then that option is always
+// set on, it is the option that the script is used for.
+resetHiddenEnhancementsOptions(enabled_param = null)
+{
+      var params = this.getNonStarlessOptions().concat(this.getNarrowbandOptions(), [
+            this.par.enhancements_remove_stars,
+            this.par.enhancements_combine_stars,
+            this.par.enhancements_apply_no_copy_image
+      ]);
+      for (let param of params) {
+            if (param.val && param != enabled_param && !this.global.gui_controls.some((c) => c.param == param)) {
+                  console.writeln("Option '" + param.name + "' is not available in this script, ignore saved value");
+                  param.val = false;
+            }
+      }
+      if (enabled_param != null) {
+            enabled_param.val = true;
+      }
 }
 
 validateViewIdCharacters(p)
@@ -3635,6 +3672,7 @@ endLog()
 
 initStandalone()
 {
+    this.init_pixinsight_version();
     this.readParametersFromPersistentModuleSettings();
     this.restoreLastDir();
     this.restoreMasterDir();

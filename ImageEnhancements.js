@@ -17,6 +17,7 @@
 #include "AutoIntegrateUtil.js"
 #include "AutoIntegrateGUITools.js"
 #include "AutoIntegrateEnhancementsGUI.js"
+#include "AutoIntegrateBanding.js"
 #include "AutoIntegrateCalibrate.js"
 #include "AutoIntegrateEngine.js"
 #include "AutoIntegratePreview.js"
@@ -175,6 +176,10 @@ class AutoIntegrateImageEnhancementsDialog extends Dialog {
 
    this.enhancements_gui = new AutoIntegrateEnhancementsGUI(this, this.guitools, this.util, this.global, this.engine, preview_functions);
    this.enhancements_gui.setPreviewControl(this.previewControl);
+   this.enhancements_gui.before_apply_callback = () => {
+        // Some options are available only in the AutoIntegrate script but may be set in saved settings
+        this.util.resetHiddenEnhancementsOptions();
+   };
 
     this.enhancementsGUIControls = this.enhancements_gui.createEnhancementsGUIControls(this);
 
@@ -276,6 +281,10 @@ function main() {
 
    var dialog = new AutoIntegrateImageEnhancementsDialog();
    dialog.execute();
+
+   // Stop live preview and close its windows, do it here so it is done also
+   // when the dialog is closed from the window close button
+   dialog.enhancements_gui.close_undo_images(true);
 }
 
 main();

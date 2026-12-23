@@ -183,10 +183,10 @@ class AutoIntegrateSelectiveColorDialog extends Dialog {
     this.enhancements_gui = new AutoIntegrateEnhancementsGUI(this, this.guitools, this.util, this.global, this.engine, preview_functions);
 
     this.targetImageSizer = this.enhancements_gui.createTargetImageSizer(this);
-    this.enhancements_gui.apply_completed_callback = (apply_ok) => {
-        // We do stretching here so we set the value to true
-        // With reset option it may have been reset to false (default)
-        this.global.par.enhancements_selective_color.val = true;
+    this.enhancements_gui.before_apply_callback = () => {
+        // Use only the option of this script. It may have been set to false with Reset button,
+        // and other options may be set in saved settings.
+        this.util.resetHiddenEnhancementsOptions(this.global.par.enhancements_selective_color);
     };
     this.targetImageGroupBox = new GroupBox(this);
     this.targetImageGroupBox.title = "Target image";
@@ -197,7 +197,7 @@ class AutoIntegrateSelectiveColorDialog extends Dialog {
    // -------------------------------------------------------------------------
 
     this.selectiveColor = new AutoIntegrateSelectiveColor(this.guitools, this.util, this.global, preview_functions);
-    this.selectiveColorSizer = this.selectiveColor.createSelectiveColorSizer(this);
+    this.selectiveColorSizer = this.selectiveColor.createSelectiveColorSizer(this, false);
     this.engine.selectiveColor = this.selectiveColor;
 
    // -------------------------------------------------------------------------

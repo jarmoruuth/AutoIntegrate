@@ -106,7 +106,7 @@ constructor(parent, guitools, util, global, engine, preview) {
       this.par = global.par;
       this.ppar = global.ppar;
 
-      this.apply_completed_callback = null;
+      this.before_apply_callback = null;
       this.target_image_selected_callback = null;
 
       this.Foraxx_palette_values = [ 'SHO', 'HOO' ];
@@ -1914,6 +1914,9 @@ createEnhancementsControls(parent)
 
 enhancementsApplyButtonOnClick()
 {
+            if (this.before_apply_callback != null) {
+                  this.before_apply_callback();
+            }
             if (this.global.enhancements_target_image_id == null) {
                   console.criticalln("No target image selected!");
             } else if (!this.util.is_enhancements_option() && !this.util.is_narrowband_option()) {
@@ -1990,9 +1993,6 @@ enhancementsApplyButtonOnClick()
                         }
                   }
                   this.util.runGarbageCollection();
-                  if (this.apply_completed_callback != null) {
-                        this.apply_completed_callback(apply_ok);
-                  }
             }
 }
 

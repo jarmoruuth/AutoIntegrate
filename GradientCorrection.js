@@ -102,6 +102,10 @@ class AutoIntegrateGradientCorrectionDialog extends Dialog {
     setPreviewImage()
     {
         if (this.global.debug) console.writeln("AutoIntegrateGradientCorrectionDialog::setPreviewImage");
+        if (this.previewImage == null) {
+            // No image selected yet
+            return;
+        }
         if (this.autoSTF) {
             this.previewControl.SetImage(this.autoSTFPreviewImage, this.previewTxt);
         } else {
@@ -252,10 +256,10 @@ class AutoIntegrateGradientCorrectionDialog extends Dialog {
         this.guitools.exclusionAreasTargetImageName = target_image_id;
     }
     this.targetImageSizer = this.enhancements_gui.createTargetImageSizer(this);
-    this.enhancements_gui.apply_completed_callback = (apply_ok) => {
-        // We do gradient correction here so we set the value to true
-        // With reset option it may have been reset to false (default)
-        this.global.par.enhancements_GC.val = true;
+    this.enhancements_gui.before_apply_callback = () => {
+        // Use only the option of this script. It may have been set to false with Reset button,
+        // and other options may be set in saved settings.
+        this.util.resetHiddenEnhancementsOptions(this.global.par.enhancements_GC);
     };
     this.targetImageGroupBox = new GroupBox(this);
     this.targetImageGroupBox.title = "Target image";
