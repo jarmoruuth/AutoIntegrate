@@ -6752,6 +6752,11 @@ customMapping(RGBmapping, filtered_lights)
                               }
                         }
                         this.runHistogramTransform(this.util.findWindow(images[i]), false, this.findChannelFromName(images[i]));
+                        if (images[i] == this.luminance_id) {
+                              // Luminance image is used in mapping so it is now stretched. Otherwise
+                              // luminance image is still linear and it is stretched in processLimage.
+                              RGBmapping.luminance_stretched = true;
+                        }
                         this.flowchart.flowchartChildEnd(this.findChannelFromName(images[i]));
                   }
                   this.flowchart.flowchartParentEnd("Stretch channels");
@@ -14144,12 +14149,14 @@ processLimage(RGBmapping)
       } else {
             if (this.preprocessed_images == this.global.start_images.L_R_G_B_GC) {
                   /* We have gradient corrected from L. */
-                  this.util.addProcessingStep("Start from image " + this.L_processed_id);
+                  this.util.addProcessingStep("Start from image " + this.L_GC_start_win.mainView.id);
                   let win = this.util.copyWindow(this.L_GC_start_win, this.ppar.win_prefix + "Integration_L_processed");
                   this.L_processed_id = win.mainView.id;
+                  // Start image is linear even if the L image used in mapping was stretched
+                  RGBmapping.luminance_stretched = false;
             } else {
                   var L_win = ImageWindow.windowById(this.luminance_id);
-                  if (!RGBmapping.stretched) {
+                  if (!RGBmapping.luminance_stretched) {
                         /* Optionally run GC on L
                         */
                         if (this.par.GC_before_channel_combination.val) {
@@ -14166,6 +14173,9 @@ processLimage(RGBmapping)
                               // no GC
                               this.L_processed_id = this.noGradientCorrectionCopyWin(L_win);
                         }
+                  } else {
+                        // Already stretched in custom mapping, no linear GC
+                        this.L_processed_id = this.noGradientCorrectionCopyWin(L_win);
                   }
                   if (this.par.use_RGBNB_Mapping.val) {
                         this.flowchart.flowchartParentBegin("RGB Narrowband mapping");
@@ -14186,7 +14196,7 @@ processLimage(RGBmapping)
             /* On L image run HistogramTransform to stretch image to non-linear
             */
             this.L_processed_HT_id = this.util.ensure_win_prefix(this.util.replacePostfixOrAppend(this.L_processed_id, ["_processed"], "_HT"));
-            if (!RGBmapping.stretched) {
+            if (!RGBmapping.luminance_stretched) {
                   if (this.checkNoiseReduction('L', 'combined')) {
                         this.luminanceNoiseReduction(ImageWindow.windowById(this.L_processed_id), this.mask_win);
                   }
@@ -14223,22 +14233,22 @@ processLimage(RGBmapping)
                               this.util.copyWindow(ImageWindow.windowById(this.L_processed_id), this.L_processed_HT_id), 
                               false,
                               'L');
-                  if (this.par.remove_stars_stretched.val) {
-                        this.removeStars(
-                              ImageWindow.windowById(this.L_processed_HT_id), 
-                              false,
-                              false,
-                              null,
-                              null,
-                              this.par.unscreen_stars.val);
-                        // use starless L image as mask
-                        this.LRGBEnsureMaskEx(this.L_processed_HT_id, true);
-                  }
             } else {
                   if (this.checkNoiseReduction('L', 'processed')) {
-                        this.luminanceNoiseReduction(ImageWindow.windowById(this.L_processed_id), this.mask_win);
+                        this.runNoiseReduction(ImageWindow.windowById(this.L_processed_id), this.mask_win, false);
                   }
                   this.util.copyWindow(ImageWindow.windowById(this.L_processed_id), this.L_processed_HT_id);
+            }
+            if (this.par.remove_stars_stretched.val) {
+                  this.removeStars(
+                        ImageWindow.windowById(this.L_processed_HT_id), 
+                        false,
+                        false,
+                        null,
+                        null,
+                        this.par.unscreen_stars.val);
+                  // use starless L image as mask
+                  this.LRGBEnsureMaskEx(this.L_processed_HT_id, true);
             }
 
             this.L_processed_HT_win = ImageWindow.windowById(this.L_processed_HT_id);
@@ -17840,7 +17850,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
                               (this.preprocessed_images == this.global.start_images.NONE ||
                                this.preprocessed_images == this.global.start_images.L_R_G_B_GC ||
                                this.preprocessed_images == this.global.start_images.L_R_G_B);
-             var RGBmapping = { combined: false, stretched: false, channel_noise_reduction: false, channels_from_mappings: "" };
+             var RGBmapping = { combined: false, stretched: false, luminance_stretched: false, channel_noise_reduction: false, channels_from_mappings: "" };
  
              this.util.runGarbageCollection();
 
@@ -17885,7 +17895,11 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
                    this.flowchart.flowchartParentBegin("LRGB");
                    this.flowchart.flowchartChildBegin("L");
 
-                   this.LRGBEnsureMask(null);
+                   if (RGBmapping.luminance_stretched) {
+                        this.LRGBEnsureMaskEx(this.luminance_id, true);
+                   } else {
+                        this.LRGBEnsureMask(null);
+                   }
                    this.processLimage(RGBmapping);
                    
                    this.flowchart.flowchartChildEnd("L");
