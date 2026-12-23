@@ -538,11 +538,11 @@ populateTutorials() {
             node.setToolTip(0, 
                   tutorial.name + "\n\n" +
                   tutorial.description + 
-                  this.useAdvancedOptions 
+                  (this.useAdvancedOptions 
                         ? "\n\n" +
                           "Difficulty: " + tutorial.difficulty + "\n" +
                           "Duration: " + tutorial.duration
-                        : ""
+                        : "")
             );
       }
       

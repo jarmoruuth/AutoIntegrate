@@ -2639,8 +2639,7 @@ readJsonFile(fname, lights_only)
       if (saveInfo.output_dir != null && saveInfo.output_dir != undefined) {
             // in saveInfo.output_dir replace text "$(setupDir)" with saveDir
             console.writeln("Restored output directory " + saveInfo.output_dir);
-            let outputDir = saveInfo.output_dir.replace("$(setupDir)", saveDir);
-            outputDir = outputDir.replace("$(saveDir)", saveDir);   // for compatibility check also saveDir
+            let outputDir = this.expandSetupDir(saveInfo.output_dir, saveDir, fname);
             console.writeln("Updated output directory " + outputDir);
             if (this.gui) {
                   this.gui.updateOutputDirEdit(outputDir);
@@ -2818,6 +2817,44 @@ copy_user_selected_reference_image_array()
       return copyarr;
 }
 
+// If path is saveDir or inside it, replace saveDir with $(setupDir), for
+// example $(setupDir)/out. Otherwise return the full path. The result is the
+// same with and without a slash at the end of saveDir.
+makeSetupDirRelative(path, saveDir)
+{
+      let dir = this.ensurePathEndSlash(saveDir);
+      if (dir == "" || !this.ensurePathEndSlash(path).startsWith(dir)) {
+            return path;
+      }
+      let subdir = path.substring(dir.length);
+      return subdir == "" ? "$(setupDir)" : "$(setupDir)/" + subdir;
+}
+
+// Replace $(setupDir) at the start of the path with saveDir. For compatibility
+// check also $(saveDir).
+expandSetupDir(path, saveDir, json_filename)
+{
+      let marker = [ "$(setupDir)", "$(saveDir)" ].find((m) => path.startsWith(m));
+      if (marker == undefined) {
+            return path;
+      }
+      let subdir = path.substring(marker.length);
+      if (subdir == "") {
+            return saveDir;
+      }
+      if (subdir[0] == '/' || subdir[0] == '\\') {
+            return this.ensurePathEndSlash(saveDir) + subdir.substring(1);
+      }
+      // No slash after the marker, saved by an old version
+      if (File.extractName(json_filename).endsWith("AutosaveSetup")) {
+            // Autosave dropped the slash, $(setupDir)out is a subdirectory
+            return this.ensurePathEndSlash(saveDir) + subdir;
+      } else {
+            // Directory name starts with the setup directory name, like /M31_out with /M31
+            return saveDir + subdir;
+      }
+}
+
 initJsonSaveInfo(fileInfoList, save_settings, saveDir)
 {
       if (save_settings) {
@@ -2839,13 +2876,7 @@ initJsonSaveInfo(fileInfoList, save_settings, saveDir)
                    * used saveDir. This makes the Json easier to move or
                    * share since the path is relative.
                    */ 
-                  if (outputDirEditPath.startsWith(saveDir)) {
-                        // replace saveDir prefix with $(setupDir)
-                        saveInfo.output_dir = outputDirEditPath.replace(saveDir, "$(setupDir)");
-                  } else {
-                        // save full path
-                        saveInfo.output_dir = outputDirEditPath;
-                  }
+                  saveInfo.output_dir = this.makeSetupDirRelative(outputDirEditPath, saveDir);
             }
             if (this.global.user_selected_best_image != null) {
                   saveInfo.best_image = this.global.user_selected_best_image;
