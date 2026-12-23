@@ -80,6 +80,7 @@ class AutoIntegrateVeraLuxParameters extends Object {
       this.convergencePower = 3.5;
       this.colorGrip = 1.0;
       this.shadowConvergence = 0.0;
+      this.useAutoD = false;
       this.useAdaptiveAnchor = true;
       this.colorStrategy = 0;
    }
@@ -836,16 +837,17 @@ processVeraLux(targetView, params, progressCallback) {
 
 executeVeraLux(window, global = null, util = null) {
 
-   if (this.debug) console.writeln("Executing VeraLux HyperMetric Stretch on current view");
+   if (this.debug) console.writeln("Executing VeraLux HyperMetric Stretch on main view");
 
-    var view = window.currentView;
+    // Always use the main view, current view can be a preview selected by the user
+    var view = window.mainView;
     var image = view.image;
 
     if (image.numberOfChannels < 1) {
          if (util) {
-            util.throwFatalError("Error: No image data found in the current view.");
+            util.throwFatalError("Error: No image data found in the main view.");
          } else {
-            console.criticalln("Error: No image data found in the current view.");
+            console.criticalln("Error: No image data found in the main view.");
          }
         return;
     }
@@ -863,7 +865,7 @@ executeVeraLux(window, global = null, util = null) {
                      weights,
                      this.parameters.useAdaptiveAnchor
          );
-         if (global.veraluxAutoCalcDLabel != null) {
+         if (global != null && global.veraluxAutoCalcDLabel != null) {
             global.veraluxAutoCalcDLabel.text = "(" + format("%.2f", logD) + ")";
          }
    } else {

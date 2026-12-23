@@ -9509,6 +9509,8 @@ runHistogramTransformVeraLuxHMS(GC_win, image_stretching)
       // Set parameters
       if (this.par.veralux_sensor_profile.val != 'Default') {
             this.veralux.parameters.sensorProfile = this.par.veralux_sensor_profile.val;
+      } else {
+            this.veralux.parameters.sensorProfile = this.veralux.parameters.DEFAULT_PROFILE;
       }
       this.veralux.parameters.processingMode = this.par.veralux_processing_mode.val;
       this.veralux.parameters.targetBg = this.par.veralux_target_bg.val;

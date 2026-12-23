@@ -31,7 +31,7 @@ constructor(global, util, engine, activeWindow, currentExclusionAreas) {
    this.scale = 1.0;
 
    this.targetWindow = activeWindow;
-   this.targetView = this.targetWindow.currentView;
+   this.targetView = this.targetWindow.mainView;
 
    // Get the image this.scale and save it to use for scaling exclusion areas
    this.getScale(this.targetView);
