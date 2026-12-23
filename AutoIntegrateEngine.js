@@ -6172,6 +6172,7 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
 
       if (linear_data && use_unscreen) {
             console.writeln("Not using unscreen for linear data");
+            use_unscreen = false;
       }
 
       var create_star_mask = save_stars;
@@ -15635,7 +15636,8 @@ createRGBstars()
 
       // Remove stars and get the stars image
       console.writeln("RGB stars, remove stars from image " + win.mainView.id);
-      let stars_win_HT = this.removeStars(win, true, true, null, null, this.par.unscreen_stars.val);
+      // Image is already stretched so it is not linear any more
+      let stars_win_HT = this.removeStars(win, false, true, null, null, this.par.unscreen_stars.val);
       if (stars_win_HT == null) {
             this.util.throwFatalError("Could not create RGB stars image, removeStars failed.");
       }
