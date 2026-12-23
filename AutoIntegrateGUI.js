@@ -998,7 +998,8 @@ darksOptions(parent)
       sizer.spacing = 4;
 
       var checkbox = this.guitools.newCheckBox(parent, "Pre-calibrate", this.par.pre_calibrate_darks, 
-            "<p>If checked darks are pre-calibrated with bias and not during ImageCalibration.</p>" );
+            "<p>If checked darks are pre-calibrated with bias and not during ImageCalibration.</p>" +
+            "<p>Bias files are subtracted from darks only if also Use on darks is checked in bias files.</p>" );
       var checkbox2 = this.guitools.newCheckBox(parent, "Optimize", this.par.optimize_darks, 
             "<p>If checked darks are optimized when calibrating lights.</p>" + 
             "<p>For modern CMOS cameras optimization should not be used.</p>" + 

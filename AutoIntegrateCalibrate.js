@@ -561,7 +561,9 @@ runCalibrateLights(images, masterbiasPath, masterdarkPath, masterflatPath, filte
 
       } else {
             P.calibrateBias = false;
-            P.calibrateDark = false;
+            // If master bias is subtracted from lights and master dark still contains bias, then
+            // bias must be subtracted also from master dark. Otherwise it is subtracted twice.
+            P.calibrateDark = masterbiasPath != null && masterdarkPath != null && !this.darkIsBiasCalibrated(masterdarkPath);
             P.calibrateFlat = false;
             P.optimizeDarks = false;
       }
