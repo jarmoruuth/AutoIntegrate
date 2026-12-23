@@ -1712,7 +1712,7 @@ createGradientCorrectionSizer(parent, level = 1)
                   "<p>With <i>Auto scale factors</i> the cleaning factors are also optimized for each image.</p>" +
                   "<p><b>Auto</b> uses dual narrowband mode when the SPCC filter set is a dual narrowband filter, " +
                   "like Seestar LP, Optolong L-eXtreme or IDAS NBZ II. With SPCC filter set Auto, Seestar LP filter is detected " +
-                  "from image keywords.</p>" +
+                  "from image keywords. It is not used if the image is combined from mono filter files.</p>" +
                   "<p><b>On</b> uses dual narrowband mode for all color images, <b>Off</b> never uses it.</p>" +
                   "<p>Has no effect on mono images. Requires PixInsight 1.9.6 build 1725 or newer.</p>", true);
             this.mgc_dual_narrowband_ComboBox = this.newComboBox(parent, this.par.mgc_dual_narrowband, [ 'Auto', 'On', 'Off' ], this.mgc_dual_narrowband_Label.toolTip);

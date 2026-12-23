@@ -214,6 +214,7 @@ constructor(global, util, flowchart) {
       this.is_color_files = false;    // Are we processing color/OSC files
       this.is_rgb_files = false;
       this.is_narrowband_files = false;
+      this.channels_extracted = false;          // true if channel files are extracted from color/OSC files
       this.preprocessed_images = null;
 
       this.save_id_list = []; // list of images to save to disk
@@ -8645,9 +8646,31 @@ setSpectrophotometricFilterCurves(P, win)
       P.deviceQECurveName = qecurve.name;
 }
 
+// Check if a color image is combined from mono filter files so that it is not dual narrowband
+// data. The SPCC filter set may be left to a dual narrowband filter from earlier processing.
+// Channels extracted from color/OSC files are still dual narrowband data if the red channel
+// has H-alpha and the green and blue channels have [O III].
+isCombinedFromMonoFilters(win)
+{
+      if (this.is_color_files) {
+            return false;
+      }
+      var narrowband = this.is_narrowband_files || this.util.getKeywordValue(win, "AutoIntegrateNarrowband") == "true";
+      if (!narrowband && !this.is_rgb_files) {
+            // File type is not known, for example when started from a color image
+            return false;
+      }
+      if (this.channels_extracted) {
+            var mapping = [ this.local_R_mapping, this.local_G_mapping, this.local_B_mapping ].map((m) => String(m).trim()).join(",");
+            return narrowband && mapping != "H,O,O";
+      }
+      return true;
+}
+
 // Check if MultiscaleGradientCorrection dual narrowband mode is used for a color image.
 // With Auto it is used when the SPCC filter set, or the Seestar LP filter with Auto
-// filter set, is a dual narrowband filter that passes the H-alpha and [O III] lines.
+// filter set, is a dual narrowband filter that passes the H-alpha and [O III] lines and
+// the image is not combined from mono filter files.
 useMGCDualNarrowband(win)
 {
       var mode = this.par.mgc_dual_narrowband.val;
@@ -8657,6 +8680,10 @@ useMGCDualNarrowband(win)
       if (mode == 'Auto') {
             var filterSet = this.spccFilters.resolveFilterSet(this.par.spcc_filter_set.val, false, this.getSeestarFilter(win));
             if (!filterSet.dual_narrowband) {
+                  return false;
+            }
+            if (this.isCombinedFromMonoFilters(win)) {
+                  console.writeln("MultiscaleGradientCorrection dual narrowband, Auto not using filter set " + filterSet.name + " with mono filter files");
                   return false;
             }
             console.writeln("MultiscaleGradientCorrection dual narrowband, Auto using filter set " + filterSet.name);
@@ -13780,6 +13807,7 @@ createChannelImages(parent, auto_continue)
                   console.writeln("Filter again with extracted channels")
                   filename_postfix = '';
                   this.is_color_files = false;
+                  this.channels_extracted = true;
                   filtered_files = this.getFilterFiles(fileNames, this.global.pages.LIGHTS, filename_postfix);
                   console.writeln("Continue with mono processing")
             }
@@ -17756,6 +17784,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
        this.is_rgb_files = false;
        this.is_narrowband_files = false;
        this.is_color_files = false;
+       this.channels_extracted = false;
        this.luminance_id = null;
        this.red_id = null;
        this.green_id = null;
