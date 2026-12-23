@@ -336,20 +336,15 @@ readPersistentSettings()
       if (Settings.lastReadOK) {
             console.writeln("AutoIntegrate: Restored prefixArray '" + tempSetting + "' from settings.");
             this.ppar.prefixArray = JSON.parse(tempSetting);
-            if (this.ppar.prefixArray.length > 0 && this.ppar.prefixArray[0].length == 2) {
-                  // We have old format prefix array without column position
-                  // Add column position as the first array element
-                  console.writeln("AutoIntegrate:converting old format prefix array " + JSON.stringify(this.ppar.prefixArray));
-                  for (var i = 0; i < this.ppar.prefixArray.length; i++) {
-                        if (this.ppar.prefixArray[i] == null) {
-                              this.ppar.prefixArray[i] = [0, '-', 0];
-                        } else if (this.ppar.prefixArray[i][0] == '-') {
-                              // add zero column position
-                              this.ppar.prefixArray[i].unshift(0);
-                        } else {
-                              // Used slot, add i as column position
-                              this.ppar.prefixArray[i].unshift(i);
-                        }
+            // Convert possible old format elements without column position. Some elements
+            // can be null, those are removed in fix_win_prefix_array.
+            for (var i = 0; i < this.ppar.prefixArray.length; i++) {
+                  var elem = this.ppar.prefixArray[i];
+                  if (Array.isArray(elem) && elem.length == 2) {
+                        // Add column position as the first array element, used slot has
+                        // the index as the column position
+                        console.writeln("AutoIntegrate:converting old format prefix array element " + JSON.stringify(elem));
+                        elem.unshift(elem[0] == '-' ? 0 : i);
                   }
             }
             this.gui.fix_win_prefix_array();
