@@ -694,7 +694,9 @@ calibrateEngine(filtered_lights)
        var filtered_flats = this.engine.getFilterFiles(this.engine.flatFileNames, this.global.pages.FLATS, '');
        var filtered_flatdarks = this.engine.getFilterFiles(this.engine.flatdarkFileNames, this.global.pages.FLAT_DARKS, '');
 
-       this.engine.is_color_files = filtered_flats.color_files;
+       // Use lights to check if we have color files because there may be no flats. When we
+       // generate only master files filtered_lights is null and we can check only flats.
+       this.engine.is_color_files = filtered_lights != null ? filtered_lights.color_files : filtered_flats.color_files;
 
        if (this.engine.flatFileNames.length > 0 && this.engine.lightFileNames.length > 0 && filtered_lights != null) {
              // we have flats and lights, filtered_lights is null when we generate only master files
