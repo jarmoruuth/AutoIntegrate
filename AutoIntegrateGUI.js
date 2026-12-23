@@ -968,7 +968,8 @@ biasOptions(parent)
       parent.biasMasterFilesCheckBox = checkbox2;
       var checkbox3 = this.guitools.newCheckBox(parent, "Use on lights", this.par.bias_use_on_lights, 
             "<p>Use bias files on light frames.</p>" +
-            "<p>If there are master dark files, bias files are ignored on light frames unless explicitly enabled.</p>");
+            "<p>If there are master dark files, bias files are ignored on light frames unless explicitly enabled. " +
+            "Bias files are always used if Optimize is checked in dark files.</p>");
       var checkbox4 = this.guitools.newCheckBox(parent, "Use on darks", this.par.bias_use_on_darks,
             "<p>Use bias files on dark frames.</p>" +
             "<p>For modern CMOS sensors you should not use bias files on dark frames.</p>" +

@@ -468,7 +468,9 @@ runCalibrateLights(images, masterbiasPath, masterdarkPath, masterflatPath, filte
             // Keywords are read from the master dark so we need to have a single file
             masterdarkPath = this.matchMasterDarkToImages(images, masterdarkPath);
       }
-      if (!this.par.bias_use_on_lights.val) {
+      // With dark optimization the master dark is scaled. Bias must not be scaled so master
+      // bias is always used, it is subtracted also from the master dark if needed.
+      if (!this.par.bias_use_on_lights.val && !this.par.optimize_darks.val) {
             if (masterdarkPath != null && !this.darkIsBiasCalibrated(masterdarkPath)) {
                   // Dark still contains bias signal (not pre-calibrated), so subtracting
                   // the dark from lights naturally cancels the bias — no need to apply
