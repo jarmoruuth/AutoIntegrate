@@ -153,6 +153,8 @@ groupLightsByExposureTime(filearr)
 /* Select the best matching master dark for a target exposure time.
  * masterdarkInfoArr may be a single path string, an array of { exptime, path }
  * objects, or null. Returns the best matching path, or null if none available.
+ * If there are multiple master darks with the same exposure time then the returned
+ * path is an array of paths, use matchMasterDarkToImages to get a single file.
  */
 selectMasterDarkForExptime(masterdarkInfoArr, targetExptime)
 {
@@ -235,6 +237,18 @@ matchMasterToImages(images, masterPath)
       }
 
       return matchingMaster;
+}
+
+/* Get a single master dark file for images. If there is an array of master
+ * darks we pick the one that matches the image resolution.
+ */
+matchMasterDarkToImages(images, masterdarkPath)
+{
+      if (Array.isArray(masterdarkPath) && this.global.get_flowchart_data) {
+            // Image files may not exist in flowchart mode, any master dark is fine
+            return masterdarkPath[0];
+      }
+      return this.matchMasterToImages(images, masterdarkPath);
 }
 
 // Run ImageCalibration to darks using master bias image
@@ -329,11 +343,13 @@ runCalibrateFlats(images, masterbiasPath, masterdarkPath, masterflatdarkPath, fi
             P.masterBiasPath = "";
       }
       if (masterdarkPath != null && this.par.use_darks_on_flat_calibrate.val && masterflatdarkPath == null) {
+            masterdarkPath = this.matchMasterDarkToImages(images, masterdarkPath);
             console.writeln("runCalibrateFlats, master dark " + masterdarkPath);
             P.masterDarkEnabled = true;
-            P.masterDarkPath = this.matchMasterToImages(images, masterdarkPath);
+            P.masterDarkPath = masterdarkPath;
       } else {
             console.writeln("runCalibrateFlats, no master dark");
+            masterdarkPath = null;
             P.masterDarkEnabled = false;
             P.masterDarkPath = "";
       }
@@ -426,6 +442,10 @@ appendTxtWithComma(txt, append)
 
 runCalibrateLights(images, masterbiasPath, masterdarkPath, masterflatPath, filterName, exptime)
 {
+      if (masterdarkPath != null) {
+            // Keywords are read from the master dark so we need to have a single file
+            masterdarkPath = this.matchMasterDarkToImages(images, masterdarkPath);
+      }
       if (!this.par.bias_use_on_lights.val) {
             if (masterdarkPath != null && !this.darkIsBiasCalibrated(masterdarkPath)) {
                   // Dark still contains bias signal (not pre-calibrated), so subtracting
@@ -492,7 +512,7 @@ runCalibrateLights(images, masterbiasPath, masterdarkPath, masterflatPath, filte
       if (masterdarkPath != null) {
             console.writeln("runCalibrateLights, master dark " + masterdarkPath);
             P.masterDarkEnabled = true;
-            P.masterDarkPath = this.matchMasterToImages(images, masterdarkPath);
+            P.masterDarkPath = masterdarkPath;
       } else {
             console.writeln("runCalibrateLights, no master dark");
             P.masterDarkEnabled = false;
@@ -673,7 +693,7 @@ calibrateEngine(filtered_lights)
        if (this.par.bias_master_files.val) {
              // We have an array of master bias files, we match them by resolution
              this.util.addProcessingStep("calibrateEngine use existing master bias files " + this.engine.biasFileNames);
-             var masterbiasPath = this.engine.biasFileNames;
+             var masterbiasPath = this.engine.biasFileNames.length > 0 ? this.engine.biasFileNames : null;
        } else if (this.engine.biasFileNames.length == 1) {
              this.util.addProcessingStep("calibrateEngine use existing master bias " + this.engine.biasFileNames[0]);
              var masterbiasPath = this.engine.biasFileNames[0];
@@ -758,27 +778,20 @@ calibrateEngine(filtered_lights)
         */
        if (this.par.dark_master_files.val) {
              this.util.addProcessingStep("calibrateEngine use existing master dark files " + this.engine.darkFileNames);
-             if (this.engine.darkFileNames.length == 1) {
+             if (this.engine.darkFileNames.length == 0) {
+                   var masterdarkPath = null;
+             } else if (this.engine.darkFileNames.length == 1) {
                    var masterdarkPath = this.engine.darkFileNames[0];
              } else {
-                   // Group master darks by exposure time so selectMasterDarkForExptime can match them
+                   // Group master darks by exposure time so selectMasterDarkForExptime can match them,
+                   // build { exptime, path } array. With multiple master darks at the same exposure
+                   // path is an array for resolution matching.
                    var darkExptimeGroups = this.groupDarksByExposureTime(this.engine.darkFileNames);
-                   if (darkExptimeGroups.length == 1) {
-                         // All same exposure time, pass as array for resolution matching
-                         var masterdarkPath = this.engine.darkFileNames;
-                   } else {
-                         // Multiple exposure time groups, build { exptime, path } array
-                         var masterdarkPath = [];
-                         for (var dg = 0; dg < darkExptimeGroups.length; dg++) {
-                               var groupFiles = darkExptimeGroups[dg].files;
-                               var groupExptime = darkExptimeGroups[dg].exptime;
-                               if (groupFiles.length == 1) {
-                                     masterdarkPath.push({ exptime: groupExptime, path: groupFiles[0] });
-                               } else {
-                                     // Multiple master darks at same exposure, pass array for resolution matching
-                                     masterdarkPath.push({ exptime: groupExptime, path: groupFiles });
-                               }
-                         }
+                   var masterdarkPath = [];
+                   for (var dg = 0; dg < darkExptimeGroups.length; dg++) {
+                         var groupFiles = darkExptimeGroups[dg].files;
+                         masterdarkPath.push({ exptime: darkExptimeGroups[dg].exptime,
+                                               path: groupFiles.length == 1 ? groupFiles[0] : groupFiles });
                    }
              }
        } else if (this.engine.darkFileNames.length == 1) {
@@ -884,7 +897,7 @@ calibrateEngine(filtered_lights)
              var filterFiles = filtered_flats.allfilesarr[i].files;
              var filterName = filtered_flats.allfilesarr[i].filter;
              this.flowchart.flowchartChildBegin(filterName);
-             if (this.par.flat_master_files.val) {
+             if (this.par.flat_master_files.val && filterFiles.length > 0) {
                   // We have an array of master flat files, we match them by resolution
                    this.util.addProcessingStep("calibrateEngine use existing " + filterName + " master flat files");
                    masterflatPath[i] = filterFiles.length == 1 ? filterFiles[0].name : filterFiles.map(function(f) { return f.name; });
