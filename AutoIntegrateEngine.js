@@ -7084,7 +7084,7 @@ runCometAlignment(filenames, filename_postfix)
 
       /* Sort the list by date. 
        */
-      file_info_list.sort(function(a, b) {
+      file_info_list.sort((a, b) => {
             if (a.date_obs < b.date_obs) {
                   return -1;
             } else if (a.date_obs > b.date_obs) {
