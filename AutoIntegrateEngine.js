@@ -6181,6 +6181,13 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
             var originalwin_copy = this.util.copyWindow(imgWin, this.util.ensure_win_prefix(imgWin.mainView.id + "_tmp_original"));
             create_star_mask = false;
       }
+      // StarNet2 is run on a delinearized image so also stars image from StarNet2 would be
+      // delinearized. With linear data get stars as a difference of linear images.
+      var starnet2_linear_stars = save_stars && linear_data && this.par.use_starnet2.val && !this.par.use_starxterminator.val;
+      if (starnet2_linear_stars && !this.global.get_flowchart_data) {
+            var originalwin_copy = this.util.copyWindow(imgWin, this.util.ensure_win_prefix(imgWin.mainView.id + "_tmp_original"));
+            create_star_mask = false;
+      }
 
       if (this.par.use_starxterminator.val) {
             this.util.addProcessingStep("Run StarXTerminator on " + imgWin.mainView.id);
@@ -6232,6 +6239,10 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
             if (save_stars) {
                   let new_id = this.flowchartNewImage(imgWin, imgWin.mainView.id + "_stars");
                   let new_win = this.util.findWindow(new_id);
+                  if (starnet2_linear_stars) {
+                        let stars_node = this.flowchart.flowchartOperation("PixelMath:linear stars");
+                        this.engine_end_process(stars_node, new_win, "PixelMath:linear stars", false);
+                  }
                   this.util.setFITSKeyword(new_win, "AutoIntegrateStars", "true", "Stars image created by AutoIntegrate");
                   return new_win;
             } else {
@@ -6254,6 +6265,19 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
                               "~((~" + originalwin_copy.mainView.id + ")/(~" + imgWin.mainView.id + "))",
                               true);
                   var star_win = this.util.findWindow(id);
+                  console.writeln("removeStars, rename " + id + " to " + stars_image_name);
+                  this.util.windowRename(id, stars_image_name);
+                  this.util.closeOneWindow(originalwin_copy);
+            } else if (starnet2_linear_stars) {
+                  console.writeln("removeStars get linear star image as original - starless");
+                  var id = this.runPixelMathSingleMappingEx(
+                              imgWin.mainView.id,
+                              "linear stars",
+                              originalwin_copy.mainView.id + " - " + imgWin.mainView.id,
+                              true);
+                  var star_win = this.util.findWindow(id);
+                  // Keywords are copied from the starless image
+                  star_win.keywords = this.util.filterKeywords(star_win, "AutoIntegrateStarless");
                   console.writeln("removeStars, rename " + id + " to " + stars_image_name);
                   this.util.windowRename(id, stars_image_name);
                   this.util.closeOneWindow(originalwin_copy);
