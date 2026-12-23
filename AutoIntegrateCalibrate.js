@@ -660,8 +660,8 @@ calibrateEngine(filtered_lights)
 
        this.engine.is_color_files = filtered_flats.color_files;
 
-       if (this.engine.flatFileNames.length > 0 && this.engine.lightFileNames.length > 0) {
-             // we have flats and lights
+       if (this.engine.flatFileNames.length > 0 && this.engine.lightFileNames.length > 0 && filtered_lights != null) {
+             // we have flats and lights, filtered_lights is null when we generate only master files
              // check that filtered files match
              for (var i = 0; i < filtered_flats.allfilesarr.length; i++) {
                    var is_flats = filtered_flats.allfilesarr[i].files.length > 0;
