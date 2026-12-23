@@ -430,7 +430,7 @@ this.par = {
       RGBHa_remove_stars: { val: false, def: false, name : "Ha RGB mapping remove stars", type : 'B', applies : "narrowband" },
       RGBHa_Combine_BoostFactor: { val: 1.0, def: 1.0, name : "Ha RGB mapping combine boost factor", type : 'R', applies : "narrowband" },
       RGBHa_Add_BoostFactor: { val: 0.5, def: 0.5, name : "Ha RGB mapping SPCC boost factor", type : 'R', applies : "narrowband" },
-      RGBHa_test_value: { val: 'Mapping', def: 'Mapping', name : "Narrowband RGB mapping O bandwidth", type : 'R', applies : "interface narrowband" },
+      RGBHa_test_value: { val: 'Mapping', def: 'Mapping', name : "Ha RGB mapping test value", type : 'S', applies : "interface narrowband" },
       
       // Narrowband to RGB mapping
       use_RGBNB_Mapping: { val: false, def: false, name : "Narrowband RGB mapping", type : 'B', applies : "narrowband" },
@@ -600,8 +600,8 @@ this.par = {
       stretch_adjust_shadows: { val: "none", def: "none", name : "Stretch adjust shadows", type : 'S' }, 
       stretch_adjust_shadows_perc: { val: 0.00, def: 0.00, name : "Stretch adjust shadows perc", type : 'R' }, 
       histogram_stretch_type: { val: 'Median', def: 'Median', name : "Histogram stretch type", type : 'S' }, 
-      histogram_stretch_target: { val: 0.25, def: 0.25, name : "Histogram stretch target", type : 'I' }, 
-      other_stretch_target: { val: 0.25, def: 0.25, name : "Logarithmic stretch target", type : 'I' }, 
+      histogram_stretch_target: { val: 0.25, def: 0.25, name : "Histogram stretch target", type : 'R' }, 
+      other_stretch_target: { val: 0.25, def: 0.25, name : "Logarithmic stretch target", type : 'R' }, 
       smoothbackground: { val: 0, def: 0, name : "Smooth background", type : 'R' },
       target_name: { val: '', def: '', name : "Target name", type : 'S' }, 
       target_radec: { val: '', def: '', name : "Target RA/DEC", type : 'S' }, 
@@ -677,7 +677,7 @@ this.par = {
       enhancements_darker_background: { val: false, def: false, name : "Enh Darker background", type : 'B', oldname: "Extra Darker background" },
       enhancements_darker_highlights: { val: false, def: false, name : "Enh Darker highlights", type : 'B', oldname: "Extra Darker highlights" },
       enhancements_ET: { val: false, def: false, name : "Enh ExponentialTransformation", type : 'B', oldname: "Extra ExponentialTransformation" },
-      enhancements_ET_order: { val: 1.0, def: 1.0, name : "Enh ExponentialTransformation Order", type : 'I', oldname: "Extra ExponentialTransformation Order" },
+      enhancements_ET_order: { val: 1.0, def: 1.0, name : "Enh ExponentialTransformation Order", type : 'R', oldname: "Extra ExponentialTransformation Order" },
       enhancements_ET_adjusttype: { val: 'Lights', def: 'Lights', name : "Enh ExponentialTransformation adjust type", type : 'S', oldname: "Extra ExponentialTransformation adjust type" },
       enhancements_HDRMLT: { val: false, def: false, name : "Enh HDRMLT", type : 'B', oldname: "Extra HDRMLT" },
       enhancements_HDRMLT_layers: { val: 6, def: 6, name : "Enh HDRMLT layers", type : 'I', oldname: "Extra HDRMLT layers" },
@@ -730,7 +730,7 @@ this.par = {
       enhancements_sharpen_iterations: { val: 1, def: 1, name : "Enh sharpen iterations", type : 'I', oldname: "Extra sharpen iterations" },
       enhancements_unsharpmask: { val: false, def: false, name : "Enh unsharpmask", type : 'B', oldname: "Extra unsharpmask" },
       enhancements_unsharpmask_stddev: { val: 2, def: 2, name : "Enh unsharpmask stddev", type : 'I', oldname: "Extra unsharpmask stddev" },
-      enhancements_unsharpmask_amount: { val: 0.8, def: 0.8, name : "Enh unsharpmask amount", type : 'I', oldname: "Extra unsharpmask amount" },
+      enhancements_unsharpmask_amount: { val: 0.8, def: 0.8, name : "Enh unsharpmask amount", type : 'R', oldname: "Extra unsharpmask amount" },
       enhancements_highpass_sharpen: { val: false, def: false, name : "Enh highpass sharpen", type : 'B', oldname: "Extra highpass sharpen" },
       enhancements_highpass_sharpen_method: { val: 'Default', def: 'Default', name : "Enh highpass sharpen method", type : 'S', oldname: "Extra highpass sharpen method" },
       enhancements_highpass_sharpen_layers: { val: 5, def: 5, name : "Enh highpass sharpen layers", type : 'I', oldname: "Extra highpass sharpen layers" },
@@ -739,7 +739,7 @@ this.par = {
       enhancements_highpass_sharpen_noise_reduction: { val: false, def: false, name : "Enh highpass sharpen noise reduction", type : 'B', oldname: "Extra highpass sharpen noise reduction" },
       enhancements_clarity: { val: false, def: false, name : "Enh clarity", type : 'B', oldname: "Extra clarity" },
       enhancements_clarity_stddev: { val: 100, def: 100, name : "Enh clarity stddev", type : 'I', oldname: "Extra clarity stddev" },
-      enhancements_clarity_amount: { val: 0.3, def: 0.3, name : "Enh clarity amount", type : 'I', oldname: "Extra clarity amount" },
+      enhancements_clarity_amount: { val: 0.3, def: 0.3, name : "Enh clarity amount", type : 'R', oldname: "Extra clarity amount" },
       enhancements_clarity_mask: { val: false, def: false, name : "Enh clarity mask", type : 'B', oldname: "Extra clarity mask" },
       enhancements_saturation: { val: false, def: false, name : "Enh saturation", type : 'B', oldname: "Extra saturation", applies : "color" },
       enhancements_saturation_amount: { val: 1, def: 1, name : "Enh saturation amount", type : 'R', applies : "color" },
@@ -777,7 +777,7 @@ this.par = {
       flatdarks_add_manually: { val: false, def: false, name : "Add flat darks manually", type : 'B', applies : "interface" },
       skip_blink: { val: false, def: false, name : "No blink", type : 'B', used: true, applies : "interface" },  // Only if not using preview
       auto_output_pedestal: { val: true, def: true, name : "Auto output pedestal", type : 'B' },
-      output_pedestal: { val: 0, def: 0, name : "Output pedestal", type : 'B' },
+      output_pedestal: { val: 0, def: 0, name : "Output pedestal", type : 'I' },
       
 
       // Misc settings
