@@ -30,6 +30,9 @@ constructor(global, util, flowchart, engine) {
 // Integrate (stack) bias and dark images
 runImageIntegrationBiasDarks(images, name, type, exptime)
 {
+      // Name is used as a window id. Exposure time in a master dark name can have
+      // a decimal point which is not allowed there.
+      name = this.util.mapBadWindowNameChars(name);
       console.writeln("runImageIntegrationBiasDarks, images[0] " + images[0][1] + ", name " + name);
       var exptimeTxt = (exptime != null && exptime > 0) ? " (" + exptime + "s)" : "";
       var node = this.flowchart.flowchartOperation("ImageIntegration:" + type + exptimeTxt);
