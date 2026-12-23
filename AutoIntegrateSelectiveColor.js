@@ -66,6 +66,19 @@ SelectiveColorData() {
    return data;
 }
 
+// Make a copy of data so that changes do not modify the original, like default values of a parameter
+copySelectiveColorData(source) {
+   let data = this.SelectiveColorData();
+   if (source != null) {
+      for (let i = 0; i < this.ColorRangeNames.length; i++) {
+         data.adjustments[i] = source.adjustments[i].slice();
+      }
+      data.mode = source.mode;
+      data.currentRange = source.currentRange;
+   }
+   return data;
+}
+
 // Smooth hue-based weight calculation with cosine interpolation
 smoothHueWeight(h, centerHue, rangeSize, falloffSize) {
    // Calculate angular distance considering 360-degree wraparound
@@ -402,12 +415,22 @@ SelectiveColorEngine() {
 }
 
 apply(view) {
+   if (!view.image.isColor) {
+      this.util.throwFatalError("Selective Color can only be applied to color images.");
+   }
+
    console.noteln("Applying Selective Color...");
    
    view.beginProcess(UndoFlag.NoSwapFile);
-   
-   let image = view.image;
-   
+   try {
+      this.applyAdjustments(view.image);
+   } finally {
+      view.endProcess();
+   }
+   console.noteln("Selective Color Done.");
+}
+
+applyAdjustments(image) {
    // Apply adjustments for each color range that has changes
    for (let range = 0; range < this.ColorRangeNames.length; range++) {
       let adj = this.data.adjustments[range];
@@ -420,34 +443,62 @@ apply(view) {
          this.applySelectiveColorAdjustment(image, range, adj, this.data.mode);
       }
    }
-   
-   view.endProcess();
-   console.noteln("Selective Color Done.");
 }
 
 selectiveColorPreview() {
     // make a copy if the current image
-    if (this.global.enhancements_target_image_id == 'Auto') {
+    // Target image can be also null, a text like Auto or an image that is already closed
+    var originalWin = this.util.findWindow(this.global.enhancements_target_image_id);
+    if (originalWin == null) {
         console.criticalln("AutoIntegrateSelectiveColor: No image open for preview.");
-        return
+        return;
+    }
+    if (!originalWin.mainView.image.isColor) {
+        console.criticalln("AutoIntegrateSelectiveColor: Selective Color can only be applied to color images.");
+        return;
     }
     console.writeln("Generating Selective Color preview...");
-    var enhancementsWin = ImageWindow.windowById(this.global.enhancements_target_image_id);
-    var originalWin = enhancementsWin;
 
     var imageId = originalWin.mainView.id + "_SelectiveColorPreview";
     this.util.closeOneWindowById(imageId);
     var copyWin = this.util.copyWindow(originalWin, imageId);
 
-    // Process the copy
-    console.writeln("Applying Selective Color to preview image...");
-    this.apply(copyWin.mainView);
+    try {
+        // Process the copy
+        console.writeln("Applying Selective Color to preview image...");
+        this.apply(copyWin.mainView);
 
-    // Show the preview window
-    this.preview.updatePreviewWin(copyWin);
+        // Show the preview window
+        this.preview.updatePreviewWin(copyWin);
+    } finally {
+        this.util.closeOneWindow(copyWin);
+        this.util.runGarbageCollection();
+    }
+}
 
-    this.util.closeOneWindow(copyWin);
-    this.util.runGarbageCollection();
+resetAllAdjustments() {
+    for (let i = 0; i < this.ColorRangeNames.length; i++) {
+        this.data.adjustments[i] = [0, 0, 0, 0];
+    }
+}
+
+// Set adjustments for a preset, all color ranges that are not part of the preset are cleared
+applyPreset(name) {
+    if (this.global.debug) console.writeln("SelectiveColor: applyPreset " + name);
+    this.resetAllAdjustments();
+    switch (name) {
+        case 'None':
+            break;
+        case 'Gold and Blue':
+            this.data.adjustments[this.ColorRange.YELLOWS] = [-100,25,0,0];
+            this.data.adjustments[this.ColorRange.GREENS] = [-100,-25,0,0];
+            this.data.adjustments[this.ColorRange.CYANS] = [-1,-25,-100,0];
+            break;
+        default:
+            this.util.throwFatalError("Unknown preset " + name);
+            break;
+    }
+    this.updateAdjustmentControls();
 }
 
 createSelectiveColorSizer(parent) {
@@ -458,32 +509,8 @@ createSelectiveColorSizer(parent) {
 #endif // AUTOINTEGRATE_STANDALONE
 
     this.selectiveColorPresetLabel = this.guitools.newLabel(parent, "Presets", "");
-    this.selectiveColorPresetComboBox = this.guitools.newComboBox(parent, this.par.enhancements_selective_color_preset, this.selective_color_preset_values, "");
-    this.selectiveColorPresetComboBox.onItemSelected = ( itemIndex ) =>
-    {
-        if (this.global.debug) console.writeln("createSelectiveColorSizer: onItemSelected");
-        switch (this.selective_color_preset_values[itemIndex]) {
-                case 'None':
-                    // Reset all adjustments
-                    for (let i = 0; i < this.ColorRangeNames.length; i++) {
-                        this.data.adjustments[i] = [0, 0, 0, 0];
-                    }
-                    this.updateAdjustmentControls();
-                    break;
-                case 'Gold and Blue':
-                    // Gold and Blue preset
-                    this.data.adjustments[this.ColorRange.YELLOWS] = [-100,25,0,0];
-                    this.data.adjustments[this.ColorRange.GREENS] = [-100,-25,0,0];
-                    this.data.adjustments[this.ColorRange.CYANS] = [-1,-25,-100,0];
-                    this.updateAdjustmentControls();
-                    break;
-                case 'Eagle':
-                    break;
-                default:
-                    this.util.throwFatalError("Unknown preset " + this.selective_color_preset_values[itemIndex]);
-                    break;
-        }
-    }
+    this.selectiveColorPresetComboBox = this.guitools.newComboBox(parent, this.par.enhancements_selective_color_preset, this.selective_color_preset_values, "",
+                                                () => { this.applyPreset(this.par.enhancements_selective_color_preset.val); });
 
     this.topSizer = new HorizontalSizer;
     this.topSizer.spacing = 4;
@@ -606,8 +633,12 @@ createSelectiveColorSizer(parent) {
     };
 
     this.updateAllAdjustmentControls = function(param) {
+        // Use a copy, value can be the same object as the default value
+        param.val = this.copySelectiveColorData(param.val);
         this.data = param.val;
         this.data.currentRange = 0;
+        this.colorCombo.currentItem = this.data.currentRange;
+        this.methodCombo.currentItem = this.data.mode;
         this.updateAdjustmentControls();
     };
 
@@ -625,10 +656,7 @@ createSelectiveColorSizer(parent) {
     this.resetAllButton.text = "Reset All";
     this.resetAllButton.toolTip = "Reset all color range adjustments";
     this.resetAllButton.onClick = () => {
-        for (let i = 0; i < this.ColorRangeNames.length; i++) {
-            this.data.adjustments[i] = [0, 0, 0, 0];
-        }
-        this.updateAdjustmentControls();
+        this.setPreset('None');
     };
     
     // Preview button
@@ -675,7 +703,12 @@ createSelectiveColorSizer(parent) {
 }
 
 setPreset(name) {
-    this.selectiveColorPresetComboBox.onItemSelected( this.selective_color_preset_values.indexOf(name) );
+    let index = this.selective_color_preset_values.indexOf(name);
+    if (index < 0) {
+        this.util.throwFatalError("Unknown preset " + name);
+    }
+    this.selectiveColorPresetComboBox.currentItem = index;
+    this.selectiveColorPresetComboBox.onItemSelected( index );
 }
 
 /*
