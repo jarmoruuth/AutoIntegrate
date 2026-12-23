@@ -798,6 +798,15 @@ calibrateEngine(filtered_lights)
         * If we have multiple dark files, we group them by exposure time and generate a master dark
         * for each exposure time group.
         */
+
+       // CALSTAT keyword for generated master darks. If darks should be pre-calibrated but bias
+       // use on darks is disabled, runCalibrateDarks does not subtract bias. That must be marked
+       // in the master dark, without CALSTAT darkIsBiasCalibrated uses the pre-calibrate option.
+       var darkCalstat = null;
+       if (this.par.pre_calibrate_darks.val && masterbiasPath != null) {
+             darkCalstat = this.par.bias_use_on_darks.val ? "B" : "NONE";
+       }
+
        if (this.par.dark_master_files.val) {
              this.util.addProcessingStep("calibrateEngine use existing master dark files " + this.engine.darkFileNames);
              if (this.engine.darkFileNames.length == 0) {
@@ -841,9 +850,9 @@ calibrateEngine(filtered_lights)
                    let master_keywords = [
                          { name: "EXPTIME", value: groupExptime.toString(), comment: "Exposure time for master dark" },
                          { name: "IMAGETYP", value: "Master dark", comment: "Type of image" } ];
-                   if (this.par.pre_calibrate_darks.val && masterbiasPath != null) {
+                   if (darkCalstat != null) {
                          master_keywords[master_keywords.length] =
-                               { name: "CALSTAT", value: "B", comment: "Calibration status: B=bias subtracted" };
+                               { name: "CALSTAT", value: darkCalstat, comment: "Calibration status: B=bias subtracted" };
                    }
                    this.util.setFITSKeywords(win, master_keywords);
                    var masterdarkPath = this.engine.saveMasterWindow(this.global.outputRootDir, masterdarkid);
@@ -878,9 +887,9 @@ calibrateEngine(filtered_lights)
                                let master_keywords = [
                                      { name: "IMAGETYP", value: "Master dark", comment: "Type of image" },
                                      { name: "EXPTIME", value: groupExptime.toString(), comment: "Exposure time for master dark" } ];
-                               if (this.par.pre_calibrate_darks.val && masterbiasPath != null) {
+                               if (darkCalstat != null) {
                                      master_keywords[master_keywords.length] =
-                                           { name: "CALSTAT", value: "B", comment: "Calibration status: B=bias subtracted" };
+                                           { name: "CALSTAT", value: darkCalstat, comment: "Calibration status: B=bias subtracted" };
                                }
                                this.util.setFITSKeywords(win, master_keywords);
                                var groupMasterPath = this.engine.saveMasterWindow(this.global.outputRootDir, masterdarkid);
