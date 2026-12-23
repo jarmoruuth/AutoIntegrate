@@ -3499,7 +3499,7 @@ writeExecutedProcessesToScript(filename)
                         file.outTextLn("P.executeGlobal();");
                   }
                   var txt = this.executed_processes[i].txt ? " " + this.executed_processes[i].txt : "";
-                  file.outTextLn("printMemoryStatus('After " + this.executed_processes[i].processId + txt + "');");
+                  file.outTextLn("printMemoryStatus(" + JSON.stringify("After " + this.executed_processes[i].processId + txt) + ");");
             }
       }
       file.outTextLn("");
@@ -3507,7 +3507,8 @@ writeExecutedProcessesToScript(filename)
       file.outTextLn("console.noteln('Processing completed');");
       file.outTextLn("var logtxt = console.endLog();");
       file.outTextLn("var file = new File();");
-      file.outTextLn("file.createForWriting('" + filename.replace(/\.js$/, ".log") + "');");
+      // Use JSON.stringify to escape possible backslashes and quotes in the path
+      file.outTextLn("file.createForWriting(" + JSON.stringify(filename.replace(/\.js$/, ".log")) + ");");
       file.outTextLn("file.write(logtxt);");
       file.outTextLn("file.close();");
 
@@ -3533,7 +3534,7 @@ writeExecutedProcessesToXPSM(filename)
       file.outTextLn('-->');
 
       file.outText('<xpsm version=\"1.0\"');
-      file.outText(' mlns="http://www.pixinsight.com/xpsm"');
+      file.outText(' xmlns="http://www.pixinsight.com/xpsm"');
       file.outText(' xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"');
       file.outText(' xsi:schemaLocation="http://www.pixinsight.com/xpsm');
       file.outTextLn(' http://pixinsight.com/xpsm/xpsm-1.0.xsd">');
@@ -3553,15 +3554,24 @@ writeExecutedProcessesToXPSM(filename)
       }
 
       // write icons
+      var icon_count = 0;
       for (var i = 0; i < this.executed_processes.length; i++) {
+            if (this.executed_processes[i].src == null) {
+                  // Script action, there is no process instance for it
+                  continue;
+            }
+            icon_count++;
             var processId = this.executed_processes[i].processId;
             var txt = this.executed_processes[i].txt;
             if (txt != "" && txt != null) {
-                  txt = '_' + txt;
+                  // Icon id must be a valid identifier
+                  txt = '_' + txt.replace(/[^A-Za-z0-9_]/g, '_');
+            } else {
+                  txt = "";
             }
             file.outTextLn('<icon id="ai_' + processId + txt + '_' + (i+1) + '"' +
                            ' instance="ai_' + processId + '_instance' + (i+1) + '"' +
-                           ' xpos="' + (this.global.screen_width - 600) + '" ypos="' + (5 + 32 * (i+1)) + '" workspace="Workspace01"/>');
+                           ' xpos="' + (this.global.screen_width - 600) + '" ypos="' + (5 + 32 * icon_count) + '" workspace="Workspace01"/>');
       }
       file.outTextLn('</xpsm>\n');
       file.close();
