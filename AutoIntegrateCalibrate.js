@@ -814,11 +814,12 @@ calibrateEngine(filtered_lights)
         */
 
        // CALSTAT keyword for generated master darks. If darks should be pre-calibrated but bias
-       // use on darks is disabled, runCalibrateDarks does not subtract bias. That must be marked
-       // in the master dark, without CALSTAT darkIsBiasCalibrated uses the pre-calibrate option.
+       // use on darks is disabled or there are no bias files, runCalibrateDarks does not subtract
+       // bias. That must be marked in the master dark, without CALSTAT darkIsBiasCalibrated uses
+       // the pre-calibrate option.
        var darkCalstat = null;
-       if (this.par.pre_calibrate_darks.val && masterbiasPath != null) {
-             darkCalstat = this.par.bias_use_on_darks.val ? "B" : "NONE";
+       if (this.par.pre_calibrate_darks.val) {
+             darkCalstat = masterbiasPath != null && this.par.bias_use_on_darks.val ? "B" : "NONE";
        }
 
        if (this.par.dark_master_files.val) {
