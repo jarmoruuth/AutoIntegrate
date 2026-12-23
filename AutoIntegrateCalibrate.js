@@ -21,6 +21,8 @@ constructor(global, util, flowchart, engine) {
       this.engine = engine;
       this.par = global.par;
       this.ppar = global.ppar;
+
+      this.optimize_bias_warning = false;       // true if warning about dark optimization without bias is given
 }
 
 /*
@@ -557,6 +559,12 @@ runCalibrateLights(images, masterbiasPath, masterdarkPath, masterflatPath, filte
                   P.calibrateDark = false;
             } else {
                   P.calibrateDark = true;
+                  if (masterdarkPath != null && masterbiasPath == null && !this.optimize_bias_warning) {
+                        // Give the warning only once, not for each filter and exposure time
+                        this.optimize_bias_warning = true;
+                        this.util.addWarningStatus("Darks are optimized but there are no bias files. Bias in the master dark is scaled too, " +
+                                                   "which can give wrong results. Add bias files or disable Optimize for darks.");
+                  }
             }
             P.calibrateFlat = false;
             P.optimizeDarks = true;
@@ -634,6 +642,8 @@ getOutputDirFromCalibrationFiles()
  */
 calibrateEngine(filtered_lights)
 {
+       this.optimize_bias_warning = false;
+
        if (this.engine.biasFileNames == null) {
              this.engine.biasFileNames = [];
        }
