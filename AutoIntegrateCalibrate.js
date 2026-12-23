@@ -112,25 +112,44 @@ runSuberBias(biasWin)
 }
 
 /* Group dark file paths by their exposure time.
+ * Cameras may write slightly different exposure times for the same exposure,
+ * like 299.98 and 299.99, so exposure times within 1% are in the same group.
+ * The most common exposure time in the group is used as the group exposure time.
  * fileNames is an array of file path strings.
- * Returns array of { exptime: <number>, files: [<paths>] }.
+ * Returns array of { exptime: <number>, files: [<paths>] }, sorted by exposure time.
  */
 groupDarksByExposureTime(fileNames)
 {
-      var groups = {};
+      var darks = [];
       for (var i = 0; i < fileNames.length; i++) {
             var exptime = this.engine.getExptimeFromFile(fileNames[i]);
-            var key = exptime.toString();
-            if (!groups[key]) {
-                  groups[key] = { exptime: exptime, files: [] };
-            }
-            groups[key].files.push(fileNames[i]);
+            darks.push({ exptime: isNaN(exptime) ? 0 : exptime, file: fileNames[i] });
       }
+      darks.sort((a, b) => a.exptime - b.exptime);
+
       var result = [];
-      for (var key in groups) {
-            result.push(groups[key]);
+      var group = null;
+      for (var i = 0; i < darks.length; i++) {
+            var exptime = darks[i].exptime;
+            // Compare to the shortest exposure time in the group so the group cannot grow without a limit
+            if (group == null || exptime > 1.01 * group.min_exptime) {
+                  group = { exptime: exptime, files: [], min_exptime: exptime, max_count: 0 };
+                  result.push(group);
+                  var count = 0;
+            } else if (exptime != darks[i - 1].exptime) {
+                  count = 0;
+            }
+            group.files.push(darks[i].file);
+            count++;
+            if (count > group.max_count) {
+                  group.max_count = count;
+                  group.exptime = exptime;
+            }
       }
-      return result;
+      for (var i = 0; i < result.length; i++) {
+            console.writeln("groupDarksByExposureTime, " + result[i].exptime + "s, " + result[i].files.length + " files");
+      }
+      return result.map((g) => ({ exptime: g.exptime, files: g.files }));
 }
 
 // Group light file-info objects (which already carry .exptime) by exposure time.
