@@ -596,7 +596,7 @@ class AutoIntegratePreviewControl extends Frame
        {
             var preview = this.parent.parent;
             if (preview.par.debug.val) console.writeln(preview.name + ":onResize");
-            if(preview.image && preview.scaledBitmap != null)
+            if(preview.bitmap && preview.scaledBitmap != null)
              {
                    this.parent.maxHorizontalScrollPosition = Math.max(0, preview.scaledBitmap.width - wNew);
                    this.parent.maxVerticalScrollPosition = Math.max(0, preview.scaledBitmap.height - hNew);

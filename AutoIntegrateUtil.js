@@ -3398,7 +3398,7 @@ getScaledExclusionAreas(exclusionAreas, targetImage, rescale = true)
             var scaledPolygon = [];
             for (var j = 0; j < polygon.length; j++) {
                   // console.writeln("Scaling point: " + polygon[j].x + ", " + polygon[j].y);
-                  scaledPolygon.push({ x: Math.floor(polygon[j].x * scaleX), y: Math.floor(polygon[j].y * scaleY) });
+                  scaledPolygon.push({ x: Math.round(polygon[j].x * scaleX), y: Math.round(polygon[j].y * scaleY) });
             }
             scaledExclusionAreas.push(scaledPolygon);
       }

@@ -59,7 +59,6 @@ constructor(global, util, engine, activeWindow, currentExclusionAreas) {
   
    if (this.targetView && this.targetWindow) {
       this.targetImage_Info.text = this.targetWindow.mainView.id;
-      this.setPreviewForView();
    } else {
       this.targetImage_Info.text = "No active image";
    }
@@ -117,13 +116,9 @@ constructor(global, util, engine, activeWindow, currentExclusionAreas) {
    
    this.preview_Control = new Control(this);
    
-   // Make the preview match the image dimensions
-   // Calculate a suitable preview size that maintains aspect ratio
-   this.imgWidth = this.targetView.image.width;
-   this.imgHeight = this.targetView.image.height;
-   
-   // Set the preview size
-   this.preview_Control.setMinSize(Math.round(this.imgWidth * this.scale), Math.round(this.imgHeight * this.scale));
+   // Use a fixed preview size that maintains the image aspect ratio. Saved exclusion
+   // areas are scaled to this size so the layout must not stretch the control.
+   this.preview_Control.setFixedSize(this.previewWidth, this.previewHeight);
    
    this.preview_Control.backgroundcolor = 0xFF000000;
    this.preview_Control.toolTip = "Preview of exclusion areas";
@@ -189,7 +184,9 @@ constructor(global, util, engine, activeWindow, currentExclusionAreas) {
    
    // Preview
    this.previewSizer = new HorizontalSizer;
-   this.previewSizer.add(this.preview_Control, 100);
+   this.previewSizer.addStretch();
+   this.previewSizer.add(this.preview_Control);
+   this.previewSizer.addStretch();
    this.sizer.add(this.previewSizer, 100);
    this.sizer.addSpacing(4);
    
@@ -359,23 +356,8 @@ getScale(targetView) {
    
    // Calculate scaling to fit within our max dimensions
    this.scale = Math.min(maxPreviewWidth / imgWidth, maxPreviewHeight / imgHeight);
-}
-
-// Set up preview for selected view
-setPreviewForView() {
-   // Update the preview size to match image aspect ratio if the view changes
-   if (this.targetView && this.previewControl) {
-      var imgWidth = this.targetView.image.width;
-      var imgHeight = this.targetView.image.height;
-      
-      // Set the preview size
-      this.previewControl.setFixedSize(Math.round(imgWidth * this.scale), Math.round(imgHeight * this.scale));
-      
-      // Force dialog to adjust to the new control size
-      this.util.updateLayout(this);
-   }
-   
-   this.updatePreview();
+   this.previewWidth = Math.round(imgWidth * this.scale);
+   this.previewHeight = Math.round(imgHeight * this.scale);
 }
 
 // Export mask image to be used with other processes
@@ -410,7 +392,7 @@ exportExclusionMask(targetWindow, exclusionAreaPolygons) {
    for (var y = 0; y < height; y++) {
       for (var x = 0; x < width; x++) {
          if (this.engine.isPointExcluded(x, y, exclusionAreaPolygons)) {
-            maskImage.setSample(x, y, 0, 1); // Set to white (1)
+            maskImage.setSample(1, x, y, 0); // Set to white (1)
          }
       }
    }
@@ -438,13 +420,15 @@ scaleExclusionAreasToImage(currentExclusionAreas, targetWindow) {
    var exclusionAreas = this.util.getScaledExclusionAreas(currentExclusionAreas, targetWindow);
    
    // Scale target image exclusion areas to the dialog image size
+   var scaleX = this.previewWidth / targetWindow.mainView.image.width;
+   var scaleY = this.previewHeight / targetWindow.mainView.image.height;
    var scaledExclusionAreaPolygons = [];
    for (var i = 0; i < exclusionAreas.polygons.length; i++) {
       var polygon = exclusionAreas.polygons[i];
       var scaledPolygon = [];
       for (var j = 0; j < polygon.length; j++) {
          // console.writeln("Scaling point: " + polygon[j].x + ", " + polygon[j].y);
-         scaledPolygon.push({ x: Math.floor(polygon[j].x * this.scale), y: Math.floor(polygon[j].y * this.scale) });
+         scaledPolygon.push({ x: Math.round(polygon[j].x * scaleX), y: Math.round(polygon[j].y * scaleY) });
       }
       scaledExclusionAreaPolygons.push(scaledPolygon);
    }

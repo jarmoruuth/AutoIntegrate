@@ -346,6 +346,9 @@ newNumericEditPrecision(parent, txt, param, min, max, tooltip, precision, update
       edt.aiParam = param;
       edt.onValueUpdated = (value) => { 
             edt.aiParam.val = value; 
+            if (updatedCallback != null) {
+                  updatedCallback();
+            }
       };
       edt.setPrecision( precision );
       edt.setRange(min, max);
@@ -762,7 +765,7 @@ newToolRadioGroup(parent, title, titleToolTip, options, priority)
       };
 
       var select = (option) => {
-            var prev = options.map((o) => o.param != null ? o.param.val : false);
+            var prev = options.map((o) => o.param != null ? { val: o.param.val, auto_selected: o.param.auto_selected } : null);
             for (var i = 0; i < options.length; i++) {
                   if (options[i].param != null) {
                         options[i].param.val = (options[i] == option);
@@ -772,7 +775,8 @@ newToolRadioGroup(parent, title, titleToolTip, options, priority)
             if (option.onSelect != undefined && !option.onSelect()) {
                   for (var i = 0; i < options.length; i++) {
                         if (options[i].param != null) {
-                              options[i].param.val = prev[i];
+                              options[i].param.val = prev[i].val;
+                              options[i].param.auto_selected = prev[i].auto_selected;
                         }
                   }
                   refresh();
@@ -1623,7 +1627,7 @@ getExclusionAreas()
       let exclusionArea = new AutoIntegrateExclusionArea(this.global, this.util, this.engine, win, this.global.exclusion_areas);
       if (exclusionArea.execute()) {
             var exclusion_areas = exclusionArea.getExclusionAreas();
-            if (this.current_preview.imgWin != null) {
+            if (this.exclusionAreasTargetImageName == "Auto" && this.current_preview.imgWin != null && !this.current_preview.imgWin.isNull) {
                   // We have saved original image window, scale exclusion areas to the original image size
                   this.global.exclusion_areas = this.util.getScaledExclusionAreas(exclusion_areas, this.current_preview.imgWin, false);
             } else {

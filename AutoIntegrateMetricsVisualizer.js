@@ -161,8 +161,9 @@ class AutoIntegrateMetricsVisualizerPlotControl extends Control {
                 let accept_count = 0;
 
                 for (let i = 0; i < this.data.length; i++) {
-                    let x              = plotX + (plotWidth * i / (this.data.length - 1));
-                    let normalizedValue = (this.data[i] - this.minValue) / this.range;
+                    // A single value or equal values are drawn to the middle of the plot
+                    let x              = plotX + (this.data.length > 1 ? plotWidth * i / (this.data.length - 1) : plotWidth / 2);
+                    let normalizedValue = this.range > 0 ? (this.data[i] - this.minValue) / this.range : 0.5;
                     let y              = plotY + plotHeight - (plotHeight * normalizedValue);
 
                     if (this.plot_limit === 0.0) {
@@ -189,7 +190,11 @@ class AutoIntegrateMetricsVisualizerPlotControl extends Control {
                 graphics.pen  = new Pen(0xFFCCCCCC);
                 graphics.font = new Font("Arial", 8);
 
-                for (let i = 0; i <= 5; i++) {
+                if (this.range === 0) {
+                    // All values are equal, only one label in the middle
+                    graphics.drawText(5, plotY + plotHeight / 2, this.minValue.toFixed(4));
+                }
+                for (let i = 0; this.range > 0 && i <= 5; i++) {
                     let value = (i === 0) ? this.minValue
                               : (i === 5) ? this.maxValue
                               : this.minValue + (this.range * i / 5);
@@ -467,7 +472,6 @@ class AutoIntegrateMetricsVisualizerDialog extends Dialog {
         this.sizer.margin  = 6;
         this.sizer.spacing = 4;
         this.sizer.add(this.totatitleLabelSizer);
-        this.sizer.add(this.subtitleLabel);
         this.sizer.add(this.plotsGroupBox);
         this.sizer.add(this.statsGroupBox);
         this.sizer.add(this.buttonsRowSizer);

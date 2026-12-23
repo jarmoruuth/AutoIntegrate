@@ -82,12 +82,18 @@ node_get_txt(node)
       }
 }
 
+// Get child nodes that are drawn, empty childs are ignored
+flowchartGraphVisibleChilds(parent)
+{
+      return parent.list.filter((node) => node.type != "child" || node.list.length > 0);
+}
+
 // Iterate size of the flowchart childs graph
 flowchartGraphIterateChilds(parent, font, level)
 {
       if (this.global.debug) console.writeln("flowchartGraphIterateChilds: level " + level);
       parent.level = level;
-      var list = parent.list;
+      var list = this.flowchartGraphVisibleChilds(parent);
       var width = 0;
       var height = 0;
       var node_boxwidth = 0;
@@ -146,7 +152,7 @@ flowchartGraphIterate(parent, font, level)
                         var size = this.flowchartGraphIterateChilds(node, font, level + 1);
                         node.width = Math.max(size[0], node.width);
                         node.height = size[1];
-                        if (node.list.length > 1) {
+                        if (this.flowchartGraphVisibleChilds(node).length > 1) {
                               // parent has no text but add space for connecting lines
                               node.height += 2 * this.flowchart_line_margin;
                         }
@@ -236,7 +242,7 @@ flowchartDrawText(graphics, x, y, node)
 // position is the top left corner of the graph
 flowchartGraphDrawChildsConnectLines(parent, pos, graphics)
 {
-      var list = parent.list;
+      var list = this.flowchartGraphVisibleChilds(parent);
       var p = pos;
       for (var i = 0; i < list.length; i++) {
             var node = list[i];
@@ -249,7 +255,7 @@ flowchartGraphDrawChildsConnectLines(parent, pos, graphics)
 }
 
 // draw a line connecting child nodes
-// position is the top left corner of the graph
+// position is the top middle position of the graph
 flowchartGraphDrawChildsLine(parent, pos, graphics, loc)
 {
       if (this.global.debug) console.writeln("flowchartGraphDrawChildsLine");
@@ -257,11 +263,20 @@ flowchartGraphDrawChildsLine(parent, pos, graphics, loc)
 
       p.y += this.flowchart_line_margin / 2;
 
-      var childlen1 = parent.list[0].width;
-      var childlen2 = parent.list[parent.list.length - 1].width;
+      // Parent can be wider than its childs, use the width of childs
+      // so that lines match with positions in flowchartGraphDrawChilds
+      var list = this.flowchartGraphVisibleChilds(parent);
+      var width = 0;
+      for (var i = 0; i < list.length; i++) {
+            width += list[i].width;
+      }
+      p.x -= width / 2;
+
+      var childlen1 = list[0].width;
+      var childlen2 = list[list.length - 1].width;
 
       // draw horizontal line connecting child nodes
-      graphics.drawLine(p.x + childlen1 / 2, p.y, p.x + parent.width - childlen2 / 2, p.y);
+      graphics.drawLine(p.x + childlen1 / 2, p.y, p.x + width - childlen2 / 2, p.y);
 
       if (loc == "top") {
             this.flowchartGraphDrawChildsConnectLines(parent, { x: p.x, y: p.y }, graphics);
@@ -277,7 +292,7 @@ flowchartGraphDrawChildsLine(parent, pos, graphics, loc)
 flowchartGraphDrawChilds(parent, pos, graphics)
 {
       if (this.global.debug) console.writeln("flowchartGraphDrawChilds");
-      var list = parent.list;
+      var list = this.flowchartGraphVisibleChilds(parent);
       var p = pos;
       // calculate child width
       var width = 0;
@@ -291,9 +306,6 @@ flowchartGraphDrawChilds(parent, pos, graphics)
             var node = list[i];
             if (node.type != "child") {
                   this.util.throwFatalError("flowchartGraphDrawChilds: node.type != child, type " + node.type + ", txt " + this.node_get_txt(node));
-            }
-            if (node.list.length == 0) {
-                  continue;
             }
             var middle_x = p.x + node.width / 2;
             var x = middle_x - node.boxwidth / 2;
@@ -331,15 +343,16 @@ flowchartGraphDraw(parent, pos, graphics)
                         console.writeln("flowchartGraphDraw: " + node.type + " " + node.type + " " + this.node_get_txt(node));
                   }
                   if (node.list.length > 0) {
-                        if (node.list.length > 1) {
+                        var connect_lines = this.flowchartGraphVisibleChilds(node).length > 1;
+                        if (connect_lines) {
                               var parent_margin = this.flowchart_line_margin;
-                              this.flowchartGraphDrawChildsLine(node, { x: p.x - node.width / 2, y: p.y }, graphics, "top");
+                              this.flowchartGraphDrawChildsLine(node, { x: p.x, y: p.y }, graphics, "top");
                         } else {
                               var parent_margin = 0;
                         }
                         this.flowchartGraphDrawChilds(node, { x: p.x, y: p.y + parent_margin }, graphics);
-                        if (node.list.length > 1) {
-                              this.flowchartGraphDrawChildsLine(node, { x: p.x - node.width / 2, y: p.y + node.height - parent_margin }, graphics, "bottom");
+                        if (connect_lines) {
+                              this.flowchartGraphDrawChildsLine(node, { x: p.x, y: p.y + node.height - parent_margin }, graphics, "bottom");
                         }
                   }
             } else {

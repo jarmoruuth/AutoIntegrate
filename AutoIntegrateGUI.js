@@ -254,9 +254,9 @@ update_enhancements_target_image_window_list(current_item)
       this.util.stopTimer(start_timer, "Update enhancements target image window list");
 }
 
-close_undo_images()
+close_undo_images(at_exit = false)
 {
-      this.enhancements_gui.close_undo_images();
+      this.enhancements_gui.close_undo_images(at_exit);
 }
 
 forceNewHistogram(target_win)
@@ -619,8 +619,13 @@ Autorun(parent)
 
       if (substack_mode && this.global.lightFileNames) {
             console.writeln("AutoRun substack size " + substack_size);
-            for (var i = 0; i < this.global.lightFileNames.length; i += substack_size) {
-                  substack_files[substack_files.length] = this.global.lightFileNames.slice(i, i + substack_size);
+            // Use integer limits so that each file is in exactly one substack
+            for (var i = 0; i < this.par.substack_count.val; i++) {
+                  var substack_start = Math.floor(i * this.global.lightFileNames.length / this.par.substack_count.val);
+                  var substack_end = Math.floor((i + 1) * this.global.lightFileNames.length / this.par.substack_count.val);
+                  if (substack_end > substack_start) {
+                        substack_files[substack_files.length] = this.global.lightFileNames.slice(substack_start, substack_end);
+                  }
             }
             this.par.integrate_only.val = true;
       }
@@ -2244,6 +2249,7 @@ setReferenceImageInTreeBox(parent, node, reference_image, filename_postfix, filt
 guiImageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurementFileNames, sort_order = null)
 {
       console.writeln("guiImageAnalysisMeasure: fileNames.length " +  fileNames.length +", saved_measurements.length " + (this.global.saved_measurements ? this.global.saved_measurements.length : 0));
+      var use_partial_measurements = false;
       if (this.global.saved_measurements && fileNames.length != this.global.saved_measurements.length) {
             console.writeln("guiImageAnalysisMeasure: fileNames.length != saved_measurements.length, need to measure all files");
             if (this.okToMeasureAllFiles(fileNames.length, this.global.saved_measurements.length)) {
@@ -2251,16 +2257,24 @@ guiImageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurem
                   console.writeln("guiImageAnalysisMeasure: clearing old measurements");
                   this.global.saved_measurements = null;
                   this.global.saved_measurements_sorted = null;
+            } else {
+                  // User wants to keep measurements that do not cover all files, for example
+                  // measurements from fast ImageAnalysis
+                  use_partial_measurements = fileNames.length > this.global.saved_measurements.length;
             }
       }
       // Disable fast ImageAnalysis while running this function to get measurements from all files
+      // and to filter outliers
       var saved_fastintegration_fast_imageanalysis = this.par.fastintegration_fast_imageanalysis.val;
+      if (!use_partial_measurements) {
+            this.par.fastintegration_fast_imageanalysis.val = false;
+      }
 
-      var ret = this.engine.imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurementFileNames, sort_order);
-
-      this.par.fastintegration_fast_imageanalysis.val = saved_fastintegration_fast_imageanalysis;
-
-      return ret;
+      try {
+            return this.engine.imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurementFileNames, sort_order);
+      } finally {
+            this.par.fastintegration_fast_imageanalysis.val = saved_fastintegration_fast_imageanalysis;
+      }
 }
 
 // 1. Find image with biggest ssweight in treebox and update it in 
@@ -6748,17 +6762,17 @@ AutoIntegrateDialog()
       var filterLimitHelpToolTips= "<p>Choose filter measure and value. FWHM and Eccentricity are filtered for too high values (min), and all others are filtered for too low values (max).</p>" +
                                    "<p>Limit value zero (0.0000) means that there is no filtering.</p>";
       this.filterLimit1Label = this.guitools.newLabel(this, "Filter 1", filterLimitHelpToolTips);
-      this.filterLimit1ComboBox = this.guitools.newComboBox(this, this.par.filter_limit1_type, this.filter_limit_values, filterLimitHelpToolTips);
-      this.filterLimit1Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit1_val, 0, 999999, filterLimitHelpToolTips, 4);
+      this.filterLimit1ComboBox = this.guitools.newComboBox(this, this.par.filter_limit1_type, this.filter_limit_values, filterLimitHelpToolTips, this.setFilteringChanged);
+      this.filterLimit1Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit1_val, 0, 999999, filterLimitHelpToolTips, 4, this.setFilteringChanged);
       this.filterLimit2Label = this.guitools.newLabel(this, "Filter 2", filterLimitHelpToolTips);
-      this.filterLimit2ComboBox = this.guitools.newComboBox(this, this.par.filter_limit2_type, this.filter_limit_values, filterLimitHelpToolTips);
-      this.filterLimit2Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit2_val, 0, 999999, filterLimitHelpToolTips, 4);
+      this.filterLimit2ComboBox = this.guitools.newComboBox(this, this.par.filter_limit2_type, this.filter_limit_values, filterLimitHelpToolTips, this.setFilteringChanged);
+      this.filterLimit2Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit2_val, 0, 999999, filterLimitHelpToolTips, 4, this.setFilteringChanged);
       this.filterLimit3Label = this.guitools.newLabel(this, "Filter 3", filterLimitHelpToolTips);
-      this.filterLimit3ComboBox = this.guitools.newComboBox(this, this.par.filter_limit3_type, this.filter_limit_values, filterLimitHelpToolTips);
-      this.filterLimit3Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit3_val, 0, 999999, filterLimitHelpToolTips, 4);
+      this.filterLimit3ComboBox = this.guitools.newComboBox(this, this.par.filter_limit3_type, this.filter_limit_values, filterLimitHelpToolTips, this.setFilteringChanged);
+      this.filterLimit3Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit3_val, 0, 999999, filterLimitHelpToolTips, 4, this.setFilteringChanged);
       this.filterLimit4Label = this.guitools.newLabel(this, "Filter 4", filterLimitHelpToolTips);
-      this.filterLimit4ComboBox = this.guitools.newComboBox(this, this.par.filter_limit4_type, this.filter_limit_values, filterLimitHelpToolTips);
-      this.filterLimit4Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit4_val, 0, 999999, filterLimitHelpToolTips, 4);
+      this.filterLimit4ComboBox = this.guitools.newComboBox(this, this.par.filter_limit4_type, this.filter_limit_values, filterLimitHelpToolTips, this.setFilteringChanged);
+      this.filterLimit4Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit4_val, 0, 999999, filterLimitHelpToolTips, 4, this.setFilteringChanged);
 
       this.metricsVisualizerFiltersButton = new PushButton( this );
       this.metricsVisualizerFiltersButton.icon = this.scaledResource(":/icons/chart.png");
@@ -7884,7 +7898,7 @@ AutoIntegrateDialog()
             this.newFlowchartButton = new PushButton( this );
             this.newFlowchartButton.text = "New Flowchart";
             this.newFlowchartButton.toolTip = "<p>Create a new AutoIntegrate workflow flowchart using the current settings.</p>" +
-                                          "<p>A partially simulated minimal workflow is run to generate the flowchart information.</p>";
+                                          "<p>A partially simulated minimal workflow is run to generate the flowchart information.</p>" +
                                           "<p>To run the simulated workflow all relevant files must be loaded to the Files tab.</p>" + 
                                           flowchartToolTip;
             this.newFlowchartButton.onClick = () =>
