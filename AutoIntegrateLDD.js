@@ -319,29 +319,20 @@ IterativeStatistics( image, rectangle, rejectionLimit )
     // pixels are already rejected in the first iteration.
     let currentHighRejectionLimit = 0.99;
     let j = 0;
-    /* Construct the statistics object to rectangle statistics.
-       This function is called for every line in the image and the loop below
-       is run at least ten times for every line. ImageStatistics is not a
-       JavaScript object and creating that many of them is very slow to clean
-       up so we create the object only once and reuse it. Only the high
-       rejection limit is updated at the end of every iteration.
-     */
-    if ( this.iterativeRectangleStatistics == undefined )
-        this.iterativeRectangleStatistics = new ImageStatistics;
-    let irs = this.iterativeRectangleStatistics;
-    irs.medianEnabled = true;
-    irs.lowRejectionEnabled = false;
-    irs.highRejectionEnabled = true;
+    // Use range clipping of the image to reject the high end, same as
+    // in PixInsight LinearEngineBase.js. ImageStatistics is deprecated.
+    image.lowRangeClippingEnabled = false;
+    image.highRangeClippingEnabled = true;
     while ( formerHighRejectionLimit / currentHighRejectionLimit > 1.001 || j < 10 )
     {
-        irs.rejectionHigh = currentHighRejectionLimit;
-        irs.generate( image );
-        statistics.median = irs.median;
-        statistics.MAD = irs.mad;
+        image.rangeClipHigh = currentHighRejectionLimit;
+        statistics.median = image.median();
+        statistics.MAD = image.MAD( statistics.median );
         formerHighRejectionLimit = currentHighRejectionLimit;
-        currentHighRejectionLimit = parseFloat( statistics.median + ( irs.mad * 1.4826 * rejectionLimit ) );
+        currentHighRejectionLimit = parseFloat( statistics.median + ( statistics.MAD * 1.4826 * rejectionLimit ) );
         ++j;
     }
+    image.highRangeClippingEnabled = false;
     image.resetSelections();
 
     return statistics;
