@@ -16256,12 +16256,13 @@ find_left_right(image,row)
                   cnt = 0;
             }
             if (cnt > this.par.crop_tolerance.val) {
-                  console.writeln("find left: over tolerance value ", this.par.crop_tolerance.val, " crop edge at col ", col_left, " (", col_left, " pixels from left)");
                   col_left = col+1;
+                  console.writeln("find left: over tolerance value ", this.par.crop_tolerance.val, " crop edge at col ", col_left, " (", col_left, " pixels from left)");
                   break;
             }
       }
       let col_right = image.width-1;
+      cnt = 0;
       for (let col=col_mid; col<image.width; col++) {
             let p= image.sample(col, row);
             if (!this.pointIsValidCrop(p)) {
@@ -16300,7 +16301,7 @@ findMaximalBoundingBox(lowClipImage)
             row_mid = Math.floor(lowClipImage.height / 2) - 10;
             p = lowClipImage.sample(col_mid, row_mid);
       }
-      if (p > this.par.crop_rejection_low_limit.val) {
+      if (!this.pointIsValidCrop(p)) {
             // Could also accept a % of rejection
             return { box: null, crop_errors: "Middle pixel not valid in integration of lowest value for Crop, possibly not enough overlap" };
       }
@@ -16369,8 +16370,9 @@ findBounding_box(lowClipImageWindow)
 
       let res = this.findMaximalBoundingBox(image);
       let box = res.box;
+      let full_box = [0, image.width-1, 0, image.height-1];
       if (box == null) {
-            return { success: false, box: [0, image.width-1, 0, image.height-1], crop_errors: res.crop_errors };
+            return { success: false, box: full_box, crop_errors: res.crop_errors };
       }
       let [top_row,bottom_row,left_col,right_col] = box;
 
@@ -16417,6 +16419,7 @@ findBounding_box(lowClipImageWindow)
                                     }
                               }
                         }
+                        break;
 
                   case (1):
                         {
@@ -16433,6 +16436,7 @@ findBounding_box(lowClipImageWindow)
                                     }
                               }
                         }
+                        break;
 
                   case (2):
                         {
@@ -16450,6 +16454,7 @@ findBounding_box(lowClipImageWindow)
                                     }
                               }
                         }
+                        break;
 
                   case (3):
                         {
@@ -16467,7 +16472,13 @@ findBounding_box(lowClipImageWindow)
                                     }
                               }
                         }
+                        break;
              } // switch
+
+            if (left_col >= right_col || top_row >= bottom_row) {
+                  // Borders moved past each other
+                  return { success: false, box: full_box, crop_errors: "Crop failed, no valid area found for crop." };
+            }
 
             corner ++;
             // Check end of cycle
@@ -16498,6 +16509,10 @@ findBounding_box(lowClipImageWindow)
                   crop_errors = "Crop failed, borders too wiggly for crop after " + number_cycle + " cycles."; 
                   crop_success = false;
                   break;
+            }
+            if (left_col >= right_col || top_row >= bottom_row) {
+                  // Borders moved past each other
+                  return { success: false, box: full_box, crop_errors: "Crop failed, no valid area found for crop." };
             }
 
             let all_valid = true;
@@ -16828,7 +16843,7 @@ createCropInformationEx()
                   this.util.closeOneWindow(lowClipImageWindow);
             }
 
-            this.crop_truncate_amount = res.truncate_amount;
+            this.crop_truncate_amount = res.success ? res.truncate_amount : null;    // null, no cropping
             this.crop_lowClipImageName = integratedImageName; // crop info is saved to integrated image
 
       } else {
@@ -16872,7 +16887,7 @@ createCropInformationEx()
             // Rename copy to original name
             lowClipImageWindowCopy.mainView.id = lowClipImageName;
 
-            this.crop_truncate_amount = res.truncate_amount;
+            this.crop_truncate_amount = res.success ? res.truncate_amount : null;    // null, no cropping
             this.crop_lowClipImageName = lowClipImageName;       // save the name for saving to disk
       }
       // Autostretch for the convenience of the user
@@ -16927,7 +16942,7 @@ findCropInformationAutoContinue()
       }
       this.crop_lowClipImageName = lowClipImageName;       // save the name for minimizing
       var res = this.calculate_crop_amount(lowClipImageName, lowClipImageName, true);
-      this.crop_truncate_amount = res.truncate_amount;
+      this.crop_truncate_amount = res.success ? res.truncate_amount : null;    // null, no cropping
       if (res.success) {
             this.util.addWarningStatus(res.crop_errors);
       } else {
