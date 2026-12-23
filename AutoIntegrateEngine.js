@@ -1246,6 +1246,11 @@ checkOptions()
             // SPCC may be used, check the value here so we do not fail after a long processing
             this.getSPCCLimitMagnitude();
       }
+      if (this.isSPCCPossible() || this.par.solve_image.val || this.par.use_multiscalegradientcorrection.val) {
+            // Image may be solved, check also these values here
+            this.imageSolver.getUserFocalLength();
+            this.imageSolver.getUserPixelSize();
+      }
 }
 
 // Return true if SPCC is selected or it may be selected by Auto SPCC
@@ -17845,6 +17850,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
        this.medianFWHM = null;
        this.linear_fit_rerefence_id = null;
        this.imageSolver.solved_imageId = null;
+       this.imageSolver.current_telescope_name = "";
 
        this.check_available_processes();
  
@@ -18569,6 +18575,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
        }
 
        this.imageSolver.solved_imageId = null;
+       this.imageSolver.current_telescope_name = "";
        this.clearAutoSelected(this.par.use_spcc);
        this.clearAutoSelected(this.par.use_drizzle);
 

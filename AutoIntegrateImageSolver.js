@@ -86,6 +86,8 @@ find_pixel_size()
       return 0;
 }
 
+// Set telescope name from the image. If the image has no telescope name then
+// the name found from the light files of the current run is kept.
 findCurrentTelescope(imgWin)
 {
       // Read imgWin.keywords only once, it is expensive with a large
@@ -94,8 +96,11 @@ findCurrentTelescope(imgWin)
       for (var i = 0; i < keywords.length; i++) {
             switch (keywords[i].name) {
                   case "TELESCOP":
-                        this.current_telescope_name = keywords[i].strippedValue.trim();
-                        console.writeln("TELESCOP=" +  this.current_telescope_name);
+                        var value = keywords[i].strippedValue.trim();
+                        console.writeln("TELESCOP=" + value);
+                        if (value != "") {
+                              this.current_telescope_name = value;
+                        }
                         return;
                   default:
                         break;
@@ -114,7 +119,7 @@ findBinning(imgWin)
                         var value = keywords[i].strippedValue.trim();
                         console.writeln("XBINNING=" + value);
                         var binning = parseInt(value);
-                        return binning;
+                        return binning > 0 ? binning : 1;       // 1 also if value is not a number
                   default:
                         break;
             }
@@ -217,6 +222,32 @@ copySolutionFromSolvedImage(imgWin)
       return true;
 }
 
+// Get a user given number option, or null if the option is empty. An invalid value is
+// a fatal error. Number does not accept extra characters like parseFloat, for example
+// decimal comma in 3,76.
+getNumberOption(param, name)
+{
+      var txt = String(param.val).trim();
+      if (txt == '') {
+            return null;
+      }
+      var value = Number(txt);
+      if (!isFinite(value) || value <= 0) {
+            this.util.throwFatalError("Invalid " + name + " '" + txt + "', it must be empty or a positive number like 3.76");
+      }
+      return value;
+}
+
+getUserFocalLength()
+{
+      return this.getNumberOption(this.par.target_focal, "focal length");
+}
+
+getUserPixelSize()
+{
+      return this.getNumberOption(this.par.target_pixel_size, "pixel size");
+}
+
 runImageSolverEx(id, use_defaults, xpixsz_multiplier)
 {
       console.writeln("runImageSolverEx: image " + id + ", use default info " + use_defaults);
@@ -243,6 +274,9 @@ runImageSolverEx(id, use_defaults, xpixsz_multiplier)
 
       this.util.addProcessingStepAndStatusInfo("ImageSolver on image " + imgWin.mainView.id);
 
+      var user_focal = this.getUserFocalLength();           // null if not given
+      var user_pixel_size = this.getUserPixelSize();        // null if not given
+
       var succ = false;
       var solver = null;
       var processing_state = this.global.is_processing;
@@ -259,11 +293,7 @@ runImageSolverEx(id, use_defaults, xpixsz_multiplier)
                                           && solver.astrometricIndexFilePath().length > 0;
             console.writeln("Blind solver available: " + this.blind_solver_available);
 
-            if (!this.current_telescope_name || this.current_telescope_name == "") {
-                  this.findCurrentTelescope(imgWin);
-            } else {
-                  console.writeln("Using current telescope " + this.current_telescope_name);
-            }
+            this.findCurrentTelescope(imgWin);
 
             /*
              * Initialize solver.metadata values with the current image metadata.
@@ -308,8 +338,8 @@ runImageSolverEx(id, use_defaults, xpixsz_multiplier)
                   console.writeln("Using image metadata coordinates RA DEC: " + solver.metadata.ra + " " + solver.metadata.dec);
             }
             var metadata_changed = false;
-            if (this.par.target_focal.val != '') {
-                  var focal_len = parseFloat(this.par.target_focal.val);
+            if (user_focal != null) {
+                  var focal_len = user_focal;
                   console.writeln("Using user given focal length: " + focal_len);
                   solver.metadata.focal = focal_len;
                   metadata_changed = true;
@@ -326,8 +356,8 @@ runImageSolverEx(id, use_defaults, xpixsz_multiplier)
             if (focal_len == 0) {
                   console.writeln("Using image metadata focal length: " + solver.metadata.focal);
             }
-            if (this.par.target_pixel_size.val != '') {
-                  var pixel_size = parseFloat(this.par.target_pixel_size.val);
+            if (user_pixel_size != null) {
+                  var pixel_size = user_pixel_size;
                   console.writeln("Using user given pixel size: " + pixel_size);
                   solver.metadata.xpixsz = pixel_size;
                   metadata_changed = true;
@@ -345,7 +375,8 @@ runImageSolverEx(id, use_defaults, xpixsz_multiplier)
                   console.writeln("Using image metadata pixel size: " + solver.metadata.xpixsz);
                   pixel_size = solver.metadata.xpixsz;
             }
-            if (pixel_size != 0) {
+            // Pixel size can be null, undefined or NaN if it is missing from the image metadata
+            if (pixel_size > 0) {
                   if (this.par.target_binning.val != 'None') {
                         if (this.par.target_binning.val == 'Auto') {
                               if (!use_defaults) {
@@ -381,12 +412,14 @@ runImageSolverEx(id, use_defaults, xpixsz_multiplier)
                         metadata_changed = true;
                   }
             }
-            if (xpixsz_multiplier != 1) {
+            if (xpixsz_multiplier != 1 && !(solver.metadata.xpixsz > 0)) {
+                  console.writeln("Pixel size is not known, multiplier " + xpixsz_multiplier + " is not used");
+            } else if (xpixsz_multiplier != 1) {
                   solver.metadata.xpixsz = solver.metadata.xpixsz * xpixsz_multiplier;
                   console.writeln("Using adjusted pixel size: " + solver.metadata.xpixsz + " (multiplier " + xpixsz_multiplier + ")");
                   metadata_changed = true;
             }
-            if (this.par.target_focal.val != '' && this.par.target_pixel_size.val != '') {
+            if (user_focal != null && user_pixel_size != null) {
                   solver.userSeed.scale = true;           // trusted by the blind solver
             }
             if (solver.metadata.xpixsz && solver.metadata.focal && metadata_changed) {
