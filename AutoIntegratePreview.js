@@ -192,7 +192,15 @@ class AutoIntegratePreviewControl extends Frame
             }
             if (this.saveNonclippedBitmap) {
                   console.writeln("showNonclippedImage");
-                  this.UpdateImageBitmap(this.saveNonclippedBitmap, this.image_name_Label.text);
+                  // Clear the saved bitmap reference first, otherwise the bitmap would be
+                  // cleared as an old saved bitmap when it is set as the current bitmap.
+                  let nonclippedBitmap = this.saveNonclippedBitmap;
+                  this.saveNonclippedBitmap = null;
+                  this.UpdateImageBitmap(nonclippedBitmap, this.image_name_Label.text, this.fitWithoutZoomIn);
+                  return;
+            }
+            if (!this.bitmap) {
+                  console.noteln("No image to show");
                   return;
             }
 
@@ -247,7 +255,7 @@ class AutoIntegratePreviewControl extends Frame
             var saveNonclippedBitmap = this.bitmap;
             this.bitmap = null;
 
-            this.UpdateImageBitmap(imgWin.mainView.image.render(), this.image_name_Label.text);
+            this.UpdateImageBitmap(imgWin.mainView.image.render(), this.image_name_Label.text, this.fitWithoutZoomIn);
 
             imgWin.forceClose();
 
@@ -444,6 +452,10 @@ class AutoIntegratePreviewControl extends Frame
             this.maxPreview_Button.toolTip = "Open a new dialog to view the image in (almost) full screen size.";
             this.maxPreview_Button.onClick = () =>
             {
+                  if (!this.bitmap) {
+                        console.noteln("No image to show");
+                        return;
+                  }
                   let image = this.util.createImageFromBitmap(this.bitmap);
                   let maxPreviewDialog = new AutoIntegrateMaxPreviewDialog(this.engine, this.util, this.global, image, this.image_name_Label.text);
                   maxPreviewDialog.execute();
