@@ -101,7 +101,8 @@ enhancementsNormalizeImage(imgWin)
 
       if (this.par.enhancements_normalize_channels_mask.val) {
             this.util.closeOneWindowById("AutoNormalizeMask");
-            this.engine.setNewMaskWindow(this.engine.newMaskWindow(imgWin, "AutoNormalizeMask", false, true));
+            // Use a separate mask, engine.mask_win may be needed by later enhancements
+            var normalizeMaskWin = this.engine.newMaskWindow(imgWin, "AutoNormalizeMask", false, true);
       }
 
       console.writeln("Expressions " + expressions[0] + ", " + expressions[1] + ", " + expressions[2]);
@@ -124,7 +125,7 @@ enhancementsNormalizeImage(imgWin)
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
 
       if (this.par.enhancements_normalize_channels_mask.val) {
-            this.engine.setMaskChecked(imgWin, this.engine.mask_win);
+            this.engine.setMaskChecked(imgWin, normalizeMaskWin);
             /* Normalize only light parts of the image. */
             imgWin.maskInverted = false;
       }
@@ -133,7 +134,7 @@ enhancementsNormalizeImage(imgWin)
 
       if (this.par.enhancements_normalize_channels_mask.val) {
             imgWin.removeMask();
-            this.util.closeOneWindow(this.engine.mask_win);
+            this.util.closeOneWindow(normalizeMaskWin);
       }
       imgWin.mainView.endProcess();
 
@@ -277,14 +278,16 @@ enhancementsRemoveMagentaColor(targetWin)
  * SCNR to remove the now green cast on stars and then inverting back.
  * If we are not removing all green case we use mask to protect
  * other areas than stars.
+ *
+ * Parameter all_green_removed tells if all green was removed from the image.
  */
-enhancementsFixNarrowbandStarColor(targetWin)
+enhancementsFixNarrowbandStarColor(targetWin, all_green_removed)
 {
       var use_mask;
 
       if (this.par.skip_star_fix_mask.val || this.global.get_flowchart_data) {
             use_mask = false;
-      } else if (!this.par.run_narrowband_SCNR.val || this.par.leave_some_green.val) {
+      } else if (!all_green_removed) {
             // If we do not remove all green we use mask protect
             // other than stars.
             use_mask = true;
@@ -520,7 +523,7 @@ enhancementsAdjustChannels(imgWin)
 // PixelMath expressions for adjust channels, one expression for all channels or one per RGB channel
 enhancementsAdjustChannelsExpressions()
 {
-      if (this.par.enhancements_adjust_channels_only_k.val || (this.par.enhancements_adjust_G.val == 0 && this.par.enhancements_adjust_B.val == 0)) {
+      if (this.par.enhancements_adjust_channels_only_k.val) {
             return [ "$T * " + this.par.enhancements_adjust_R.val ];
       } else {
             return [ "$T[0] * " + this.par.enhancements_adjust_R.val,
@@ -657,7 +660,7 @@ enhancementsLocalHistogramEqualization(imgWin, maskWin)
       
       P.executeOn(imgWin.mainView, false);
 
-      if (this.par.enhancements_LHE_adjusttype.val != 'All') {
+      if (adjusttype != 'All') {
             imgWin.removeMask();
       }
 
@@ -1828,6 +1831,11 @@ enhancementsProcessing(parent, id, apply_directly)
       var enhancements_image_id = id;
       var enhancements_stars_image_id = null;
       var enhancements_starless_image_id = null;
+
+      // Save options that are checked also in later steps, enhancementsOptionCompleted may reset them
+      var stars_removed = this.par.enhancements_remove_stars.val;
+      var all_green_removed = this.par.run_narrowband_SCNR.val && !this.par.leave_some_green.val;
+
       var need_L_mask = this.par.enhancements_darker_background.val || 
                         this.par.enhancements_darker_highlights.val ||
                         this.par.enhancements_ET.val || 
@@ -1909,7 +1917,7 @@ enhancementsProcessing(parent, id, apply_directly)
                   this.enhancementsOptionCompleted(this.par.remove_magenta_color);
             }
             if (this.par.fix_narrowband_star_color.val) {
-                  this.enhancementsFixNarrowbandStarColor(enhancementsWin);
+                  this.enhancementsFixNarrowbandStarColor(enhancementsWin, all_green_removed);
                   this.enhancementsOptionCompleted(this.par.fix_narrowband_star_color);
             }
       }
@@ -2071,7 +2079,7 @@ enhancementsProcessing(parent, id, apply_directly)
             this.enhancementsOptionCompleted(this.par.enhancements_clarity);
       }
       if (this.par.enhancements_smaller_stars.val) {
-            if (this.par.enhancements_remove_stars.val) {
+            if (stars_removed) {
                   this.enhancementsSmallerStars(ImageWindow.windowById(enhancements_stars_image_id), true);
             } else {
                   this.enhancementsSmallerStars(enhancementsWin, false);
@@ -2080,7 +2088,7 @@ enhancementsProcessing(parent, id, apply_directly)
       }
       if (this.par.enhancements_star_noise_reduction.val) {
             this.addEnhancementsStep("Star noise reduction");
-            if (this.par.enhancements_remove_stars.val) {
+            if (stars_removed) {
                   this.engine.starReduceNoise(ImageWindow.windowById(enhancements_stars_image_id));
             } else {
                   this.engine.starReduceNoise(enhancementsWin);
@@ -2131,7 +2139,7 @@ enhancementsProcessing(parent, id, apply_directly)
             this.engine.saveEnhancementsHistoryToImage(this.engine.final_win);
             this.engine.setFinalImageKeyword(this.engine.final_win);
             this.engine.saveProcessedWindow(enhancements_image_id); /* Enhancements window */
-            if (this.par.enhancements_remove_stars.val) {
+            if (stars_removed) {
                   this.engine.saveProcessedWindow(enhancements_starless_image_id);      /* Enhancements starless window */
                   this.engine.saveProcessedWindow(enhancements_stars_image_id);         /* Enhancements stars window */
             }
@@ -2148,6 +2156,17 @@ enhancementsProcessing(parent, id, apply_directly)
  * 
  */
 enhancementsProcessingEngine(parent, enhancements_target_image, enhancements_narrowband)
+{
+       try {
+             this.enhancementsProcessingEngineEx(parent, enhancements_target_image, enhancements_narrowband);
+       } finally {
+             // Clear state also after an error, otherwise live preview and new runs are blocked
+             this.global.creating_mask = false;
+             this.global.is_processing = this.global.processing_state.none;
+       }
+}
+
+enhancementsProcessingEngineEx(parent, enhancements_target_image, enhancements_narrowband)
 {
        this.engine.get_local_copies_of_parameters();
 

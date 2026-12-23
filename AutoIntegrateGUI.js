@@ -7674,6 +7674,7 @@ AutoIntegrateDialog()
                   console.criticalln(err);
                   console.criticalln("Processing stopped!");
                   this.engine.writeProcessingStepsAndEndLog(null, true, this.ppar.win_prefix + "AutoRGBHa", true);
+                  this.global.is_processing = this.global.processing_state.none;
                   this.util.setDefaultDirs();
             }
       };   

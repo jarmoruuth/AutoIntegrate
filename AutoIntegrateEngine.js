@@ -1746,7 +1746,9 @@ setNewMaskWindow(maskWin)
       if (this.mask_win == maskWin) {
             return;
       }
-      if (this.mask_win != null && !this.mask_win.isClosed && this.mask_win.mainView != null) {
+      if (this.mask_win != null && !this.mask_win.isClosed && this.mask_win.mainView != null
+          && this.mask_win.mainView.id != 'range_mask')      // range_mask is created by the user, do not close it
+      {
             if (this.global.debug) console.writeln("setNewMaskWindow: close old mask");
             this.util.closeOneWindow(this.mask_win);
       }
