@@ -1242,11 +1242,35 @@ checkOptions()
       if (this.par.local_normalization.val && this.par.use_fastintegration.val) {
             this.util.throwFatalError("Local normalization and fast integration cannot be used together.");
       }
-      if (!this.par.skip_color_calibration.val && !this.par.monochrome_image.val
-          && (this.par.use_spcc.val || (this.par.auto_spcc.val && !this.autoOptionsDisabledInTestMode())))
-      {
+      if (this.isSPCCPossible()) {
             // SPCC may be used, check the value here so we do not fail after a long processing
             this.getSPCCLimitMagnitude();
+      }
+}
+
+// Return true if SPCC is selected or it may be selected by Auto SPCC
+isSPCCPossible()
+{
+      return !this.par.skip_color_calibration.val && !this.par.monochrome_image.val
+             && (this.par.use_spcc.val || (this.par.auto_spcc.val && !this.autoOptionsDisabledInTestMode()));
+}
+
+// Warn if light files are mono RGB files but SPCC filter set is for color/OSC cameras.
+// Filter set may be left from earlier processing. Filter curves are used by SPCC, and by
+// SpectrophotometricFluxCalibration that is run with MultiscaleGradientCorrection.
+checkSPCCFilterSet(filtered_lights)
+{
+      if (this.global.get_flowchart_data || !filtered_lights.rgb || filtered_lights.color_files) {
+            return;
+      }
+      if (!this.isSPCCPossible() && !this.par.use_multiscalegradientcorrection.val) {
+            return;
+      }
+      // Filter set is null with Auto
+      var filterSet = this.spccFilters.findByName(this.spccFilters.filterSets, this.par.spcc_filter_set.val);
+      if (filterSet != null && !filterSet.mono) {
+            this.util.addWarningStatus("SPCC filter set " + filterSet.name + " is for color cameras but light files are mono RGB files. " +
+                                       "Colors may be wrong. Set SPCC filter set to Auto or to a mono filter set.");
       }
 }
 
@@ -13573,6 +13597,7 @@ createChannelImages(parent, auto_continue)
                   if (filtered_lights.error_text != "") {
                         this.util.throwFatalError(filtered_lights.error_text);
                   }
+                  this.checkSPCCFilterSet(filtered_lights);
                   if (this.isCustomMapping(filtered_lights.narrowband)) {
                         // Do a check round in custom mapping to verify that all needed
                         // channels have files.
