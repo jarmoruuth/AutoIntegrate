@@ -2180,9 +2180,17 @@ createWindowFromBitmap(bitmap, id)
 
 getWindowBitmap(imgWin)
 {
-      var bmp = new Bitmap(imgWin.mainView.image.width, imgWin.mainView.image.height);
-      bmp.assign(imgWin.mainView.image.render());
-      return bmp;
+      // render returns a new bitmap, caller must clear it
+      return imgWin.mainView.image.render();
+}
+
+// Get window image as a bitmap scaled to the given size, caller must clear the bitmap
+getScaledWindowBitmap(imgWin, width, height)
+{
+      var bmp = this.getWindowBitmap(imgWin);
+      var scaled_bmp = bmp.scaledTo(width, height);
+      bmp.clear();
+      return scaled_bmp;
 }
 
 createWindowFromImage(image, name, allow_duplicate_name)
@@ -3812,6 +3820,7 @@ this.copyAstrometricSolutionFromFile = copyAstrometricSolutionFromFile;
 this.createImageFromBitmap = createImageFromBitmap;
 this.createWindowFromBitmap = createWindowFromBitmap;
 this.getWindowBitmap = getWindowBitmap;
+this.getScaledWindowBitmap = getScaledWindowBitmap;
 this.createWindowFromImage = createWindowFromImage;
 this.createEmptyBitmap = createEmptyBitmap;
 

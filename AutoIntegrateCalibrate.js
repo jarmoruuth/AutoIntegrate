@@ -98,10 +98,11 @@ runSuberBias(biasWin)
       var P = new Superbias;
 
       biasWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-
-      P.executeOn(biasWin.mainView, false);
-
-      biasWin.mainView.endProcess();
+      try {
+            P.executeOn(biasWin.mainView, false);
+      } finally {
+            biasWin.mainView.endProcess();
+      }
 
       var targetWindow = ImageWindow.activeWindow;
 

@@ -236,6 +236,10 @@ calculateAnchorAdaptive(image, weights) {
 
    // Sample pixels and calculate percentile
    var samples = this.samplePixels(luminanceImage, 0, maxSamples);
+   if (isColor) {
+      // Free the temporary image. With a mono image luminanceImage is the source image.
+      luminanceImage.free();
+   }
    var floor = this.percentile(samples, 0.5);
    
    return Math.max(0.0, floor - 0.00025);

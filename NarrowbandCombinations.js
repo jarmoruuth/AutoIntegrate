@@ -251,6 +251,9 @@ class AutoIntegrateNarrowbandCombinationsDialog extends Dialog {
         this.statusLabel.text = "Processing preview...";
         CoreApplication.processEvents();
 
+        var tempWindow = null;
+        var newPreviewImage = null;
+
         try {
             // Pick the first channel images as a model for preview size
             var firstImageId = this.selectedMappings[0][1];
@@ -258,7 +261,7 @@ class AutoIntegrateNarrowbandCombinationsDialog extends Dialog {
             var firstImgWin = this.util.findWindow(firstImageId);
 
             // Create a temporary color image for processing
-            var tempWindow = new ImageWindow(
+            tempWindow = new ImageWindow(
                                     firstImgWin.mainView.image.width,
                                     firstImgWin.mainView.image.height,
                                     3,
@@ -275,13 +278,22 @@ class AutoIntegrateNarrowbandCombinationsDialog extends Dialog {
             this.engine.enhancements.enhancementsProcessingEngine(this, tempWindow.mainView.id, true);
 
             // Copy result back to preview image
-            this.previewImage = new Image(tempWindow.mainView.image);
+            newPreviewImage = new Image(tempWindow.mainView.image);
 
             // make a stretched copy of the image
             this.engine.autoStretch(tempWindow);
-            this.autoSTFPreviewImage = new Image(tempWindow.mainView.image);
+            var newAutoSTFPreviewImage = new Image(tempWindow.mainView.image);
 
-            tempWindow.forceClose();
+            // Replace old images only when both new images are ready
+            if (this.previewImage != null) {
+                this.previewImage.free();
+            }
+            if (this.autoSTFPreviewImage != null) {
+                this.autoSTFPreviewImage.free();
+            }
+            this.previewImage = newPreviewImage;
+            this.autoSTFPreviewImage = newAutoSTFPreviewImage;
+            newPreviewImage = null;
 
             // Update preview
             if (this.autoSTF) {
@@ -296,6 +308,13 @@ class AutoIntegrateNarrowbandCombinationsDialog extends Dialog {
         } catch (error) {
             this.statusLabel.text = "Error during preview: " + error.message;
             console.criticalln("Preview Error: " + error.message);
+        } finally {
+            if (newPreviewImage != null) {
+                newPreviewImage.free();
+            }
+            if (tempWindow != null) {
+                tempWindow.forceClose();
+            }
         }
 
         this.previewButton.enabled = true;

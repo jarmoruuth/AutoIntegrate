@@ -209,7 +209,9 @@ drawPreview(control) {
 
    // console.writeln("Drawing preview...");
 
-   var bitmap = this.targetView.image.render().scaledTo(control.width, control.height);
+   var fullBitmap = this.targetView.image.render();
+   var bitmap = fullBitmap.scaledTo(control.width, control.height);
+   fullBitmap.clear();
    
    var g = new Graphics(bitmap);
    

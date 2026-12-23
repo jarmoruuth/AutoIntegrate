@@ -96,7 +96,7 @@ smoothHueWeight(h, centerHue, rangeSize, falloffSize) {
    return 0;
 }
 
-// Create color range mask based on hue/saturation/lightness
+// Create color range mask based on hue/saturation/lightness. Caller must free the returned image.
 createColorRangeMask(image, colorRange) {
    let width = image.width;
    let height = image.height;
@@ -116,6 +116,7 @@ createColorRangeMask(image, colorRange) {
    img.getSamples(R, new Rect(0, 0, width, height), 0);
    img.getSamples(G, new Rect(0, 0, width, height), 1);
    img.getSamples(B, new Rect(0, 0, width, height), 2);
+   img.free();
    
    let maskData = new Vector(width * height);
    
@@ -241,17 +242,26 @@ createColorRangeMask(image, colorRange) {
    
    // Create a temporary window for the mask - grayscale needs 1 channel, not 0
    let tempWin = new ImageWindow(width, height, 1, 32, true, false, "temp_mask");
-   let tempView = tempWin.mainView;
-   tempView.beginProcess();
-   tempView.image.apply(mask);
-   tempView.endProcess();
-   
-   // Apply convolution
-   P.executeOn(tempView);
-   
-   // Get the smoothed result
-   mask.apply(tempView.image);
-   tempWin.forceClose();
+   try {
+      let tempView = tempWin.mainView;
+      tempView.beginProcess();
+      try {
+         tempView.image.apply(mask);
+      } finally {
+         tempView.endProcess();
+      }
+      
+      // Apply convolution
+      P.executeOn(tempView);
+      
+      // Get the smoothed result
+      mask.apply(tempView.image);
+   } catch (err) {
+      mask.free();
+      throw err;
+   } finally {
+      tempWin.forceClose();
+   }
    
    return mask;
 }
@@ -278,6 +288,7 @@ applySelectiveColorAdjustment(image, colorRange, cmykAdjust, mode) {
    
    let maskData = new Vector(numPixels);
    mask.getSamples(maskData, new Rect(0, 0, width, height), 0);
+   mask.free();
    
    // Normalize adjustments to -1 to +1 range
    let cAdj = cmykAdjust[0] / 100;

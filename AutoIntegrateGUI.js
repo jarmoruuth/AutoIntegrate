@@ -1890,7 +1890,7 @@ createCombinedMosaicPreviewWin(imgWinArr)
                   for (var i = 0, x = 0; i < imgWinArr.length; i++) {
                         // console.writeln("createCombinedMosaicPreviewWin, i " + i + " x " + x);
                         var imgWin = imgWinArr[i];
-                        var bmp = this.getWindowBitmap(imgWin).scaledTo(width / 2, height / 2);
+                        var bmp = this.util.getScaledWindowBitmap(imgWin, width / 2, height / 2);
                         graphics.drawBitmap(x, height / 4, bmp);
                         x = width / 2;
                         bmp.clear();
@@ -1900,7 +1900,7 @@ createCombinedMosaicPreviewWin(imgWinArr)
                   for (var i = 0, y = 0; i < imgWinArr.length; i++) {
                         // console.writeln("createCombinedMosaicPreviewWin, i " + i + " y " + y);
                         var imgWin = imgWinArr[i];
-                        var bmp = this.getWindowBitmap(imgWin).scaledTo(width / 2, height / 2);
+                        var bmp = this.util.getScaledWindowBitmap(imgWin, width / 2, height / 2);
                         graphics.drawBitmap(width / 4, y, bmp);
                         y = height / 2;
                         bmp.clear();
@@ -1912,8 +1912,9 @@ createCombinedMosaicPreviewWin(imgWinArr)
             for (var i = 0, x = 0, y = 0; i < imgWinArr.length; i++) {
                   // console.writeln("createCombinedMosaicPreviewWin, i " + i + " x " + x + " y " + y);
                   var imgWin = imgWinArr[i];
-                  var bmp = this.getWindowBitmap(imgWin).scaledTo(width / 2, height / 2);
+                  var bmp = this.util.getScaledWindowBitmap(imgWin, width / 2, height / 2);
                   graphics.drawBitmap(x, y, bmp);
+                  bmp.clear();
                   if (x == 0) {
                         x = width / 2;
                   } else {
@@ -6372,7 +6373,7 @@ AutoIntegrateDialog()
       this.mlstarextractionOptionsSizer = this.guitools.newHorizontalSizer(2, true, [ this.mlstarextractionNoiseEdit, this.mlstarextractionHighPrecisionCheckBox,
                                                                                      this.mlstarextractionGPUSessionsLabel, this.mlstarextractionGPUSessionsSpinBox ]);
 
-      this.mlstarextractionModelInfoLabel = this.guitools.newLabel(this, "MLStarExtraction model file is set in the Tools / MLStarExtraction section.", "", true);
+      this.mlstarextractionModelInfoLabel = this.guitools.newLabel(this, "MLStarExtraction model file is set in the Tools / MLStarExtraction section or in the MLStarExtraction preferences.", "", true);
       this.mlstarextractionModelInfoSizer = this.guitools.newHorizontalSizer(2, true, [ this.mlstarextractionModelInfoLabel ]);
 
       this.MLStarExtractionSizer = new VerticalSizer;

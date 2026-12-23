@@ -287,7 +287,7 @@ add_undo_image(undo_image, histogramInfo, enhancements_info)
 {
       if (this.global.debug) console.writeln("add_undo_image");
       while (this.enhancements_gui_info.undo_images.length > this.enhancements_gui_info.undo_images_pos + 1) {
-            this.enhancements_gui_info.undo_images.pop();
+            this.enhancements_gui_info.undo_images.pop().image.free();
             console.writeln("Remove undo image " + this.enhancements_gui_info.undo_images.length);
       }
       this.enhancements_gui_info.undo_images_pos++;
@@ -440,18 +440,21 @@ save_as_undo()
       /* Save as 16 bit TIFF.
       */
       var copy_win = this.util.copyWindow(save_win, this.util.ensure_win_prefix(save_win.mainView.id + "_savetmp"));
-      if (copy_win.bitsPerSample != 16) {
-            console.writeln("saveFinalImageWindow:set bits to 16");
-            copy_win.setSampleFormat(16, false);
+      try {
+            if (copy_win.bitsPerSample != 16) {
+                  console.writeln("saveFinalImageWindow:set bits to 16");
+                  copy_win.setSampleFormat(16, false);
+            }
+            var filename = this.util.ensurePathEndSlash(save_dir) + save_id + ".tif";
+            console.noteln("Save " + this.global.enhancements_target_image_id + " as " + filename);
+            // Save image. No format options, no warning messages, 
+            // no strict mode, no overwrite checks.
+            if (!copy_win.saveAs(filename, false, false, false, false)) {
+                  this.util.throwFatalError("Failed to save image: " + filename);
+            }
+      } finally {
+            this.util.closeOneWindow(copy_win);
       }
-      var filename = this.util.ensurePathEndSlash(save_dir) + save_id + ".tif";
-      console.noteln("Save " + this.global.enhancements_target_image_id + " as " + filename);
-      // Save image. No format options, no warning messages, 
-      // no strict mode, no overwrite checks.
-      if (!copy_win.saveAs(filename, false, false, false, false)) {
-            this.util.throwFatalError("Failed to save image: " + filename);
-      }
-      this.util.closeOneWindow(copy_win);
 
       /* Save as XISF.
       */
@@ -884,6 +887,9 @@ close_undo_images(at_exit = false)
       this.livePreviewClearCache();
       if (this.enhancements_gui_info.undo_images.length > 0) {
             console.writeln("Close undo images");
+            for (var i = 0; i < this.enhancements_gui_info.undo_images.length; i++) {
+                  this.enhancements_gui_info.undo_images[i].image.free();
+            }
             this.enhancements_gui_info.undo_images = [];
             this.enhancements_gui_info.undo_images_pos = -1;
             if (!at_exit) {
@@ -1990,6 +1996,10 @@ enhancementsApplyButtonOnClick()
                                     apply_target_id, 
                                     { image: first_undo_image.image, keywords: first_undo_image.keywords, 
                                       histogramInfo: first_undo_image_histogramInfo, enhancements_info: [] });
+                        }
+                        if (this.enhancements_gui_info.undo_images.length == 0 && first_undo_image != null) {
+                              // Image was not added to the undo images
+                              first_undo_image.image.free();
                         }
                   }
                   this.util.runGarbageCollection();

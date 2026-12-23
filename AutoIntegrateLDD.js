@@ -56,6 +56,11 @@ class AutoIntegrateLDD extends Object
 constructor(util) {
     super();
     this.util = util;
+
+    // Working images and window of PartialLineDetection
+    this.SSImage = null;
+    this.clippingMask = null;
+    this.SSImageWindow = null;
 }
 
 /* Set an existing Rect to cover one line (column or row) in the image.
@@ -84,10 +89,26 @@ LDDEngine( win, detectColumns, detectPartialLines,
     layersToRemove, rejectionLimit, imageShift,
     detectionThreshold, partialLineDetectionThreshold )
 {
-    let detectedLines = {};
-
     console.writeln("LDDEngine");
     let WI = this.DefineWindowsAndImages( win, detectPartialLines );
+
+    try
+    {
+        return this.DetectLines( WI, detectColumns, detectPartialLines,
+                    layersToRemove, rejectionLimit, imageShift,
+                    detectionThreshold, partialLineDetectionThreshold );
+    }
+    finally
+    {
+        this.FreeWindowsAndImages( WI );
+    }
+}
+
+DetectLines( WI, detectColumns, detectPartialLines,
+    layersToRemove, rejectionLimit, imageShift,
+    detectionThreshold, partialLineDetectionThreshold )
+{
+    let detectedLines = {};
 
     // Generate the small-scale image by subtracting
     // the large-scale components of the image.
@@ -181,18 +202,32 @@ LDDEngine( win, detectColumns, detectPartialLines,
     WI.lineDetectionWindow.mainView.image.apply( WI.lineDetectionImage );
     WI.lineDetectionWindow.mainView.endProcess();
 
-    // Free memory space taken by working images.
+    return detectedLines;
+}
+
+/* Free memory space taken by working images and close working windows.
+   Called also after an error.
+ */
+FreeWindowsAndImages( WI )
+{
     WI.referenceImage.free();
     WI.referenceSSImage.free();
     WI.lineModelImage.free();
     WI.lineDetectionImage.free();
-    if ( detectPartialLines )
+    if ( WI.referenceImageCopy )
         WI.referenceImageCopy.free();
-    this.util.closeOneWindowById(WI.lineModelWindow.mainView.id);
-    this.util.closeOneWindowById(WI.lineDetectionWindow.mainView.id);
-    this.util.closeOneWindowById("partial_line_detection");
+    this.util.closeOneWindow( WI.lineModelWindow );
+    this.util.closeOneWindow( WI.lineDetectionWindow );
 
-    return detectedLines;
+    // These are created in PartialLineDetection
+    if ( this.SSImage != null )
+        this.SSImage.free();
+    if ( this.clippingMask != null )
+        this.clippingMask.free();
+    this.util.closeOneWindow( this.SSImageWindow );
+    this.SSImage = null;
+    this.clippingMask = null;
+    this.SSImageWindow = null;
 }
 
 // ----------------------------------------------------------------------------
@@ -382,15 +417,15 @@ PartialLineDetection( detectColumns, image, layersToRemove, imageShift, threshol
     // This way, the bright structures are white and the rest
     // of the image is pure black. We'll use this image
     // at the end of the processing.
-    let clippingMask = new Image( image.width,
+    this.clippingMask = new Image( image.width,
                             image.height,
                             image.numberOfChannels,
                             image.colorSpace,
                             image.bitsPerSample,
                             PixelSampleType.Float );
 
-    clippingMask.apply( this.SSImage );
-    clippingMask.binarize( clippingMask.MAD() * 5 );
+    this.clippingMask.apply( this.SSImage );
+    this.clippingMask.binarize( this.clippingMask.MAD() * 5 );
 
     // Apply a morphological transformation process
     // to the small-scale component image.
@@ -498,7 +533,7 @@ PartialLineDetection( detectColumns, image, layersToRemove, imageShift, threshol
     // Now, we subtract the binarized the clipping mask from this processed
     // small-scale component image. This removes the surviving linear structures
     // coming from bright objects in the image.
-    this.SSImage.apply( clippingMask, ImageOp.Sub );
+    this.SSImage.apply( this.clippingMask, ImageOp.Sub );
     this.SSImage.truncate( 0, 1 );
 
     // We apply a closure operation with the same structuring element.

@@ -49,10 +49,11 @@ enhancementsRescaleImage(imgWin)
       P.newImageColorSpace = PixelMath.RGB;
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-
-      P.executeOn(imgWin.mainView);
-
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       this.engine.engine_end_process(node);
 }
@@ -123,20 +124,21 @@ enhancementsNormalizeImage(imgWin)
       }
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+      try {
+            if (this.par.enhancements_normalize_channels_mask.val) {
+                  this.engine.setMaskChecked(imgWin, normalizeMaskWin);
+                  /* Normalize only light parts of the image. */
+                  imgWin.maskInverted = false;
+            }
 
-      if (this.par.enhancements_normalize_channels_mask.val) {
-            this.engine.setMaskChecked(imgWin, normalizeMaskWin);
-            /* Normalize only light parts of the image. */
-            imgWin.maskInverted = false;
+            P.executeOn(imgWin.mainView);
+      } finally {
+            if (this.par.enhancements_normalize_channels_mask.val) {
+                  imgWin.removeMask();
+                  this.util.closeOneWindow(normalizeMaskWin);
+            }
+            imgWin.mainView.endProcess();
       }
-
-      P.executeOn(imgWin.mainView);
-
-      if (this.par.enhancements_normalize_channels_mask.val) {
-            imgWin.removeMask();
-            this.util.closeOneWindow(normalizeMaskWin);
-      }
-      imgWin.mainView.endProcess();
 
       this.engine.engine_end_process(node);
 }
@@ -155,8 +157,11 @@ addMildBlur(imgWin)
       ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgWin.mainView);
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, "blur");
       this.engine.engine_end_process(null);
@@ -180,10 +185,11 @@ enhancementsNarrowbandOrangeHueShift(imgView)
       ];
       
       imgView.beginProcess(UndoFlag.NoSwapFile);
-
-      P.executeOn(imgView, false);
-
-      imgView.endProcess();
+      try {
+            P.executeOn(imgView, false);
+      } finally {
+            imgView.endProcess();
+      }
 
       this.engine.engine_end_process(node);
 
@@ -215,8 +221,11 @@ invertImage(targetView)
       var P = new Invert;
 
       targetView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(targetView, true);
-      targetView.endProcess();
+      try {
+            P.executeOn(targetView, true);
+      } finally {
+            targetView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, this.engine.findChannelFromNameIf(targetView.id), targetView.id);
       this.engine.engine_end_process(node);
@@ -249,8 +258,11 @@ createStarFixMask(imgView)
       P.smoothness = 8;
 
       imgView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgView, false);
-      imgView.endProcess();
+      try {
+            P.executeOn(imgView, false);
+      } finally {
+            imgView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, "", imgView.id);
       this.engine.engine_end_process(node);
@@ -457,16 +469,17 @@ enhancementsDarkerBackground(imgWin, maskWin)
       ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-
-      /* Darken only dark parts (background) of the image. */
-      this.engine.setMaskChecked(imgWin, maskWin);
-      imgWin.maskInverted = true;
+      try {
+            /* Darken only dark parts (background) of the image. */
+            this.engine.setMaskChecked(imgWin, maskWin);
+            imgWin.maskInverted = true;
       
-      P.executeOn(imgWin.mainView, false);
+            P.executeOn(imgWin.mainView, false);
 
-      imgWin.removeMask();
-
-      imgWin.mainView.endProcess();
+            imgWin.removeMask();
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, "", imgWin.mainView.id);
       this.engine.engine_end_process(node);
@@ -488,16 +501,17 @@ enhancementsDarkerHighlights(imgWin, maskWin)
       ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+      try {
+            /* Darken only bright parts of the image. */
+            this.engine.setMaskChecked(imgWin, maskWin);
+            imgWin.maskInverted = false;
 
-      /* Darken only bright parts of the image. */
-      this.engine.setMaskChecked(imgWin, maskWin);
-      imgWin.maskInverted = false;
+            P.executeOn(imgWin.mainView, false);
 
-      P.executeOn(imgWin.mainView, false);
-
-      imgWin.removeMask();
-
-      imgWin.mainView.endProcess();
+            imgWin.removeMask();
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, "", imgWin.mainView.id);
       this.engine.engine_end_process(node);
@@ -567,16 +581,17 @@ enhancementsHDRMultiscaleTransform(imgWin, maskWin)
             }
 
             imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-
-            /* Transform only light parts of the image. */
-            this.engine.setMaskChecked(imgWin, maskWin);
-            imgWin.maskInverted = false;
+            try {
+                  /* Transform only light parts of the image. */
+                  this.engine.setMaskChecked(imgWin, maskWin);
+                  imgWin.maskInverted = false;
             
-            P.executeOn(imgWin.mainView, false);
+                  P.executeOn(imgWin.mainView, false);
 
-            imgWin.removeMask();
-
-            imgWin.mainView.endProcess();
+                  imgWin.removeMask();
+            } finally {
+                  imgWin.mainView.endProcess();
+            }
 
             this.engine.printAndSaveProcessValues(P, "", imgWin.mainView.id);
             this.engine.engine_end_process(node);
@@ -597,8 +612,11 @@ enhancementsHDRMultiscaleTransform(imgWin, maskWin)
                   var win = imgWin;
 
                   win.mainView.beginProcess(UndoFlag.NoSwapFile);
-                  P.executeOn(win.mainView);
-                  win.mainView.endProcess();
+                  try {
+                        P.executeOn(win.mainView);
+                  } finally {
+                        win.mainView.endProcess();
+                  }
                   this.engine.engine_end_process(null);
             }
             // this.guiUpdatePreviewWin(imgWin);
@@ -629,42 +647,43 @@ enhancementsLocalHistogramEqualization(imgWin, maskWin)
       P.amount = 1.000;
       
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+      try {
+            var adjusttype = this.par.enhancements_LHE_adjusttype.val;
+            if (this.par.enhancements_range_mask.val) {
+                  adjusttype = 'range_mask';
+            }
 
-      var adjusttype = this.par.enhancements_LHE_adjusttype.val;
-      if (this.par.enhancements_range_mask.val) {
-            adjusttype = 'range_mask';
-      }
-
-      switch (adjusttype) {
-            case 'All':
-                  /* Transform whole image. */
-                  break;
-            case 'Lights':
-                  /* Transform only light parts of the image. */
-                  this.engine.setMaskChecked(imgWin, maskWin);
-                  imgWin.maskInverted = false;
-                  break;
-            case 'Darks':
-                  /* Transform only dark parts of the image. */
-                  this.engine.setMaskChecked(imgWin, maskWin);
-                  imgWin.maskInverted = true;
-                  break;
-            case 'range_mask':
-                  /* User created mask. */
-                  this.engine.setMaskChecked(imgWin, maskWin);
-                  imgWin.maskInverted = false;
-                  break;
-            default:
-                  this.util.throwFatalError("Invalid LocalHistogramEqualization mask type " + this.par.enhancements_LHE_adjusttype.val);
-      }
+            switch (adjusttype) {
+                  case 'All':
+                        /* Transform whole image. */
+                        break;
+                  case 'Lights':
+                        /* Transform only light parts of the image. */
+                        this.engine.setMaskChecked(imgWin, maskWin);
+                        imgWin.maskInverted = false;
+                        break;
+                  case 'Darks':
+                        /* Transform only dark parts of the image. */
+                        this.engine.setMaskChecked(imgWin, maskWin);
+                        imgWin.maskInverted = true;
+                        break;
+                  case 'range_mask':
+                        /* User created mask. */
+                        this.engine.setMaskChecked(imgWin, maskWin);
+                        imgWin.maskInverted = false;
+                        break;
+                  default:
+                        this.util.throwFatalError("Invalid LocalHistogramEqualization mask type " + this.par.enhancements_LHE_adjusttype.val);
+            }
       
-      P.executeOn(imgWin.mainView, false);
+            P.executeOn(imgWin.mainView, false);
 
-      if (adjusttype != 'All') {
-            imgWin.removeMask();
+            if (adjusttype != 'All') {
+                  imgWin.removeMask();
+            }
+      } finally {
+            imgWin.mainView.endProcess();
       }
-
-      imgWin.mainView.endProcess();
 
       this.engine.printAndSaveProcessValues(P, "", imgWin.mainView.id);
       this.engine.engine_end_process(node);
@@ -699,39 +718,40 @@ runExponentialTransformation(imgWin, maskWin, order, adjusttype)
       P.sigma = 0.00;
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+      try {
+            switch (adjusttype) {
+                  case 'All':
+                        /* Transform whole image. */
+                        break;
+                  case 'Lights':
+                        /* Transform only light parts of the image. */
+                        this.engine.setMaskChecked(imgWin, maskWin);
+                        imgWin.maskInverted = false;
+                        P.useLightnessMask = true;
+                        break;
+                  case 'Darks':
+                        /* Transform only dark parts of the image. */
+                        this.engine.setMaskChecked(imgWin, maskWin);
+                        imgWin.maskInverted = true;
+                        P.useLightnessMask = false;
+                        break;
+                  case 'range_mask':
+                        /* User created mask. */
+                        this.engine.setMaskChecked(imgWin, maskWin);
+                        imgWin.maskInverted = false;
+                        break;
+                  default:
+                        this.util.throwFatalError("Invalid ExponentialTransformation mask type " + adjusttype);
+            }
 
-      switch (adjusttype) {
-            case 'All':
-                  /* Transform whole image. */
-                  break;
-            case 'Lights':
-                  /* Transform only light parts of the image. */
-                  this.engine.setMaskChecked(imgWin, maskWin);
-                  imgWin.maskInverted = false;
-                  P.useLightnessMask = true;
-                  break;
-            case 'Darks':
-                  /* Transform only dark parts of the image. */
-                  this.engine.setMaskChecked(imgWin, maskWin);
-                  imgWin.maskInverted = true;
-                  P.useLightnessMask = false;
-                  break;
-            case 'range_mask':
-                  /* User created mask. */
-                  this.engine.setMaskChecked(imgWin, maskWin);
-                  imgWin.maskInverted = false;
-                  break;
-            default:
-                  this.util.throwFatalError("Invalid ExponentialTransformation mask type " + adjusttype);
+            P.executeOn(imgWin.mainView, false);
+
+            if (adjusttype != 'All') {
+                  imgWin.removeMask();
+            }
+      } finally {
+            imgWin.mainView.endProcess();
       }
-
-      P.executeOn(imgWin.mainView, false);
-
-      if (adjusttype != 'All') {
-            imgWin.removeMask();
-      }
-
-      imgWin.mainView.endProcess();
 
       return P;
 }
@@ -747,8 +767,11 @@ createNewStarMaskWin(imgWin)
       P.smoothness = 8;                   // default: 16
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgWin.mainView, false);
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, "", imgWin.mainView.id);
       this.engine.engine_end_process(node);
@@ -904,22 +927,23 @@ enhancementsSmallerStars(imgWin, is_star_image)
       }
       
       targetWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-
-      if (use_mask) {
-            /* Use a star mask to target operation only on 
-             * selected stars. Star mask leaves out biggest stars.
-             */
-            this.engine.setMaskChecked(targetWin, this.engine.star_mask_win);
-            targetWin.maskInverted = false;
-      }
+      try {
+            if (use_mask) {
+                  /* Use a star mask to target operation only on 
+                   * selected stars. Star mask leaves out biggest stars.
+                   */
+                  this.engine.setMaskChecked(targetWin, this.engine.star_mask_win);
+                  targetWin.maskInverted = false;
+            }
       
-      P.executeOn(targetWin.mainView, false);
+            P.executeOn(targetWin.mainView, false);
 
-      if (use_mask) {
-            targetWin.removeMask();
+            if (use_mask) {
+                  targetWin.removeMask();
+            }
+      } finally {
+            targetWin.mainView.endProcess();
       }
-
-      targetWin.mainView.endProcess();
 
       this.engine.printAndSaveProcessValues(P, "", targetWin.mainView.id);
       this.engine.engine_end_process(node);
@@ -941,10 +965,11 @@ enhancementsContrast(imgWin)
          ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-
-      P.executeOn(imgWin.mainView, false);
-
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, "", imgWin.mainView.id);
       this.engine.engine_end_process(node);
@@ -987,8 +1012,11 @@ runCurvesTransformationPoints(imgWin, pts)
       P.K = pts;
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgWin.mainView, false);
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       return P;
 }
@@ -1308,8 +1336,11 @@ runUnsharpMask(imgWin, maskWin, sigma, amount)
       }
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgWin.mainView, false);
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       if (maskWin != null) {
             imgWin.removeMask();
@@ -1411,8 +1442,11 @@ runSaturationAmount(imgWin, maskWin, amount, increase)
                   P.S = this.saturationCurvePoints(increase, strengths[i]);
             }
             imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-            P.executeOn(imgWin.mainView, false);
-            imgWin.mainView.endProcess();
+            try {
+                  P.executeOn(imgWin.mainView, false);
+            } finally {
+                  imgWin.mainView.endProcess();
+            }
       }
 
       if (maskWin != null) {
@@ -1447,8 +1481,11 @@ enhancementsHighlightColor(enhancementsWin)
       P.newImageColorSpace = PixelMath.RGB;
 
       enhancementsWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(enhancementsWin.mainView);
-      enhancementsWin.mainView.endProcess();
+      try {
+            P.executeOn(enhancementsWin.mainView);
+      } finally {
+            enhancementsWin.mainView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, "enhance highlight color", enhancementsWin.mainView.id);
       this.engine.engine_end_process(node);
@@ -1516,8 +1553,11 @@ enhancementsSHOHueShift(imgWin)
       ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgWin.mainView, false);
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       this.engine.engine_end_process(null);
 
@@ -1533,8 +1573,11 @@ enhancementsSHOHueShift(imgWin)
       ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgWin.mainView, false);
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       this.engine.engine_end_process(null);
 
@@ -1550,8 +1593,11 @@ enhancementsSHOHueShift(imgWin)
       ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgWin.mainView, false);
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
       this.engine.engine_end_process(node);
       // this.guiUpdatePreviewWin(imgWin);
 }
@@ -1579,10 +1625,11 @@ narrowbandRedToOrangeHueShift(imgWin)
       ];
       
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-
-      P.executeOn(imgWin.mainView, false);
-
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       this.engine.engine_end_process(null);
 }
@@ -1603,10 +1650,11 @@ narrowbandOrangeBlueSaturation(imgWin)
       ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-
-      P.executeOn(imgWin.mainView, false);
-
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       this.engine.engine_end_process(null);
 }
@@ -1721,7 +1769,7 @@ enhancementsAddSignature(enhancementsWin)
             var scale = 1;
       }
       console.writeln("enhancementsAddSignature: scale " + scale);
-      var signature_bitmap = this.util.getWindowBitmap(signatureWin).scaledTo(scale * signature_width, scale * signature_height);
+      var signature_bitmap = this.util.getScaledWindowBitmap(signatureWin, scale * signature_width, scale * signature_height);
       console.writeln("enhancementsAddSignature: scaled signature_bitmap " + signature_bitmap.width + "x" + signature_bitmap.height);
 
       var graphics = new Graphics(enhancements_bitmap);
@@ -1759,8 +1807,11 @@ enhancementsAddSignature(enhancementsWin)
       graphics.end();
 
       enhancementsWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      enhancementsWin.mainView.image.blend(enhancements_bitmap);
-      enhancementsWin.mainView.endProcess();
+      try {
+            enhancementsWin.mainView.image.blend(enhancements_bitmap);
+      } finally {
+            enhancementsWin.mainView.endProcess();
+      }
 
       enhancements_bitmap.clear();
       signature_bitmap.clear();
@@ -1791,10 +1842,11 @@ enhancementsRotate(imgWin)
       P.noGUIMessages = true;
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-
-      P.executeOn(imgWin.mainView, false);
-
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 }
 
 find_range_mask()

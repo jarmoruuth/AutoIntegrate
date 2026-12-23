@@ -34,7 +34,7 @@ this.autointegrate_info = "MLStarExtraction";               // For updates.xri
 this.autointegrate_version_info = [
         "Changes since the previous version:",
         "- Added MLStarExtraction support",
-        "- ImageAnalysis replaced with SubframeSelector",
+        "- SubframeSelector replaced with ImageAnalysis",
         "- ImageIntegration: Biweight location combination,",
         "  weight overshoot protection, CFA flats",
         "- MultiscaleGradientCorrection: dual narrowband mode,",
