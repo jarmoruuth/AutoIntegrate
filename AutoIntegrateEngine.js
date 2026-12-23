@@ -3357,13 +3357,14 @@ measurementTextForFilename(filename)
       if (this.global.saved_measurements == null) {
             return "";
       }
+      var indexPath = this.measurementColumns().path;
       if (this.global.saved_measurements_sorted == null) {
             // Make a sorted copy of this.global.saved_measurements
             // console.writeln("measurementTextForFilenameBinary, sorting this.global.saved_measurements");
             this.global.saved_measurements_sorted = this.global.saved_measurements.concat();
             this.global.saved_measurements_sorted.sort( function(a, b) {
-                  let a0 = File.extractName(a[3]);
-                  let b0 = File.extractName(b[3]);
+                  let a0 = File.extractName(a[indexPath]);
+                  let b0 = File.extractName(b[indexPath]);
                   if (a0 < b0) {
                         return -1;
                   } else if (a0 > b0) {
@@ -3373,7 +3374,6 @@ measurementTextForFilename(filename)
                   }
             });
       }
-      var indexPath = 3;
       var low = 0;
       var high = this.global.saved_measurements.length - 1;
       var new_name = File.extractName(filename);
@@ -3539,19 +3539,25 @@ imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurement
       var measurements = null;
       for (var retrycount = 0; retrycount < 2; retrycount++) {
             measurements = [];
+            var missing_files = [];
             // Loop through all fileNames and find matching measurements
             for (var i = 0; i < fileNames.length; i++) {
+                  var found = false;
                   for (var j = 0; j < this.global.saved_measurements.length; j++) {
                         var saved_name = File.extractName(this.global.saved_measurements[j][indexPath]);
                         var new_name = File.extractName(fileNames[i]);
                         if (saved_name.startsWith(new_name)) {
                               measurements[measurements.length] = this.global.saved_measurements[j];
                               measurements[measurements.length-1][indexPath] = fileNames[i];
+                              found = true;
                               break;
                         }
                   }
+                  if (!found) {
+                        missing_files[missing_files.length] = fileNames[i];
+                  }
             }
-            if (fast_mode && measurements.length == this.global.saved_measurements.length) {
+            if (fast_mode && measurements.length > 0 && measurements.length == this.global.saved_measurements.length) {
                   // Fast mode, we have less measurements than files, found all measurements
                   console.writeln("imageAnalysisMeasure, fast mode, found all " + measurements.length + " measurements");
                   break;
@@ -3563,8 +3569,10 @@ imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurement
                   // We have found some measurements, but not all
                   // something went wrong, list are not compatible, generate new ones
                   console.writeln("imageAnalysisMeasure, found " + measurements.length + " measurements for " + fileNames.length + " files");
-                  console.writeln("imageAnalysisMeasure, saved_measurements[0][indexPath] " + this.global.saved_measurements[0][indexPath]);
-                  console.writeln("imageAnalysisMeasure, saved measurements not found for " + fileNames[i]);
+                  if (this.global.saved_measurements.length > 0) {
+                        console.writeln("imageAnalysisMeasure, saved_measurements[0][indexPath] " + this.global.saved_measurements[0][indexPath]);
+                  }
+                  console.writeln("imageAnalysisMeasure, saved measurements not found for " + missing_files.length + " files, first " + missing_files[0]);
                   console.writeln("imageAnalysisMeasure, retry measurements");
                   measurements = null;
                   console.writeln("imageAnalysisMeasure, collect new measurements");
@@ -7265,7 +7273,7 @@ runCometAlignment(filenames, filename_postfix)
                   x,                                                                            // 4 x
                   y,                                                                            // 5 y
                   false,                                                                        // 6 fixed
-                  this.par.use_drizzle.val ? file_info_list[i].name.replace(".xisf", ".xdrz") : ""   // 7 drizzlePath
+                  this.par.use_drizzle.val ? File.changeExtension(file_info_list[i].name, ".xdrz") : ""   // 7 drizzlePath
             ];
       }
       targetFrames[0][6] = true;
@@ -7410,7 +7418,7 @@ runLocalNormalization(imagetable, refImage, filter)
             if (this.par.start_from_imageintegration.val) {
                   // If we are starting from image integration then we
                   // use existing .xnml files.
-                  var xnml_file = imagetable[i][1].replace(".xisf", ".xnml");
+                  var xnml_file = this.getLocalNormalizationFile(imagetable[i][1]);
                   if (File.exists(xnml_file)) {
                         console.writeln("runLocalNormalization, use existing " + xnml_file);
                         continue;
@@ -7459,6 +7467,17 @@ runLocalNormalization(imagetable, refImage, filter)
       return true;
 }
 
+// Get local normalization data file for an image. It is next to the image, or in the
+// output directory where LocalNormalization writes it.
+getLocalNormalizationFile(imagePath)
+{
+      var xnml_file = File.changeExtension(imagePath, ".xnml");
+      if (File.exists(xnml_file)) {
+            return xnml_file;
+      }
+      return this.generateNewFileName(imagePath, this.global.outputRootDir + this.global.AutoOutputDir, "", ".xnml");
+}
+
 linearFitImage(refViewId, targetId, add_to_flowchart = false)
 {
       if (refViewId == targetId) {
@@ -7497,7 +7516,8 @@ linearFitImage(refViewId, targetId, add_to_flowchart = false)
       this.engine_end_process(node, targetWin, "LinearFit", false);
 }
 
-runDrizzleIntegration(integrationImageId, images, name, local_normalization, drizzle_extension)
+// Drizzle files are images with file extension changed to .xdrz.
+runDrizzleIntegration(integrationImageId, images, name, local_normalization)
 {
       this.util.addProcessingStepAndStatusInfo("Run DrizzleIntegration");
       var node = this.flowchart.flowchartOperation("DrizzleIntegration");
@@ -7510,9 +7530,9 @@ runDrizzleIntegration(integrationImageId, images, name, local_normalization, dri
       for (var i = 0; i < images.length; i++) {
             drizzleImages[i] = [];
             drizzleImages[i][0] = images[i][0];                                 // enabled
-            drizzleImages[i][1] = images[i][1].replace(".xisf", drizzle_extension);       // drizzlePath
+            drizzleImages[i][1] = File.changeExtension(images[i][1], ".xdrz");      // drizzlePath
             if (local_normalization) {
-                  drizzleImages[i][2] = images[i][1].replace(".xisf", ".xnml"); // localNormalizationDataPath
+                  drizzleImages[i][2] = this.getLocalNormalizationFile(images[i][1]); // localNormalizationDataPath
             } else {
                   drizzleImages[i][2] = "";                                     // localNormalizationDataPath
             }
@@ -7823,13 +7843,36 @@ runFastIntegration(integration_images, name, refImage)
       return new_name;
 }
 
+// Get drizzle files written by FastIntegration. They are in the output directory with
+// postfix _r. Images that FastIntegration could not align have no drizzle file.
+getFastIntegrationDrizzleImages(integration_images, name)
+{
+      if (this.global.get_flowchart_data) {
+            return integration_images;
+      }
+      var drizzle_images = [];
+      for (var i = 0; i < integration_images.length; i++) {
+            var xdrz_file = this.generateNewFileName(integration_images[i][1], this.global.outputRootDir + this.global.AutoOutputDir, "_r", ".xdrz");
+            if (File.exists(xdrz_file)) {
+                  drizzle_images[drizzle_images.length] = [ true, xdrz_file ];
+            } else {
+                  this.util.addWarningStatus("DrizzleIntegration skipping image " + integration_images[i][1] + ", no drizzle file " + xdrz_file);
+            }
+      }
+      if (drizzle_images.length == 0) {
+            this.util.throwFatalError("DrizzleIntegration failed, no drizzle files from FastIntegration for " + name);
+      }
+      return drizzle_images;
+}
+
 runFastIntegrationEx(integration_images, name, refImage)
 {
       var id = this.runFastIntegration(integration_images, name, refImage)
       if (this.par.use_drizzle.val && name != 'LDD') {
             this.guiUpdatePreviewId(id);
             id = this.util.windowRename(id, id + "_tmp");
-            var new_id = this.runDrizzleIntegration(id, integration_images, name, false, "_r.xdrz");
+            var drizzle_images = this.getFastIntegrationDrizzleImages(integration_images, name);
+            var new_id = this.runDrizzleIntegration(id, drizzle_images, name, false);
             this.util.closeOneWindowById(id);
             id = new_id;
       }
@@ -8079,7 +8122,7 @@ runImageIntegrationEx(images, name, local_normalization)
       if (this.par.use_drizzle.val && name != 'LDD') {
             this.guiUpdatePreviewId(integrationImageId);
             integrationImageId = this.util.windowRename(integrationImageId, integrationImageId + "_tmp");
-            var new_id = this.runDrizzleIntegration(integrationImageId, images, name, local_normalization, ".xdrz");
+            var new_id = this.runDrizzleIntegration(integrationImageId, images, name, local_normalization);
             console.writeln("runImageIntegrationEx completed, new name " + new_id);
             this.util.closeOneWindowById(integrationImageId);
             return new_id;
@@ -8169,13 +8212,13 @@ runImageIntegrationNormalized(images, best_image, name)
             oneimage[1] = images[i][1];                           // path
             imagearray[imagearray.length] = oneimage[1];
             if (this.par.use_drizzle.val) {
-                  oneimage[2] = images[i][1].replace(".xisf", ".xdrz"); // drizzlePath
+                  oneimage[2] = File.changeExtension(images[i][1], ".xdrz"); // drizzlePath
                   imagearray[imagearray.length] = oneimage[2];
             } else {
                   oneimage[2] = "";                                     // drizzlePath
             }
             if (localnorm_result) {
-                  oneimage[3] = images[i][1].replace(".xisf", ".xnml");    // localNormalizationDataPath
+                  oneimage[3] = this.getLocalNormalizationFile(images[i][1]);    // localNormalizationDataPath
                   imagearray[imagearray.length] = oneimage[3];
             } else {
                   oneimage[3] = null;
@@ -8185,6 +8228,9 @@ runImageIntegrationNormalized(images, best_image, name)
             } else {
                   this.util.addWarningStatus("ImageIntegration with LocalNormalization skipping image " + imagearray[0]);
             }
+      }
+      if (norm_images.length == 0) {
+            this.util.throwFatalError("ImageIntegration with LocalNormalization failed for " + name + ", drizzle or local normalization files are missing for all images");
       }
       console.writeln("runImageIntegrationNormalized, " + norm_images[0][1] + ", " + norm_images[0][3]);
 
@@ -8227,7 +8273,7 @@ runImageIntegration(channel_images, name, save_to_file, flowchartname)
                         drizzleImages[i] = [];
                         drizzleImages[i][0] = images[i][0];      // enabled
                         drizzleImages[i][1] = images[i][1];      // path
-                        drizzleImages[i][2] = images[i][1].replace(".xisf", ".xdrz"); // drizzlePath
+                        drizzleImages[i][2] = File.changeExtension(images[i][1], ".xdrz"); // drizzlePath
                         drizzleImages[i][3] = null;                                   // localNormalizationDataPath
                   }
                   var integration_images = drizzleImages;
@@ -10329,7 +10375,7 @@ runHistogramTransform(GC_win, iscolor, type)
                   case 'Masked+Histogram Stretch':
                   case 'Histogram stretch':
                   case 'Logarithmic stretch':
-                  case 'Asinh+Histogram':
+                  case 'Asinh+Histogram stretch':
                   case 'Square root stretch':
                   case 'Shadow stretch':
                   case 'Highlight stretch':
@@ -10422,7 +10468,7 @@ runACDNRReduceNoise(imgWin, maskWin)
             // Skip if not configured or using AI based noise reduction
             return;
       }
-      this.util.addProcessingStepAndStatusInfo("ACDNR noise reduction on " + imgWin.mainView.id + " using mask " + maskWin.mainView.id);
+      this.util.addProcessingStepAndStatusInfo("ACDNR noise reduction on " + imgWin.mainView.id + (maskWin != null ? " using mask " + maskWin.mainView.id : " without mask"));
       var node = this.flowchart.flowchartOperation("ACDNR");
       if (this.global.get_flowchart_data) {
             return;
@@ -13846,6 +13892,8 @@ createChannelImages(parent, auto_continue)
                   this.is_color_files = false;
                   this.channels_extracted = true;
                   filtered_files = this.getFilterFiles(fileNames, this.global.pages.LIGHTS, filename_postfix);
+                  // Auto drizzle and Auto local normalization need files for the extracted channels
+                  filtered_lights = filtered_files;
                   console.writeln("Continue with mono processing")
             }
             this.util.runGarbageCollection();
@@ -15614,17 +15662,20 @@ testRGBHaMapping1(savelog)
 
             var color_win_HT = this.util.copyWindow(color_win, this.ppar.win_prefix + "RGBHa_RGB_original_HT");
             console.writeln("testRGBHaMapping, stretch image " + color_win_HT.mainView.id);
-            color_win_HT = this.runHistogramTransform(color_win_HT, false, 'RGB');
+            color_win_HT = this.runHistogramTransform(color_win_HT, true, 'RGB');
 
             var test_win = this.util.copyWindow(color_win, this.ppar.win_prefix + "RGBHa_RGB_mapped");
 
             this.RGBHa_init(test_win.mainView.id, true, true);
 
-            test_win = this.runHistogramTransform(test_win, false, 'RGB');
+            test_win = this.runHistogramTransform(test_win, true, 'RGB');
             
             this.RGBHa_mapping(test_win.mainView.id);
 
-            this.util.closeWindowsFromArray(images);
+            if (images != null) {
+                  // Channel images, not used with color/OSC files
+                  this.util.closeWindowsFromArray(images);
+            }
       }
 
       this.util.addProcessingStep("Ha mapping to RGB processing completed");
@@ -16140,7 +16191,7 @@ autointegrateNarrowbandPaletteBatch(parent, auto_continue)
                   var image_name = this.narrowbandPaletteBatchFinalImage(this.global.narrowBandPalettes[i].name, this.util.ensure_win_prefix(finalImageId), false);
                   this.util.batchWindowSetPosition(image_name, batch_image_cnt);
                   batch_image_cnt++;
-                  if (this.util.findWindow(this.ppar.win_prefix + finalImageId + "_enh") != null) {
+                  if (this.util.findWindow(this.util.ensure_win_prefix(finalImageId) + "_enh") != null) {
                         image_name = this.narrowbandPaletteBatchFinalImage(this.global.narrowBandPalettes[i].name, this.util.ensure_win_prefix(finalImageId) + "_enh", true);
                         this.util.batchWindowSetPosition(image_name, batch_image_cnt);
                         batch_image_cnt++;
@@ -17496,7 +17547,7 @@ resolveAutoDrizzle(filtered_lights, fileNames)
             // Already aligned files are used as is, they must have drizzle data
             var aligned = this.getFileProcessedStatus(fileNames, '_r').processed;
             for (var i = 0; i < aligned.length; i++) {
-                  if (!File.exists(aligned[i].replace(".xisf", ".xdrz"))) {
+                  if (!File.exists(File.changeExtension(aligned[i], ".xdrz"))) {
                         reason = "already aligned files have no drizzle data";
                         break;
                   }
@@ -18448,7 +18499,8 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
              this.util.addProcessingStep("best_ssweight="+this.global.best_ssweight);
              this.util.addProcessingStep("best_image="+this.global.best_image);
              var totalexptime = this.L_images.exptime + this.R_images.exptime + this.G_images.exptime +
-                                this.B_images.exptime + this.C_images.exptime;
+                                this.B_images.exptime + this.H_images.exptime + this.S_images.exptime +
+                                this.O_images.exptime + this.C_images.exptime;
              this.util.addProcessingStep("total exptime="+totalexptime);
              
              console.writeln("");
