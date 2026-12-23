@@ -736,7 +736,7 @@ calibrateEngine(filtered_lights)
                   var filterFiles = filtered_flatdarks.allfilesarr[i].files;
                   var filterName = filtered_flatdarks.allfilesarr[i].filter;
                   this.flowchart.flowchartChildBegin(filterName);
-                  if (this.par.flat_dark_master_files.val) {
+                  if (this.par.flat_dark_master_files.val && filterFiles.length > 0) {
                         // We have an array of master flat dark files, we match them by resolution
                         this.util.addProcessingStep("calibrateEngine use existing " + filterName + " master flat dark files");
                         masterflatdarkPath[i] = filterFiles.length == 1 ? filterFiles[0].name : filterFiles.map(function(f) { return f.name; });
