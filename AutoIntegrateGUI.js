@@ -3619,7 +3619,8 @@ writeOptionsMetadata(parent)
                   }
             }
             var metadata = {
-                  version: this.global.autointegrate_version,
+                  // Leave out the test version part, so metadata does not need to be updated for a release
+                  version: this.global.autointegrate_version.replace(/ test.*$/, ""),
                   generated: new Date().toString(),
                   options: options
             };

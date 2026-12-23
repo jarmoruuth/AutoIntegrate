@@ -420,7 +420,12 @@ def parse_options(srcdir):
 def parse_version(srcdir):
     text = read_source(srcdir, GLOBAL_FILE)
     m = re.search(r'autointegrate_version\s*=\s*"([^"]*)"', text)
-    return m.group(1) if m else 'AutoIntegrate'
+    return release_version(m.group(1)) if m else 'AutoIntegrate'
+
+
+def release_version(version):
+    """Version without the test part, like 'AutoIntegrate v1.90.2' for 'AutoIntegrate v1.90.2 test2'."""
+    return re.sub(r' test.*$', '', version)
 
 
 # ---------------------------------------------------------------------------
@@ -610,7 +615,7 @@ def metadata_version(srcdir):
     if not os.path.isfile(path):
         return None
     with open(path, encoding='utf-8') as f:
-        return json.load(f).get('version', '')
+        return release_version(json.load(f).get('version', ''))
 
 
 def apply_metadata(options, meta):
