@@ -1745,7 +1745,8 @@ fileDialogDisabledInTestMode(filetype)
       return true;
 }
 
-openImageFiles(filetype, lights_only, json_only, filetype_is_full_caption)
+// If images_only is true then a Json file is not accepted.
+openImageFiles(filetype, lights_only, json_only, filetype_is_full_caption, images_only = false)
 {
       if (this.fileDialogDisabledInTestMode(filetype)) {
             return null;
@@ -1790,12 +1791,23 @@ openImageFiles(filetype, lights_only, json_only, filetype_is_full_caption)
                   ["Image files", image_files]
             ];
       }
+      if (images_only) {
+            ofd.filters = ofd.filters.filter((f) => f[1] != "*.json");
+      }
       if (!ofd.execute()) {
             return null;
       }
 
       if (ofd.filePaths.length < 1) {
             return null;
+      }
+      if (images_only) {
+            for (var i = 0; i < ofd.filePaths.length; i++) {
+                  if (File.extractExtension(ofd.filePaths[i]).toLowerCase() == ".json") {
+                        console.criticalln("Json file cannot be loaded here, select image files");
+                        return null;
+                  }
+            }
       }
       this.util.saveLastDir(File.extractDrive(ofd.filePaths[0]) + File.extractDirectory(ofd.filePaths[0]));
       if (json_only) {

@@ -3755,7 +3755,7 @@ addOneFileManualFilterButton(parent, filetype, pageIndex)
             filesAdd_Button.toolTip = "<p>Add " + filetype + " files</p>";
       }
       filesAdd_Button.onClick = () => {
-            var imageFileNames = this.engine.openImageFiles(filetype, true, false, false);
+            var imageFileNames = this.engine.openImageFiles(filetype, true, false, false, true);
             if (imageFileNames != null) {
                   if (this.global.debug) console.writeln("addOneFileManualFilterButton.onClick " + filetype + ", pageIndex: " + pageIndex);
                   var filterSet;
