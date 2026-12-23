@@ -270,6 +270,9 @@ Linear Defect Detection:
 
 #feature-info A script for running basic image processing workflow
 
+// Enable Linear Defect Detection, options Fix column defects and Fix row defects
+#define LDD_IN_V8
+
 #include "AutoIntegrateGlobal.js"
 #include "AutoIntegrateUtil.js"
 
