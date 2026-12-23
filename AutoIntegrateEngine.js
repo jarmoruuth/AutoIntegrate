@@ -15721,7 +15721,7 @@ processRGBimage(RGBmapping)
                   this.runBackgroundNeutralization(ImageWindow.windowById(this.RGB_processed_id));
             }
             if (!gc_done && this.par.bxt_correct_only_before_cc.val && this.par.use_blurxterminator.val) {
-                  this.runBlurXTerminator(this.RGB_win, true);
+                  this.runBlurXTerminator(ImageWindow.windowById(this.RGB_processed_id), true);
             }
             /* Color calibration on RGB
             */
