@@ -1255,12 +1255,13 @@ isSPCCPossible()
              && (this.par.use_spcc.val || (this.par.auto_spcc.val && !this.autoOptionsDisabledInTestMode()));
 }
 
-// Warn if light files are mono RGB files but SPCC filter set is for color/OSC cameras.
-// Filter set may be left from earlier processing. Filter curves are used by SPCC, and by
-// SpectrophotometricFluxCalibration that is run with MultiscaleGradientCorrection.
+// Warn if SPCC filter set does not match light files: mono RGB files with a filter set for
+// color/OSC cameras, or color/OSC files with a mono filter set. Filter set may be left
+// from earlier processing. Filter curves are used by SPCC, and by SpectrophotometricFluxCalibration
+// that is run with MultiscaleGradientCorrection.
 checkSPCCFilterSet(filtered_lights)
 {
-      if (this.global.get_flowchart_data || !filtered_lights.rgb || filtered_lights.color_files) {
+      if (this.global.get_flowchart_data || !(filtered_lights.rgb || filtered_lights.color_files)) {
             return;
       }
       if (!this.isSPCCPossible() && !this.par.use_multiscalegradientcorrection.val) {
@@ -1268,7 +1269,13 @@ checkSPCCFilterSet(filtered_lights)
       }
       // Filter set is null with Auto
       var filterSet = this.spccFilters.findByName(this.spccFilters.filterSets, this.par.spcc_filter_set.val);
-      if (filterSet != null && !filterSet.mono) {
+      if (filterSet == null) {
+            return;
+      }
+      if (filtered_lights.color_files && filterSet.mono) {
+            this.util.addWarningStatus("SPCC filter set " + filterSet.name + " is for mono cameras but light files are color files. " +
+                                       "Colors may be wrong. Set SPCC filter set to Auto or to an OSC filter set.");
+      } else if (!filtered_lights.color_files && !filterSet.mono) {
             this.util.addWarningStatus("SPCC filter set " + filterSet.name + " is for color cameras but light files are mono RGB files. " +
                                        "Colors may be wrong. Set SPCC filter set to Auto or to a mono filter set.");
       }
