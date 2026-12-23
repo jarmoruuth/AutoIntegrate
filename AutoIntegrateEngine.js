@@ -2895,7 +2895,7 @@ filterOutliers(measurements, name, index, do_filtering, fileindex, filtered_file
                   measurements[i][index] = 0;
             }
             if ((type == 'min' || this.par.outliers_minmax.val) && measurements[i][index] < minmax.minValue) {
-                  console.writeln(name + " below limit " + minmax.maxValue + ", ignoring file " + measurements[i][fileindex]);
+                  console.writeln(name + " below limit " + minmax.minValue + ", ignoring file " + measurements[i][fileindex]);
                   filtered_files[filtered_files.length] = measurements[i];
                   measurements[i][1] = false; // measurementEnabled
                   measurements[i][2] = 2;  // measurementLocked for metrics visualizer
@@ -3271,7 +3271,8 @@ measurementToText(measurement)
       text += this.measurementToTextWithLimit("SSWEIGHT", measurement[col.weight]);
       text += this.measurementToTextWithLimit("FWHM", measurement[col.FWHM]);
       text += this.measurementToTextWithLimit("Eccentricity", measurement[col.eccentricity]);
-      text += this.measurementToTextWithLimit("PSF Signal", measurement[col.PSFSignal]);
+      text += this.measurementToTextWithLimit("PSFSignal", measurement[col.PSFSignal]);
+      text += this.measurementToTextWithLimit("SNR", measurement[col.SNR]);
       text += this.measurementToTextWithLimit("Stars", measurement[col.stars]);
       return text;
 }
@@ -3533,7 +3534,7 @@ imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurement
             measurements = this.filterOutliers(measurements, "FWHM", indexFWHM, this.par.outliers_fwhm.val, indexPath, filtered_files);
             measurements = this.filterOutliers(measurements, "Eccentricity", indexEccentricity, this.par.outliers_ecc.val, indexPath, filtered_files);
             measurements = this.filterOutliers(measurements, "SNR", indexSNRWeight, this.par.outliers_snr.val, indexPath, filtered_files);
-            measurements = this.filterOutliers(measurements, "PSF Signal", indexPSFSignal, this.par.outliers_psfsignal.val, indexPath, filtered_files);
+            measurements = this.filterOutliers(measurements, "PSFSignal", indexPSFSignal, this.par.outliers_psfsignal.val, indexPath, filtered_files);
             measurements = this.filterOutliers(measurements, "Stars", indexStars, this.par.outliers_stars.val, indexPath, filtered_files);
       }
 
