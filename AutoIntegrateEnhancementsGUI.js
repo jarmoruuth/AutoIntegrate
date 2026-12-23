@@ -164,10 +164,20 @@ update_enhancements_target_image_window_list(current_item)
 
       // update dialog
       if (current_item)  {
-            combobox.currentItem = this.enhancements_target_image_window_list.indexOf(current_item);
-            if (!combobox.currentItem) {
-                  combobox.currentItem = 0;
+            var item_index = this.enhancements_target_image_window_list.indexOf(current_item);
+            if (item_index < 0) {
+                  // Image is not in the list any more, use the first item
+                  item_index = 0;
+                  if (this.global.enhancements_target_image_id == current_item && this.util.findWindow(current_item) == null) {
+                        // Target image was closed, do not leave it as a hidden target
+                        this.close_undo_images();
+                        this.global.enhancements_target_image_id = null;
+                        if (this.enhancements_gui_info.save_button != null) {
+                              this.enhancements_gui_info.save_button.enabled = false;
+                        }
+                  }
             }
+            combobox.currentItem = item_index;
             if (this.enhancements_target_image_window_list 
                 && this.enhancements_target_image_window_list.length > 0
                 && this.enhancements_target_image_window_list[combobox.currentItem]) 
@@ -272,7 +282,8 @@ create_undo_image(id)
       return { image: new Image( undo_win.mainView.image ), keywords: this.util.copyKeywords(undo_win) };
 }
 
-add_undo_image(undo_image, histogramInfo)
+// enhancements_info has steps that were applied to get the image, empty for the original image
+add_undo_image(undo_image, histogramInfo, enhancements_info)
 {
       if (this.global.debug) console.writeln("add_undo_image");
       while (this.enhancements_gui_info.undo_images.length > this.enhancements_gui_info.undo_images_pos + 1) {
@@ -286,12 +297,38 @@ add_undo_image(undo_image, histogramInfo)
                   image: undo_image.image, 
                   keywords: undo_image.keywords,
                   histogramInfo: histogramInfo, 
-                  enhancements_info: this.global.enhancements_info.concat() 
+                  enhancements_info: enhancements_info.concat() 
             };
 
       this.update_undo_buttons();
+}
 
-      this.print_enhancements_info("Applied enhancements:", this.global.enhancements_info);
+// Restore target image to the state before a failed Apply. Failed Apply may have changed the
+// image partially and star removal may have renamed the window.
+restore_target_image(target_id, undo_image)
+{
+      var failed_id = this.global.enhancements_target_image_id;
+      this.global.enhancements_target_image_id = target_id;
+      this.global.enhancements_info = undo_image.enhancements_info.concat();
+
+      var target_win = this.util.findWindow(failed_id);
+      if (target_win == null) {
+            console.criticalln("Failed to find target image " + failed_id + ", image is not restored");
+            return;
+      }
+      // Failed step may have left a mask
+      target_win.removeMask();
+      target_win.mainView.beginProcess(UndoFlag.NoSwapFile);
+      target_win.mainView.image.assign( undo_image.image );
+      target_win.mainView.endProcess();
+      target_win.keywords = undo_image.keywords;
+
+      if (failed_id != target_id) {
+            this.global.enhancements_target_image_id = this.util.windowRenameKeepifEx(failed_id, target_id, true, true);
+            this.update_enhancements_target_image_window_list(this.global.enhancements_target_image_id);
+      }
+      this.preview.updatePreviewIdReset(this.global.enhancements_target_image_id, true, undo_image.histogramInfo);
+      console.noteln("Image " + this.global.enhancements_target_image_id + " restored to the state before Apply");
 }
 
 apply_undo()
@@ -429,13 +466,16 @@ save_as_undo()
       this.util.saveLastDir(save_dir);
       this.update_undo_buttons();
 
-      if (save_id != this.global.enhancements_target_image_id) {
-            // Rename old image
-            save_win.mainView.id = save_id;
+      // File name can have characters that are not allowed in a view id
+      var view_id = this.util.validateViewIdCharacters(save_id);
+      if (view_id != this.global.enhancements_target_image_id) {
+            // Rename old image. Id can be different from what we asked if the name is already used.
+            view_id = this.util.windowRenameKeepifEx(this.global.enhancements_target_image_id, view_id, true, true);
+            this.global.enhancements_target_image_id = view_id;
             // Update this.preview name
-            this.preview.updatePreviewTxt(save_win);
+            this.preview.updatePreviewTxt(view_id);
             // Update target list
-            this.update_enhancements_target_image_window_list(save_id);
+            this.update_enhancements_target_image_window_list(view_id);
       }
 }
 
@@ -1878,27 +1918,30 @@ enhancementsApplyButtonOnClick()
                   console.criticalln("No target image selected!");
             } else if (!this.util.is_enhancements_option() && !this.util.is_narrowband_option()) {
                   console.criticalln("No enhancements option selected!");
-            } else if (this.global.enhancements_target_image_id == null) {
-                  console.criticalln("No image!");
             } else if (this.global.enhancements_target_image_id == this.imageListFirst) {
                   console.criticalln("'" + this.imageListFirst + "' target image cannot be used with Apply button!");
             } else if (this.util.findWindow(this.global.enhancements_target_image_id) == null) {
                   console.criticalln("Could not find target image " + this.global.enhancements_target_image_id);
             } else {
                   this.livePreviewStop();
+                  // Target image changes. Undo position and count can be the same as before if there was an undo.
+                  this.livePreviewClearCache();
+                  var target_copied = false;
                   if (this.enhancements_gui_info.undo_images.length == 0) {
                         this.global.enhancements_info = [];   // First image, clear enhancements info
                         var saved_enhancements_target_image = this.global.enhancements_target_image_id;
                         if (!this.par.enhancements_apply_no_copy_image.val) {
                               // make copy of the original image
                               this.global.enhancements_target_image_id = this.copy_new_edit_image(this.global.enhancements_target_image_id);
+                              target_copied = true;
                         }
                         var first_undo_image = this.create_undo_image(this.global.enhancements_target_image_id);
                         var first_undo_image_histogramInfo = this.global.enhancements_target_histogram_info;
                   } else {
                         var first_undo_image = null;
                   }
-                  console.writeln("Apply enhancements edits on " + this.global.enhancements_target_image_id);
+                  var apply_target_id = this.global.enhancements_target_image_id;
+                  console.writeln("Apply enhancements edits on " + apply_target_id);
                   let apply_ok = false;
                   try {
                         this.engine.enhancementsApply = true;
@@ -1908,12 +1951,13 @@ enhancementsApplyButtonOnClick()
 
                         if (this.enhancements_gui_info.undo_images.length == 0) {
                               // add first/original undo image
-                              this.add_undo_image(first_undo_image, first_undo_image_histogramInfo);
+                              this.add_undo_image(first_undo_image, first_undo_image_histogramInfo, []);
                               // save copy of original image to the window list and make is current
                               this.update_enhancements_target_image_window_list(this.global.enhancements_target_image_id);
                         }
                         let undo_image = this.create_undo_image(this.global.enhancements_target_image_id);
-                        this.add_undo_image(undo_image, this.global.enhancements_target_histogram_info);
+                        this.add_undo_image(undo_image, this.global.enhancements_target_histogram_info, this.global.enhancements_info);
+                        this.print_enhancements_info("Applied enhancements:", this.global.enhancements_info);
 #ifdef AUTOINTEGRATE_STANDALONE
                         this.preview.updatePreviewIdReset(this.global.enhancements_target_image_id);
 #endif
@@ -1921,13 +1965,30 @@ enhancementsApplyButtonOnClick()
                         apply_ok = true;
                   } 
                   catch(err) {
-                        if (first_undo_image != null) {
-                              this.global.enhancements_target_image_id = saved_enhancements_target_image;
-                        }
                         console.criticalln(err);
                         console.criticalln("Operation failed!");
                   }
                   this.engine.enhancementsApply = false;
+                  if (!apply_ok) {
+                        if (this.enhancements_gui_info.undo_images.length > 0) {
+                              // Go back to the current undo image
+                              this.restore_target_image(apply_target_id, this.enhancements_gui_info.undo_images[this.enhancements_gui_info.undo_images_pos]);
+                        } else if (target_copied) {
+                              // First Apply failed, go back to the original image
+                              let failed_id = this.global.enhancements_target_image_id;
+                              this.global.enhancements_target_image_id = saved_enhancements_target_image;
+                              // Show the original image before closing the copy, preview may use the image of the copy
+                              this.preview.updatePreviewIdReset(saved_enhancements_target_image, true);
+                              this.util.closeOneWindow(this.util.findWindow(failed_id));
+                              this.update_enhancements_target_image_window_list(saved_enhancements_target_image);
+                        } else {
+                              // First Apply without a copy failed
+                              this.restore_target_image(
+                                    apply_target_id, 
+                                    { image: first_undo_image.image, keywords: first_undo_image.keywords, 
+                                      histogramInfo: first_undo_image_histogramInfo, enhancements_info: [] });
+                        }
+                  }
                   this.util.runGarbageCollection();
                   if (this.apply_completed_callback != null) {
                         this.apply_completed_callback(apply_ok);
