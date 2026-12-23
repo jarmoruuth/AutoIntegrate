@@ -10775,7 +10775,7 @@ runNoiseReductionEx(imgWin, maskWin, strength, linear)
       if (this.par.use_noisexterminator.val) {
             this.runNoiseXTerminator(imgWin);
       } else if (this.par.use_deepsnr.val) {
-            this.runDeepSNR(imgWin, true);
+            this.runDeepSNR(imgWin, linear);
       } else if (this.par.use_mldenoise.val) {
             this.runMLDenoise(imgWin);
       } else {
@@ -15187,7 +15187,7 @@ RGBHa_ContinuumSubtract(nb_channel_id, rgb_channel_id, rgb_is_linear, testmode)
              */
             if (this.par.RGBHa_noise_reduction.val) {
                   console.writeln("RGBHa_ContinuumSubtract, remove noise");
-                  this.runNoiseReduction(enhanced_channel_win, null, true);
+                  this.runNoiseReduction(enhanced_channel_win, null, rgb_is_linear);
                   this.util.add_test_image(nb_channel_id, "Integration_H_NB_enhanced_denoise", testmode);
             }
 
