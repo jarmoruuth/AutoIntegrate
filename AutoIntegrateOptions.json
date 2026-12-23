@@ -1,6 +1,6 @@
 {
- "version": "AutoIntegrate v1.90.2",
- "generated": "Sat Dec 19 2026 22:14:01 GMT+0200 (FLE Standard Time)",
+ "version": "AutoIntegrate v1.90.2 test2",
+ "generated": "Thu Dec 24 2026 00:17:32 GMT+0200 (FLE Standard Time)",
  "options": [
   {
    "key": "local_normalization",
@@ -81,14 +81,31 @@
    "def": false,
    "tip": "",
    "applies": "",
-   "controls": [],
-   "expert": true,
-   "tabs": [],
-   "sections": [],
-   "in_gui": false,
-   "kind": "",
-   "label": "",
-   "tooltip": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Fix column defects",
+     "tooltip": "If checked, fix linear column defects by using linear defect detection algorithm from LinearDefectDetection.js script. Defect information is used by CosmeticCorrection to fix the defects.",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Settings",
+     "section": "Image processing parameters",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Settings"
+   ],
+   "sections": [
+    "Image processing parameters"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Fix column defects",
+   "tooltip": "If checked, fix linear column defects by using linear defect detection algorithm from LinearDefectDetection.js script. Defect information is used by CosmeticCorrection to fix the defects.",
    "values": null,
    "min": null,
    "max": null
@@ -100,14 +117,31 @@
    "def": false,
    "tip": "",
    "applies": "",
-   "controls": [],
-   "expert": true,
-   "tabs": [],
-   "sections": [],
-   "in_gui": false,
-   "kind": "",
-   "label": "",
-   "tooltip": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Fix row defects",
+     "tooltip": "If checked, fix linear row defects by using linear defect detection algorithm from LinearDefectDetection.js script. Defect information is used by CosmeticCorrection to fix the defects.",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Settings",
+     "section": "Image processing parameters",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Settings"
+   ],
+   "sections": [
+    "Image processing parameters"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Fix row defects",
+   "tooltip": "If checked, fix linear row defects by using linear defect detection algorithm from LinearDefectDetection.js script. Defect information is used by CosmeticCorrection to fix the defects.",
    "values": null,
    "min": null,
    "max": null
@@ -4172,14 +4206,14 @@
    "key": "mldenoise_gpu_sessions",
    "name": "MLDenoise GPU sessions",
    "type": "I",
-   "def": 2,
+   "def": 1,
    "tip": "",
    "applies": "",
    "controls": [
     {
      "kind": "integer",
      "label": "",
-     "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>On GPUs with little memory, for example 6 GB or less, use 1 session if MLDenoise fails with a memory allocation error.</p>",
+     "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>Default is 1 session, GPU memory is more important than speed when several AI tools are run one after another.</p>",
      "values": null,
      "min": 1,
      "max": 8,
@@ -4199,7 +4233,7 @@
    "in_gui": true,
    "kind": "integer",
    "label": "",
-   "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>On GPUs with little memory, for example 6 GB or less, use 1 session if MLDenoise fails with a memory allocation error.</p>",
+   "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>Default is 1 session, GPU memory is more important than speed when several AI tools are run one after another.</p>",
    "values": null,
    "min": 1,
    "max": 8
@@ -4316,14 +4350,14 @@
    "key": "mlstarextraction_gpu_sessions",
    "name": "MLStarExtraction GPU sessions",
    "type": "I",
-   "def": 2,
+   "def": 1,
    "tip": "",
    "applies": "",
    "controls": [
     {
      "kind": "integer",
      "label": "",
-     "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>On GPUs with little memory, for example 6 GB or less, use 1 session if MLStarExtraction fails with a memory allocation error.</p>",
+     "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>Default is 1 session, GPU memory is more important than speed when several AI tools are run one after another.</p>",
      "values": null,
      "min": 1,
      "max": 8,
@@ -4343,7 +4377,7 @@
    "in_gui": true,
    "kind": "integer",
    "label": "",
-   "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>On GPUs with little memory, for example 6 GB or less, use 1 session if MLStarExtraction fails with a memory allocation error.</p>",
+   "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>Default is 1 session, GPU memory is more important than speed when several AI tools are run one after another.</p>",
    "values": null,
    "min": 1,
    "max": 8
@@ -6345,8 +6379,8 @@
   },
   {
    "key": "RGBHa_test_value",
-   "name": "Narrowband RGB mapping O bandwidth",
-   "type": "R",
+   "name": "Ha RGB mapping test value",
+   "type": "S",
    "def": "Mapping",
    "tip": "",
    "applies": "interface narrowband",
@@ -8960,7 +8994,7 @@
     {
      "kind": "list",
      "label": "",
-     "tooltip": "<p>Dual narrowband mode for color images acquired with dual narrowband filters that pass the H-alpha and [O III] lines. The red channel is corrected with the Ha MARS data and the green and blue channels with the OIII MARS data. Gradient models are computed on channels cleaned of the contribution of the other emission line, and the corrected image keeps its original channel content.</p><p>With <i>Auto scale factors</i> the cleaning factors are also optimized for each image.</p><p><b>Auto</b> uses dual narrowband mode when the SPCC filter set is a dual narrowband filter, like Seestar LP, Optolong L-eXtreme or IDAS NBZ II. With SPCC filter set Auto, Seestar LP filter is detected from image keywords.</p><p><b>On</b> uses dual narrowband mode for all color images, <b>Off</b> never uses it.</p><p>Has no effect on mono images. Requires PixInsight 1.9.6 build 1725 or newer.</p>",
+     "tooltip": "<p>Dual narrowband mode for color images acquired with dual narrowband filters that pass the H-alpha and [O III] lines. The red channel is corrected with the Ha MARS data and the green and blue channels with the OIII MARS data. Gradient models are computed on channels cleaned of the contribution of the other emission line, and the corrected image keeps its original channel content.</p><p>With <i>Auto scale factors</i> the cleaning factors are also optimized for each image.</p><p><b>Auto</b> uses dual narrowband mode when the SPCC filter set is a dual narrowband filter, like Seestar LP, Optolong L-eXtreme or IDAS NBZ II. With SPCC filter set Auto, Seestar LP filter is detected from image keywords. It is not used if the image is combined from mono filter files.</p><p><b>On</b> uses dual narrowband mode for all color images, <b>Off</b> never uses it.</p><p>Has no effect on mono images. Requires PixInsight 1.9.6 build 1725 or newer.</p>",
      "values": [
       "Auto",
       "On",
@@ -8984,7 +9018,7 @@
    "in_gui": true,
    "kind": "list",
    "label": "",
-   "tooltip": "<p>Dual narrowband mode for color images acquired with dual narrowband filters that pass the H-alpha and [O III] lines. The red channel is corrected with the Ha MARS data and the green and blue channels with the OIII MARS data. Gradient models are computed on channels cleaned of the contribution of the other emission line, and the corrected image keeps its original channel content.</p><p>With <i>Auto scale factors</i> the cleaning factors are also optimized for each image.</p><p><b>Auto</b> uses dual narrowband mode when the SPCC filter set is a dual narrowband filter, like Seestar LP, Optolong L-eXtreme or IDAS NBZ II. With SPCC filter set Auto, Seestar LP filter is detected from image keywords.</p><p><b>On</b> uses dual narrowband mode for all color images, <b>Off</b> never uses it.</p><p>Has no effect on mono images. Requires PixInsight 1.9.6 build 1725 or newer.</p>",
+   "tooltip": "<p>Dual narrowband mode for color images acquired with dual narrowband filters that pass the H-alpha and [O III] lines. The red channel is corrected with the Ha MARS data and the green and blue channels with the OIII MARS data. Gradient models are computed on channels cleaned of the contribution of the other emission line, and the corrected image keeps its original channel content.</p><p>With <i>Auto scale factors</i> the cleaning factors are also optimized for each image.</p><p><b>Auto</b> uses dual narrowband mode when the SPCC filter set is a dual narrowband filter, like Seestar LP, Optolong L-eXtreme or IDAS NBZ II. With SPCC filter set Auto, Seestar LP filter is detected from image keywords. It is not used if the image is combined from mono filter files.</p><p><b>On</b> uses dual narrowband mode for all color images, <b>Off</b> never uses it.</p><p>Has no effect on mono images. Requires PixInsight 1.9.6 build 1725 or newer.</p>",
    "values": [
     "Auto",
     "On",
@@ -11926,7 +11960,7 @@
   {
    "key": "veralux_color_strategy",
    "name": "VeraLux color strategy",
-   "type": "I",
+   "type": "R",
    "def": 0,
    "tip": "",
    "applies": "color",
@@ -12374,7 +12408,7 @@
   {
    "key": "histogram_stretch_target",
    "name": "Histogram stretch target",
-   "type": "I",
+   "type": "R",
    "def": 0.25,
    "tip": "",
    "applies": "",
@@ -12410,7 +12444,7 @@
   {
    "key": "other_stretch_target",
    "name": "Logarithmic stretch target",
-   "type": "I",
+   "type": "R",
    "def": 0.25,
    "tip": "",
    "applies": "",
@@ -15124,7 +15158,7 @@
   {
    "key": "enhancements_ET_order",
    "name": "Enh ExponentialTransformation Order",
-   "type": "I",
+   "type": "R",
    "def": 1,
    "tip": "",
    "applies": "",
@@ -15428,7 +15462,7 @@
   {
    "key": "enhancements_LHE_kernelradius",
    "name": "Enh LHE kernel radius",
-   "type": "I",
+   "type": "R",
    "def": 110,
    "tip": "",
    "applies": "",
@@ -17006,7 +17040,7 @@
   {
    "key": "enhancements_unsharpmask_stddev",
    "name": "Enh unsharpmask stddev",
-   "type": "I",
+   "type": "R",
    "def": 2,
    "tip": "",
    "applies": "",
@@ -17042,7 +17076,7 @@
   {
    "key": "enhancements_unsharpmask_amount",
    "name": "Enh unsharpmask amount",
-   "type": "I",
+   "type": "R",
    "def": 0.8,
    "tip": "",
    "applies": "",
@@ -17342,7 +17376,7 @@
   {
    "key": "enhancements_clarity_stddev",
    "name": "Enh clarity stddev",
-   "type": "I",
+   "type": "R",
    "def": 100,
    "tip": "",
    "applies": "",
@@ -17378,7 +17412,7 @@
   {
    "key": "enhancements_clarity_amount",
    "name": "Enh clarity amount",
-   "type": "I",
+   "type": "R",
    "def": 0.3,
    "tip": "",
    "applies": "",
@@ -18146,7 +18180,7 @@
     {
      "kind": "checkbox",
      "label": "Use on lights",
-     "tooltip": "<p>Use bias files on light frames.</p><p>If there are master dark files, bias files are ignored on light frames unless explicitly enabled.</p>",
+     "tooltip": "<p>Use bias files on light frames.</p><p>If there are master dark files, bias files are ignored on light frames unless explicitly enabled. Bias files are always used if Optimize is checked in dark files.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -18166,7 +18200,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Use on lights",
-   "tooltip": "<p>Use bias files on light frames.</p><p>If there are master dark files, bias files are ignored on light frames unless explicitly enabled.</p>",
+   "tooltip": "<p>Use bias files on light frames.</p><p>If there are master dark files, bias files are ignored on light frames unless explicitly enabled. Bias files are always used if Optimize is checked in dark files.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -18254,7 +18288,7 @@
     {
      "kind": "checkbox",
      "label": "Pre-calibrate",
-     "tooltip": "<p>If checked darks are pre-calibrated with bias and not during ImageCalibration.</p>",
+     "tooltip": "<p>If checked darks are pre-calibrated with bias and not during ImageCalibration.</p><p>Bias files are subtracted from darks only if also Use on darks is checked in bias files.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -18274,7 +18308,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Pre-calibrate",
-   "tooltip": "<p>If checked darks are pre-calibrated with bias and not during ImageCalibration.</p>",
+   "tooltip": "<p>If checked darks are pre-calibrated with bias and not during ImageCalibration.</p><p>Bias files are subtracted from darks only if also Use on darks is checked in bias files.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -18697,7 +18731,7 @@
   {
    "key": "output_pedestal",
    "name": "Output pedestal",
-   "type": "B",
+   "type": "I",
    "def": 0,
    "tip": "",
    "applies": "",
