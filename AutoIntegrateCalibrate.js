@@ -289,7 +289,7 @@ runCalibrateDarks(fileNames, masterbiasPath)
             return fileNames;
       }
 
-      console.noteln("runCalibrateDarks, images[0] " + fileNames[0][1] + ", master bias " + masterbiasPath);
+      console.noteln("runCalibrateDarks, images[0] " + fileNames[0] + ", master bias " + masterbiasPath);
       console.writeln("runCalibrateDarks, master bias " + masterbiasPath);
       var node = this.flowchart.flowchartOperation("ImageCalibration:darks");
 
@@ -610,6 +610,18 @@ darkIsBiasCalibrated(darkPath)
       return this.par.pre_calibrate_darks.val;
 }
 
+// Add CALSTAT keyword for a generated master dark. It is added also when bias is not subtracted,
+// without CALSTAT darkIsBiasCalibrated uses the pre-calibrate option which can be different when
+// the master dark is used in a later run. If bias is not subtracted here then a possible CALSTAT
+// from the dark files is kept.
+addMasterDarkCalstat(win, master_keywords, bias_subtracted)
+{
+      if (!bias_subtracted && this.util.findKeywordName(win, "CALSTAT")) {
+            return;
+      }
+      master_keywords.push({ name: "CALSTAT", value: bias_subtracted ? "B" : "NONE", comment: "Calibration status: B=bias subtracted" });
+}
+
 getFileProcessedStatusCalibrated(fileNames, postfix)
 {
       return this.engine.getFileProcessedStatusEx(fileNames, postfix, this.global.outputRootDir + this.global.AutoCalibratedDir);
@@ -816,14 +828,9 @@ calibrateEngine(filtered_lights)
         * for each exposure time group.
         */
 
-       // CALSTAT keyword for generated master darks. If darks should be pre-calibrated but bias
-       // use on darks is disabled or there are no bias files, runCalibrateDarks does not subtract
-       // bias. That must be marked in the master dark, without CALSTAT darkIsBiasCalibrated uses
-       // the pre-calibrate option.
-       var darkCalstat = null;
-       if (this.par.pre_calibrate_darks.val) {
-             darkCalstat = masterbiasPath != null && this.par.bias_use_on_darks.val ? "B" : "NONE";
-       }
+       // Bias is subtracted from darks only if they are pre-calibrated, there are bias files and
+       // bias use on darks is enabled. The result is marked in the generated master darks.
+       var darkBiasSubtracted = this.par.pre_calibrate_darks.val && masterbiasPath != null && this.par.bias_use_on_darks.val;
 
        if (this.par.dark_master_files.val) {
              this.util.addProcessingStep("calibrateEngine use existing master dark files " + this.engine.darkFileNames);
@@ -868,10 +875,7 @@ calibrateEngine(filtered_lights)
                    let master_keywords = [
                          { name: "EXPTIME", value: groupExptime.toString(), comment: "Exposure time for master dark" },
                          { name: "IMAGETYP", value: "Master dark", comment: "Type of image" } ];
-                   if (darkCalstat != null) {
-                         master_keywords[master_keywords.length] =
-                               { name: "CALSTAT", value: darkCalstat, comment: "Calibration status: B=bias subtracted" };
-                   }
+                   this.addMasterDarkCalstat(win, master_keywords, darkBiasSubtracted);
                    this.util.setFITSKeywords(win, master_keywords);
                    var masterdarkPath = this.engine.saveMasterWindow(this.global.outputRootDir, masterdarkid);
                    this.engine.guiUpdatePreviewId(masterdarkid);
@@ -905,10 +909,7 @@ calibrateEngine(filtered_lights)
                                let master_keywords = [
                                      { name: "IMAGETYP", value: "Master dark", comment: "Type of image" },
                                      { name: "EXPTIME", value: groupExptime.toString(), comment: "Exposure time for master dark" } ];
-                               if (darkCalstat != null) {
-                                     master_keywords[master_keywords.length] =
-                                           { name: "CALSTAT", value: darkCalstat, comment: "Calibration status: B=bias subtracted" };
-                               }
+                               this.addMasterDarkCalstat(win, master_keywords, darkBiasSubtracted);
                                this.util.setFITSKeywords(win, master_keywords);
                                var groupMasterPath = this.engine.saveMasterWindow(this.global.outputRootDir, masterdarkid);
                                this.engine.guiUpdatePreviewId(masterdarkid);

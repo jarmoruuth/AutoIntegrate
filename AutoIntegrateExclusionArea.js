@@ -378,9 +378,6 @@ exportExclusionMask(targetWindow, exclusionAreaPolygons) {
    var maskWindow = new ImageWindow(width, height, 1, 32, true, false, "ExclusionMask");
    var maskView = maskWindow.mainView;
    
-   // Initialize to black (0)
-   maskView.image.fill(0);
-   
    // Draw exclusion polygons as white (1)
    // We could use the Graphics class here, but for simplicity,
    // we'll just use the isPointInPolygon to set each pixel
@@ -391,6 +388,10 @@ exportExclusionMask(targetWindow, exclusionAreaPolygons) {
       pixel is very slow to clean up.
     */
    var maskImage = maskView.image;
+   
+   // Initialize to black (0)
+   maskImage.fill(0);
+   
    for (var y = 0; y < height; y++) {
       for (var x = 0; x < width; x++) {
          if (this.engine.isPointExcluded(x, y, exclusionAreaPolygons)) {

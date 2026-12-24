@@ -128,21 +128,22 @@ class AutoIntegrateGradientCorrectionDialog extends Dialog {
         if (txt == null) {
             txt = imgWin.mainView.id + " [Preview]";
         }
-        this.previewTxt = txt;
-        this.previewImage = imgWin.mainView.image;
         // make a stretched copy of the image for AutoSTF preview
         var tempWindow = this.util.copyWindowEx(imgWin, "tmp_preview_window", true);
         try {
             this.engine.autoStretch(tempWindow);
-            if (this.autoSTFPreviewImage != null) {
-                // Preview control has its own bitmap. Do not free previewImage, it is the image of the target window.
-                this.autoSTFPreviewImage.free();
-                this.autoSTFPreviewImage = null;
-            }
-            this.autoSTFPreviewImage = new Image(tempWindow.mainView.image);
+            var newAutoSTFPreviewImage = new Image(tempWindow.mainView.image);
         } finally {
             tempWindow.forceClose();
         }
+        // Replace old images only when the stretched image is ready, so there are always both images or none
+        if (this.autoSTFPreviewImage != null) {
+            // Preview control has its own bitmap. Do not free previewImage, it is the image of the target window.
+            this.autoSTFPreviewImage.free();
+        }
+        this.autoSTFPreviewImage = newAutoSTFPreviewImage;
+        this.previewImage = imgWin.mainView.image;
+        this.previewTxt = txt;
     }
 
     setPreviewIdReset(id, keep_zoom, histogramInfo)

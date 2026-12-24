@@ -16700,6 +16700,10 @@ findBounding_box(lowClipImageWindow)
       let number_cycle = 0;
       let any_border_inwards = false;
       for (;;) {
+            if (left_col >= right_col || top_row >= bottom_row) {
+                  // Borders moved past each other
+                  return { success: false, box: full_box, crop_errors: "Crop failed, no valid area found for crop." };
+            }
             // Ensure that we terminate in case of unreasonable borders
             number_cycle += 1;
             if (number_cycle>100) 
@@ -16707,10 +16711,6 @@ findBounding_box(lowClipImageWindow)
                   crop_errors = "Crop failed, borders too wiggly for crop after " + number_cycle + " cycles."; 
                   crop_success = false;
                   break;
-            }
-            if (left_col >= right_col || top_row >= bottom_row) {
-                  // Borders moved past each other
-                  return { success: false, box: full_box, crop_errors: "Crop failed, no valid area found for crop." };
             }
 
             let all_valid = true;
