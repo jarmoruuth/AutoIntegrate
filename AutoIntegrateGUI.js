@@ -44,6 +44,7 @@ class AutoIntegrateNarrowbandSelectMultipleDialog extends Dialog
       constructor(global, util, mappings_list)
       {
             super();
+            this.global = global;
             this.util = util;
             this.restyle();
 
@@ -74,7 +75,7 @@ class AutoIntegrateNarrowbandSelectMultipleDialog extends Dialog
             }
             this.checked_status[i] = checked
 
-            var cb = new CheckBox( this );
+            let cb = new CheckBox( this );
             cb.text = this.global.narrowBandPalettes[i].name;
             cb.toolTip = "<p>R: " + this.global.narrowBandPalettes[i].R + ", G: " + this.global.narrowBandPalettes[i].G + ", B: " + this.global.narrowBandPalettes[i].B + "</p>";
             cb.checked = checked;
@@ -7362,7 +7363,7 @@ AutoIntegrateDialog()
       this.narrowbandSelectMultipleButton.toolTip = "<p>Select narrowband mappings.</p>";
       this.narrowbandSelectMultipleButton.onClick = () =>
       {
-            let narrowbandSelectMultiple = new AutoIntegrateNarrowbandSelectMultipleDialog(global, this.util, this.par.narrowband_multiple_mappings_list.val);
+            let narrowbandSelectMultiple = new AutoIntegrateNarrowbandSelectMultipleDialog(this.global, this.util, this.par.narrowband_multiple_mappings_list.val);
             narrowbandSelectMultiple.windowTitle = "Select Narrowband Mappings";
             if (narrowbandSelectMultiple.execute()) {
                   if (narrowbandSelectMultiple.names == null) {
