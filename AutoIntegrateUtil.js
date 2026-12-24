@@ -3311,23 +3311,27 @@ adjustDialogToScreen(dialog, preview_control, maxsize, preview_width, preview_he
             prev_preview_width = preview_width;
             prev_preview_height = preview_height;
       
-            /* With maxsize, try to make dialog bigger if it is smaller than target size.
+            /* With maxsize, dialog size should be between target size - limit and target size. Make
+             * dialog bigger if it is below that range and smaller if it is above it. Ranges must not
+             * overlap, otherwise steps cancel each other and the size does not change.
+             * Without maxsize, only make dialog smaller until it is below target size - limit.
              */
-            if (maxsize && dialog_width < target_width + limit) {
+            var max_width = maxsize ? target_width - 1 : target_width - limit;
+            var max_height = maxsize ? target_height - 1 : target_height - limit;
+
+            if (maxsize && dialog_width < target_width - limit) {
                   preview_width = preview_width + step;
                   if (this.par.debug.val) console.writeln("DEBUG:adjustDialogToScreen, increase preview width to " + preview_width);
             }
-            if (maxsize && dialog_height < target_height + limit) {
+            if (maxsize && dialog_height < target_height - limit) {
                   preview_height = preview_height + step;
                   if (this.par.debug.val) console.writeln("DEBUG:adjustDialogToScreen, increase preview height to " + preview_height);
             }
-            /* Make dialog smaller if it is bigger than target size.
-             */
-            if (dialog_width > target_width - limit) {
+            if (dialog_width > max_width) {
                   preview_width = preview_width - step;
                   if (this.par.debug.val) console.writeln("DEBUG:adjustDialogToScreen, decrease preview width to " + preview_width);
             }
-            if (dialog_height > target_height - limit) {
+            if (dialog_height > max_height) {
                   preview_height = preview_height - step;
                   if (this.par.debug.val) console.writeln("DEBUG:adjustDialogToScreen, decrease preview height to " + preview_height);
             }
