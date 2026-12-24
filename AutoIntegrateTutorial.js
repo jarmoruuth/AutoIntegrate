@@ -222,7 +222,7 @@ constructor(global, util) {
         this.docsButton.text = "📖 Online Documentation";
         this.docsButton.toolTip = "Open AutoIntegrate documentation in browser";
         this.docsButton.onClick = () => {
-            Console.writeln("Documentation: " + global.autointegrateinfo_link);
+            console.writeln("Documentation: " + global.autointegrateinfo_link);
             Dialog.openBrowser(global.autointegrateinfo_link);
         };
         
@@ -231,7 +231,7 @@ constructor(global, util) {
         this.forumButton.text = "💬 Support Forum";
         this.forumButton.toolTip = "Visit the AutoIntegrate forum for help and discussion";
         this.forumButton.onClick = () => {
-            Console.writeln("Forum: https://forums.ruuth.xyz/");
+            console.writeln("Forum: https://forums.ruuth.xyz/");
             Dialog.openBrowser("https://forums.ruuth.xyz/");
         };
         
@@ -240,7 +240,7 @@ constructor(global, util) {
         this.videoButton.text = "🎥 Video Tutorials";
         this.videoButton.toolTip = "Watch video guides on YouTube";
         this.videoButton.onClick = () => {
-            Console.writeln("Videos: https://www.youtube.com/watch?v=so8T765h-Kc");
+            console.writeln("Videos: https://www.youtube.com/watch?v=so8T765h-Kc");
             Dialog.openBrowser("https://www.youtube.com/watch?v=so8T765h-Kc");
         };
         
@@ -583,7 +583,7 @@ markSelectedAsCompleted() {
       this.markTutorialCompleted(node.tutorialId);
       this.populateTutorials();
       
-      Console.noteln("Tutorial marked as completed: " + node.tutorialData.name);
+      console.noteln("Tutorial marked as completed: " + node.tutorialData.name);
 };
 
 // Reset all tutorials
@@ -1012,7 +1012,7 @@ endTutorial(completed = false) {
     if (completed && this.currentTutorialId && !this.global.do_not_write_settings) {
         var key = "Tutorial_" + this.currentTutorialId + "_Completed";
         Settings.write("AutoIntegrate" + '/' + key, DataType.Boolean, true);
-        Console.noteln("Tutorial completed: " + this.currentTutorialId);
+        console.noteln("Tutorial completed: " + this.currentTutorialId);
     }
     
     this.util.updateLayout(this.dialog);
