@@ -1,6 +1,6 @@
 {
  "version": "AutoIntegrate v1.90.2",
- "generated": "Thu Dec 24 2026 00:22:02 GMT+0200 (FLE Standard Time)",
+ "generated": "Thu Dec 24 2026 13:26:37 GMT+0200 (FLE Standard Time)",
  "options": [
   {
    "key": "local_normalization",
@@ -89,18 +89,18 @@
      "values": null,
      "min": null,
      "max": null,
-     "tab": "Settings",
-     "section": "Image processing parameters",
-     "expert": false,
+     "tab": "Other",
+     "section": "Other parameters",
+     "expert": true,
      "located": true
     }
    ],
-   "expert": false,
+   "expert": true,
    "tabs": [
-    "Settings"
+    "Other"
    ],
    "sections": [
-    "Image processing parameters"
+    "Other parameters"
    ],
    "in_gui": true,
    "kind": "checkbox",
@@ -125,18 +125,18 @@
      "values": null,
      "min": null,
      "max": null,
-     "tab": "Settings",
-     "section": "Image processing parameters",
-     "expert": false,
+     "tab": "Other",
+     "section": "Other parameters",
+     "expert": true,
      "located": true
     }
    ],
-   "expert": false,
+   "expert": true,
    "tabs": [
-    "Settings"
+    "Other"
    ],
    "sections": [
-    "Image processing parameters"
+    "Other parameters"
    ],
    "in_gui": true,
    "kind": "checkbox",
