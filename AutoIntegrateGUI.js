@@ -750,6 +750,7 @@ Autorun(parent)
                   catch(err) {
                         console.criticalln(err);
                         console.criticalln("Processing stopped!");
+                        this.flowchart.flowchartStopped(this.global.processing_canceled);
                         this.engine.writeProcessingStepsAndEndLog(null, false, null, true);
                         this.global.is_processing = this.global.processing_state.none;
                         stopped = true;
@@ -4252,6 +4253,7 @@ newAutoContinueButton(parent, toolbutton)
       {
             this.exitFromDialog();
             console.writeln("Start AutoContinue");
+            this.global.processing_canceled = false;
 
             // Do not create subdirectory structure with AutoContinue
 
@@ -4314,6 +4316,7 @@ newAutoContinueButton(parent, toolbutton)
             catch(err) {
                   console.criticalln(err);
                   console.criticalln("Processing stopped!");
+                  this.flowchart.flowchartStopped(this.global.processing_canceled);
                   this.engine.writeProcessingStepsAndEndLog(null, true, null, true);
                   this.global.run_auto_continue = false;
                   this.global.is_processing = this.global.processing_state.none;

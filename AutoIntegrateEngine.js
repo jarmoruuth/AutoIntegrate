@@ -7387,7 +7387,7 @@ runLocalNormalization(imagetable, refImage, filter)
       }
 
       this.util.addProcessingStepAndStatusInfo("Local normalization, filter " + filter + ", reference image " + refImage);
-      var node = this.flowchart.flowchartOperation("LocalNormalization");
+      var node = this.flowchart.flowchartOperation("LocalNormalization", !this.par.local_normalization.val);
 
       if (this.global.get_flowchart_data) {
             console.writeln("runLocalNormalization, flowchart run");
@@ -7522,7 +7522,7 @@ linearFitImage(refViewId, targetId, add_to_flowchart = false)
 runDrizzleIntegration(integrationImageId, images, name, local_normalization)
 {
       this.util.addProcessingStepAndStatusInfo("Run DrizzleIntegration");
-      var node = this.flowchart.flowchartOperation("DrizzleIntegration");
+      var node = this.flowchart.flowchartOperation("DrizzleIntegration", this.par.use_drizzle.auto_selected);
 
       if (this.global.get_flowchart_data) {
             return this.flowchartNewIntegrationImage(images[0][1], this.ppar.win_prefix + "Integration_" + name);
@@ -10366,7 +10366,7 @@ runHistogramTransform(GC_win, iscolor, type)
             // Stretching method is selected by sky analysis during processing
             var node = this.flowchart.flowchartOperation(this.autoStretchingName + flowchart_name);
       } else {
-            var node = this.flowchart.flowchartOperation(image_stretching + flowchart_name);
+            var node = this.flowchart.flowchartOperation(image_stretching + flowchart_name, this.image_stretching_auto && type != 'stars' && type != 'mask');
       }
       if (this.global.get_flowchart_data) {
             return GC_win;
@@ -12055,6 +12055,7 @@ runColorCalibrationProcess(imgWin, roi, structureDetection = false, node = null)
       var txt = "ColorCalibration" + (this.util.findKeywordName(imgWin, "AutoIntegrateStars") ? ":stars" : "");
       if (node) {
             node.txt = txt;
+            node.auto = true;
       } else {
             node = this.flowchart.flowchartOperation(txt);
       }
@@ -12234,6 +12235,7 @@ runSPCC(imgWin, phase)
 
       if (node) {
             node.txt = "SpectrophotometricColorCalibration" + stars_txt;
+            node.auto = auto_spcc;
       }
       this.printAndSaveProcessValues(P, "", imgWin.mainView.id);
       this.engine_end_process(node, imgWin, "SpectrophotometricColorCalibration");

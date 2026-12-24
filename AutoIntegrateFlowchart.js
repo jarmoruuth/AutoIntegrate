@@ -34,6 +34,7 @@ constructor(global, util) {
       this.flowchart_not_run = [];        // planned operations that were skipped
       this.flowchart_unplanned = [];      // operations not in the generated flowchart
       this.flowchart_auto_added = [];     // operations added by Auto decisions during processing
+      this.flowchart_stopped = false;     // processing stopped to an error or it was canceled
 
       // Globals for section: Draw flowchart Preview Image
 
@@ -48,8 +49,11 @@ constructor(global, util) {
       // red       0xffff0000
       //                          blue        green       orange      magenta     cyan        yellow      black
       this.flowchart_colors =    [ 0xffb3d1ff, 0xffc2f0c2, 0xffffd7b5, 0xffffb3ff, 0xffb3f0ff, 0xffffffb3, 0xff000000 ];      // For background
-      this.flowchart_active_id_color = 0xffff0000;      // For active node, red
+      this.flowchart_active_id_color = 0xff0055d4;      // For active node, strong blue
+      this.flowchart_failed_color = 0xffff0000;         // For failed node, red
       this.flowchart_inactive_id_color = 0xFFD3D3D3;    // For inactive node, light gray
+      this.flowchart_skipped_color = 0xff989898;        // For node that Auto decided not to use, dimmed
+      this.flowchart_skipped_text_color = 0xff505050;
 
       this.flowchart_is_background_image = false;
       this.flowchart_garbagecollection_ctr = 0;
@@ -72,14 +76,42 @@ setGUI(aigui) {
 // height: height of the node including margins for text and box
 // level: level in the graph
 // boxwidth: width of the box, this is max box width in the level
+//
+// Optional node elements set during processing
+// auto: operation was selected by an Auto option
+// skipped: planned operation that an Auto option decided not to use
+// failed: operation failed
+
+// Node text with Auto information but without time
+node_get_status_txt(node)
+{
+      if (node.skipped) {
+            return node.txt + " (not used)";
+      } else if (node.auto) {
+            return node.txt + " (Auto)";
+      } else {
+            return node.txt;
+      }
+}
 
 node_get_txt(node)
 {
       if (this.par.flowchart_time.val) {
-            return node.txt + this.util.get_node_execute_time_str(node);
+            return this.node_get_status_txt(node) + this.util.get_node_execute_time_str(node);
       } else {
-            return node.txt;
+            return this.node_get_status_txt(node);
       }
+}
+
+// True if node is currently running. While a mask is created its operations are
+// not drawn so the mask node is shown as running.
+flowchartNodeIsRunning(node)
+{
+      if (this.flowchart_stopped || this.global.flowchartActiveId <= 0) {
+            return false;
+      }
+      return (node.id && node.id == this.global.flowchartActiveId)
+             || (node.type == "mask" && this.flowchart_active && node === this.flowchartCurrent);
 }
 
 // Get child nodes that are drawn, empty childs are ignored
@@ -220,7 +252,13 @@ flowchartDrawText(graphics, x, y, node)
       if (this.par.flowchart_debug.val) {
             console.writeln("flowchartDrawText: node.id " + node.id + ", flowchartActiveId " + this.global.flowchartActiveId);
       }
-      if (check_special_color && node.id == this.global.flowchartActiveId) {
+      if (drawbox && node.skipped) {
+            graphics.brush = new Brush( this.flowchart_skipped_color );
+            graphics.pen = new Pen(this.flowchart_skipped_text_color, 1);
+      } else if (drawbox && node.failed) {
+            graphics.brush = new Brush( this.flowchart_failed_color );
+            graphics.pen = new Pen(0xffffffff, 1);       // white
+      } else if (drawbox && this.flowchartNodeIsRunning(node)) {
             graphics.brush = new Brush( this.flowchart_active_id_color );
             graphics.pen = new Pen(0xffffffff, 1);       // white
       } else if (check_special_color && node.id > this.global.flowchartActiveId) {
@@ -523,7 +561,8 @@ flowchartNewNode(type, txt)
 // run, for example a step that was decided not to run during processing, and they
 // are removed. If not found, the operation is not in the generated flowchart and
 // the position is not changed so that the following operations still match.
-flowchartCheckOperationList(type, txt)
+// If auto is true the operation was selected by an Auto option.
+flowchartCheckOperationList(type, txt, auto = false)
 {
       if (this.global.debug) console.writeln("flowchartCheckOperationList");
       const lookahead = 5;
@@ -563,6 +602,12 @@ flowchartCheckOperationList(type, txt)
       }
       if (node == null) {
             node = this.flowchartNewNode(type, txt);
+            if (this.flowchart_auto_added.indexOf(txt) >= 0) {
+                  auto = true;
+            }
+      }
+      if (auto) {
+            node.auto = true;
       }
       this.flowchartOperationList.push(node);
 
@@ -586,7 +631,8 @@ flowchartRemoveListRange(first, last)
       }
 }
 
-flowchartOperation(txt)
+// If auto is true the operation was selected by an Auto option
+flowchartOperation(txt, auto = false)
 {
       this.util.testProgress("Process begin " + txt);
       if (!this.flowchart_active) {
@@ -595,7 +641,7 @@ flowchartOperation(txt)
       this.flowchart_operation_level++;
       console.writeln("Process begin " + txt);
       if (this.par.flowchart_debug.val) console.writeln("flowchartOperation " + txt + ", flowchart_operation_level: " + this.flowchart_operation_level);
-      var node = this.flowchartCheckOperationList("process", txt);
+      var node = this.flowchartCheckOperationList("process", txt, auto);
       this.flowchartCurrent.list.push( node );
       this.gui.flowchartUpdated();
       node.start_time = Date.now();
@@ -613,6 +659,7 @@ flowchartRenameOperations(oldtxt, newtxt, first_only = false)
       for (var i = 0; i < list.length; i++) {
             if (list[i].id > this.global.flowchartActiveId && list[i].txt == oldtxt) {
                   list[i].txt = newtxt;
+                  list[i].auto = true;
                   count++;
                   if (first_only) {
                         break;
@@ -625,9 +672,10 @@ flowchartRenameOperations(oldtxt, newtxt, first_only = false)
       }
 }
 
-// Remove operations that are not yet run from the previously generated flowchart.
-// Used when an Auto option decides during processing that an operation is not run,
-// like Auto drizzle, so the flowchart shown during processing matches what is run.
+// Remove operations that are not yet run from the operations of the previously
+// generated flowchart. Used when an Auto option decides during processing that an
+// operation is not run, like Auto drizzle. Operations are not removed from the
+// flowchart, they are shown as not used.
 // Operation ids are renumbered so they match operation positions.
 // If first_only is true only the next operation is removed.
 flowchartRemoveOperations(txt, first_only = false)
@@ -649,8 +697,8 @@ flowchartRemoveOperations(txt, first_only = false)
             newlist[i].id = i + 1;
       }
       this.global.flowchartOperationList = newlist;
-      if (this.global.flowchartData != null) {
-            this.flowchartRemoveNodes(this.global.flowchartData, removed);
+      for (var i = 0; i < removed.length; i++) {
+            removed[i].skipped = true;
       }
       console.writeln("Flowchart: removed " + removed.length + " operations " + txt);
       this.gui.flowchartUpdated();
@@ -666,6 +714,72 @@ flowchartAutoAddedOperation(txt)
             this.flowchart_auto_added.push(txt);
       }
       console.writeln("Flowchart: added operation " + txt);
+}
+
+// Find path from parent to node, returns an array of nodes or null if not found
+flowchartFindPath(parent, node)
+{
+      if (parent === node) {
+            return [ parent ];
+      }
+      for (var i = 0; i < parent.list.length; i++) {
+            var path = this.flowchartFindPath(parent.list[i], node);
+            if (path != null) {
+                  return [ parent ].concat(path);
+            }
+      }
+      return null;
+}
+
+// Find a node in the current flowchart that corresponds to a node in the generated
+// flowchart. Operations that were run are the same nodes in both flowcharts, other
+// nodes are found using operations below them. Returns { parent, index } or null.
+flowchartFindRunNode(runroot, node, depth = 0, topnode = node)
+{
+      if (node.type == "process" || node.type == "mask") {
+            var path = this.flowchartFindPath(runroot, node);
+            var pos = path != null ? path.length - 1 - depth : 0;
+            if (pos < 1 || path[pos].type != topnode.type) {
+                  return null;
+            }
+            return { parent: path[pos - 1], index: path[pos - 1].list.indexOf(path[pos]) };
+      }
+      for (var i = 0; i < node.list.length; i++) {
+            var res = this.flowchartFindRunNode(runroot, node.list[i], depth + 1, topnode);
+            if (res != null) {
+                  return res;
+            }
+      }
+      return null;
+}
+
+// Add operations that Auto decided not to use from the generated flowchart to the
+// flowchart of the operations that were run. Position is found using the closest
+// operations that were run in the same branch.
+flowchartAddSkippedNodes(parent, runroot)
+{
+      var list = parent.list;
+      for (var i = 0; i < list.length; i++) {
+            if (!list[i].skipped) {
+                  if (list[i].type != "process" && list[i].type != "mask") {
+                        this.flowchartAddSkippedNodes(list[i], runroot);
+                  }
+                  continue;
+            }
+            var pos = null;
+            for (var j = i - 1; j >= 0 && pos == null; j--) {
+                  pos = this.flowchartFindRunNode(runroot, list[j]);
+                  if (pos != null) {
+                        pos.index++;      // add after the previous node
+                  }
+            }
+            for (var j = i + 1; j < list.length && pos == null; j++) {
+                  pos = this.flowchartFindRunNode(runroot, list[j]);
+            }
+            if (pos != null) {
+                  pos.parent.list.splice(pos.index, 0, list[i]);
+            }
+      }
 }
 
 flowchartRemoveNodes(parent, nodes)
@@ -880,7 +994,11 @@ flowchartPrintList(list, indent, testmode = false)
       if (this.global.debug) console.writeln("flowchartPrintList");
       for (var i = 0; i < list.length; i++) {
             var item = list[i];
-            var txt = indent + item.txt;
+            if (testmode && item.skipped) {
+                  continue;   // log only operations that were run
+            }
+            // Test mode log has only operation names so that it can be compared between runs
+            var txt = indent + (testmode ? item.txt : this.node_get_status_txt(item));
             if (testmode) {
                   this.global.testmode_log += txt + "\n";
             } else {
@@ -927,6 +1045,29 @@ flowchartReset()
       this.flowchart_not_run = [];
       this.flowchart_unplanned = [];
       this.flowchart_auto_added = [];
+      this.flowchart_stopped = false;
+}
+
+// Processing stopped to an error or it was canceled. Mark the operation that was
+// running as failed if it was not canceled.
+flowchartStopped(canceled)
+{
+      if (!this.flowchart_active) {
+            return;
+      }
+      var node = this.flowchartOperationList.length > 0 ? this.flowchartOperationList[this.flowchartOperationList.length - 1] : null;
+      if (!canceled && node != null && !node.end_time) {
+            node.failed = true;
+            if (this.flowchartCurrent.type == "mask") {
+                  // Operations inside a mask are not drawn
+                  this.flowchartCurrent.failed = true;
+            }
+      }
+      this.flowchart_stopped = true;
+      this.flowchart_active = false;
+      if (this.gui) {
+            this.gui.flowchartUpdated();
+      }
 }
 
 flowchartCancel()
@@ -958,6 +1099,7 @@ flowchartInit(txt)
       this.flowchart_not_run = [];
       this.flowchart_unplanned = [];
       this.flowchart_auto_added = [];
+      this.flowchart_stopped = false;
 
       this.flowchart_active = true;
 }
@@ -994,6 +1136,9 @@ flowchartDone()
       this.flowchartLogDifferences();
       this.flowchart_active = false;
       this.global.flowchartActiveId = 0;
+      if (this.flowchart_has_plan && this.global.flowchartData != null) {
+            this.flowchartAddSkippedNodes(this.global.flowchartData, this.flowchartCurrent);
+      }
       this.global.flowchartData = this.flowchartCurrent;
       this.global.flowchartOperationList = this.flowchartOperationList;
 

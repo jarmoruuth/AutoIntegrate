@@ -527,6 +527,7 @@ runImageSolver(id, fail_is_error = true)
       if (!solved && node) {
             // Show in the flowchart that solving failed
             node.txt = "ImageSolver failed";
+            node.failed = true;
       }
       this.engine.engine_end_process(node);
       if (!solved) {
