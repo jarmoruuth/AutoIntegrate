@@ -5713,10 +5713,6 @@ AutoIntegrateDialog()
       this.imageParamsSet1_left.add( this.CalibrateOnlyCheckBox );
       this.imageParamsSet1_left.add( this.GenerateMastersOnlyCheckBox );
       this.imageParamsSet1_left.add( this.IntegrateOnlyCheckBox );
-#ifdef LDD_IN_V8
-      this.imageParamsSet1_left.add( this.FixColumnDefectsCheckBox );
-      this.imageParamsSet1_left.add( this.FixRowDefectsCheckBox );
-#endif
       this.imageParamsSet1_left.add( this.CometAlignCheckBox );
       this.imageParamsSet1_left.add( this.crop_to_common_area_CheckBox );
 
@@ -5834,6 +5830,10 @@ AutoIntegrateDialog()
       this.otherParamsSet02.add( this.skip_color_calibration_CheckBox );
       this.otherParamsSet02.add( this.skip_auto_background_CheckBox );
       this.otherParamsSet02.add( this.GC_on_lights_CheckBox );
+#ifdef LDD_IN_V8
+      this.otherParamsSet02.add( this.FixColumnDefectsCheckBox );
+      this.otherParamsSet02.add( this.FixRowDefectsCheckBox );
+#endif
 
       this.otherParamsSet0 = new HorizontalSizer;
       this.otherParamsSet0.margin = 6;
