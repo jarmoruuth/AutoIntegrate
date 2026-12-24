@@ -2212,9 +2212,17 @@ enhancementsProcessingEngine(parent, enhancements_target_image, enhancements_nar
        try {
              this.enhancementsProcessingEngineEx(parent, enhancements_target_image, enhancements_narrowband);
        } finally {
-             // Clear state also after an error, otherwise live preview and new runs are blocked
+             // Clean up also after an error. A failing cleanup must not hide the original
+             // error or leave the state set, otherwise live preview and new runs are blocked.
              this.global.creating_mask = false;
+             try {
+                   this.engine.setNewMaskWindow(null);        /* AutoMask window is always closed */
+                   this.util.closeTempWindows();
+             } catch (err) {
+                   console.warningln("Enhancements cleanup failed: " + err);
+             }
              this.global.is_processing = this.global.processing_state.none;
+             this.util.runGarbageCollection();
        }
 }
 
@@ -2228,6 +2236,11 @@ enhancementsProcessingEngineEx(parent, enhancements_target_image, enhancements_n
        this.global.is_processing = this.global.processing_state.enhancements_processing;
        this.global.cancel_processing = false;
        this.engine.medianFWHM = null;
+
+       // Target can be a different image than in the previous run, do not use the
+       // astrometric solution or telescope of the previous image
+       this.engine.imageSolver.solved_imageId = null;
+       this.engine.imageSolver.current_telescope_name = "";
 
        this.engine.process_narrowband = enhancements_narrowband;
 
@@ -2251,7 +2264,6 @@ enhancementsProcessingEngineEx(parent, enhancements_target_image, enhancements_n
  
        console.noteln("enhancementsProcessingEngine " + enhancements_target_image + " completed.");
  
-       this.engine.setNewMaskWindow(null);                                                    /* AutoMask window is always closed */
        this.engine.endProcessingIconizeAndKeywordif(this.engine.star_mask_win_id, false, true);      /* AutoStarMask or star_mask window */
        this.engine.endProcessingIconizeAndKeywordif(this.engine.star_fix_mask_win_id, false, true);  /* AutoStarFixMask or star_fix_mask window */
 
@@ -2275,12 +2287,7 @@ enhancementsProcessingEngineEx(parent, enhancements_target_image, enhancements_n
             console.writeln("");
             this.global.processing_errors = "";
        }
-       this.util.closeTempWindows();
        console.noteln("Enhancements processing completed.");
-
-       this.global.is_processing = this.global.processing_state.none;
- 
-       this.util.runGarbageCollection();
 }
 
 } // class AutoIntegrateEnhancementsEngine
