@@ -755,8 +755,8 @@ livePreviewRun(name, operation)
 
 // Options that have a live preview, in the same order as in enhancements Apply.
 // Options with before_mask are run before the lightness mask is created, like in Apply,
-// and key gives their values for the mask cache. needs_mask tells if an option uses
-// the lightness mask.
+// and key gives their values for the mask cache. Other options are run after the mask is
+// created and do not affect it. needs_mask tells if an option uses the lightness mask.
 livePreviewOptions()
 {
       return [
@@ -845,17 +845,20 @@ livePreviewRunOptions()
       }
       var name = options.map((option) => option.name).join(", ");
       this.livePreviewRun(name, (previewWin, context) => {
-            var options_key = "";
-            for (var i = 0; i < options.length; i++) {
-                  var option = options[i];
-                  var maskWin = null;
-                  if (option.before_mask) {
-                        options_key += option.key() + "|";
-                  } else if (option.needs_mask != undefined && option.needs_mask()) {
-                        maskWin = context.maskWin(options_key);
-                  }
-                  option.run(previewWin, maskWin, context.scale);
+            var needsMask = (option) => option.needs_mask != undefined && option.needs_mask();
+            var before_mask_options = options.filter((option) => option.before_mask);
+            var after_mask_options = options.filter((option) => !option.before_mask);
+
+            before_mask_options.forEach((option) => option.run(previewWin, null, context.scale));
+
+            // Create the mask before running any of the other options, like in Apply. Then the mask
+            // depends only on options that are in the mask cache key.
+            var maskWin = null;
+            if (after_mask_options.some(needsMask)) {
+                  maskWin = context.maskWin(before_mask_options.map((option) => option.key()).join("|"));
             }
+
+            after_mask_options.forEach((option) => option.run(previewWin, needsMask(option) ? maskWin : null, context.scale));
       });
 }
 
