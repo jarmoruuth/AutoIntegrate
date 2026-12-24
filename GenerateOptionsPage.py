@@ -203,7 +203,7 @@ RULES = [
     (r'^(debug|null_processing|flowchart_debug|print_process_values|create_executed_processes_js'
      r'|image_weight_testing|RGBHa_test_value|auto_builtin_tools_only|auto_options_in_testmode)$', 'debug'),
     (r'^(show_flowchart|preview_autostf|preview_browse_autostf|preview_resample|preview_resample_target'
-     r'|flowchart_background_image|flowchart_time|flowchart_saveimage|run_get_flowchart_data'
+     r'|flowchart_background_image|flowchart_time|flowchart_saveimage|flowchart_savehtml|flowchart_images|run_get_flowchart_data'
      r'|start_with_empty_window_prefix|use_manual_icon_column|windows_at_end|create_process_icons'
      r'|reset_on_setup_load|autosave_setup|skip_blink|open_directory|directory_files'
      r'|select_all_files)$', 'ui'),

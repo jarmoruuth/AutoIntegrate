@@ -283,6 +283,7 @@ Linear Defect Detection:
 
 #include "AutoIntegratePreview.js"
 #include "AutoIntegrateGUI.js"
+#include "AutoIntegrateFlowchartReport.js"
 #include "AutoIntegrateFlowchart.js"
 
 class AutoIntegrate extends Object {

@@ -283,7 +283,8 @@ create_undo_image(id)
 }
 
 // enhancements_info has steps that were applied to get the image, empty for the original image
-add_undo_image(undo_image, histogramInfo, enhancements_info)
+// flowchart_enhancements is enhancements information saved with the flowchart, or null
+add_undo_image(undo_image, histogramInfo, enhancements_info, flowchart_enhancements = null)
 {
       if (this.global.debug) console.writeln("add_undo_image");
       while (this.enhancements_gui_info.undo_images.length > this.enhancements_gui_info.undo_images_pos + 1) {
@@ -297,10 +298,20 @@ add_undo_image(undo_image, histogramInfo, enhancements_info)
                   image: undo_image.image, 
                   keywords: undo_image.keywords,
                   histogramInfo: histogramInfo, 
-                  enhancements_info: enhancements_info.concat() 
+                  enhancements_info: enhancements_info.concat(),
+                  flowchart_enhancements: flowchart_enhancements
             };
 
       this.update_undo_buttons();
+}
+
+// Undone enhancements are not included in the exported flowchart
+set_flowchart_enhancements_undone(undo_pos, undone)
+{
+      var flowchart_enhancements = this.enhancements_gui_info.undo_images[undo_pos].flowchart_enhancements;
+      if (flowchart_enhancements != null) {
+            flowchart_enhancements.undone = undone;
+      }
 }
 
 // Restore target image to the state before a failed Apply. Failed Apply may have changed the
@@ -365,6 +376,7 @@ apply_undo()
 
       this.preview.updatePreviewIdReset(this.global.enhancements_target_image_id, true, source_histogramInfo);
 
+      this.set_flowchart_enhancements_undone(this.enhancements_gui_info.undo_images_pos, true);
       this.enhancements_gui_info.undo_images_pos--;
       if (this.global.debug) console.writeln("undo_images_pos " + this.enhancements_gui_info.undo_images_pos);
       this.update_undo_buttons();
@@ -403,6 +415,7 @@ apply_redo()
       this.preview.updatePreviewIdReset(this.global.enhancements_target_image_id, true, source_histogramInfo);
       
       this.enhancements_gui_info.undo_images_pos++;
+      this.set_flowchart_enhancements_undone(this.enhancements_gui_info.undo_images_pos, false);
       if (this.global.debug) console.writeln("undo_images_pos " + this.enhancements_gui_info.undo_images_pos);
       this.update_undo_buttons();
 
@@ -1968,7 +1981,8 @@ enhancementsApplyButtonOnClick()
                               this.update_enhancements_target_image_window_list(this.global.enhancements_target_image_id);
                         }
                         let undo_image = this.create_undo_image(this.global.enhancements_target_image_id);
-                        this.add_undo_image(undo_image, this.global.enhancements_target_histogram_info, this.global.enhancements_info);
+                        this.add_undo_image(undo_image, this.global.enhancements_target_histogram_info, this.global.enhancements_info,
+                                            this.util.step_recorder != null ? this.util.step_recorder.getLastEnhancements() : null);
                         this.print_enhancements_info("Applied enhancements:", this.global.enhancements_info);
 #ifdef AUTOINTEGRATE_STANDALONE
                         this.preview.updatePreviewIdReset(this.global.enhancements_target_image_id);

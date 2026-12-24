@@ -331,6 +331,8 @@ this.par = {
       flowchart_background_image: { val: true, def: true, name : "Flowchart background image", type : 'B', skip_reset: true, applies : "interface" },
       flowchart_time: { val: true, def: true, name : "Flowchart time", type : 'B', skip_reset: true, applies : "interface" },
       flowchart_saveimage: { val: false, def: false, name : "Flowchart save image", type : 'B', skip_reset: true, applies : "interface" },
+      flowchart_savehtml: { val: true, def: true, name : "Flowchart save HTML", type : 'B', skip_reset: true, applies : "interface" },
+      flowchart_images: { val: true, def: true, name : "Flowchart small images", type : 'B', skip_reset: true, applies : "interface" },
 
       use_blurxterminator: { val: false, def: false, name : "Use BlurXTerminator", type : 'B' },
       bxt_sharpen_stars: { val: 0.25, def: 0.25, name : "BlurXTerminator sharpen stars", type : 'R' },

@@ -65,7 +65,8 @@ var gui = new AutoIntegrateGUI(global, util, engine, flowchart);
 | `AutoIntegrateUtil.js` | Utility functions, PixInsight process wrappers, logging |
 | `AutoIntegrateGUITools.js` | GUI helper components and UI builders |
 | `AutoIntegrateEnhancementsGUI.js` | Post-processing enhancements UI |
-| `AutoIntegrateFlowchart.js` | Processing workflow visualization |
+| `AutoIntegrateFlowchart.js` | Processing workflow visualization, records details of each processing step |
+| `AutoIntegrateFlowchartReport.js` | Saves the flowchart and processing details as an interactive HTML file with story and flowchart views |
 | `AutoIntegrateLDD.js` | Linear Defect Detection |
 | `AutoIntegrateBanding.js` | Banding pattern correction |
 | `AutoIntegratePreview.js` | Image preview functionality |

@@ -1377,6 +1377,13 @@ engine_end_process(node, imgWin = null, process_name = null, copy_image = true)
             if (this.global.testmode) {
                   this.global.testmode_log += process_name + "\n";
             }
+            if (node && this.util.step_recorder != null) {
+                  this.util.step_recorder.recordImage(node, imgWin.mainView.id);
+                  if (/^(AutomaticBackgroundExtractor|DBE|GradientCorrection|MultiscaleGradientCorrection|LRGBCombination|ChannelCombination|PixelMath:combine RGB)/.test(node.txt)) {
+                        // Milestones, integrated and stretched images are recorded separately
+                        this.util.step_recorder.recordThumbnail(node, imgWin.mainView.id, false);
+                  }
+            }
             this.saveProcessingStepToImage(imgWin, "Step " + this.stepno + ": " + process_name);
             this.stepno++;
       }
@@ -2094,6 +2101,13 @@ setSSWEIGHTkeyword(imageWindow, SSWEIGHT)
 setFinalImageKeyword(imageWindow)
 {
       console.writeln("setFinalImageKeyword to " + imageWindow.mainView.id);
+      var run_id = [];
+      if (this.global.is_processing == this.global.processing_state.processing && !this.global.get_flowchart_data) {
+            // Used to find the flowchart of the image when enhancements are applied later
+            run_id.push({ name: "AutoIntegrateRunId",
+                          value: this.script_start_time.toString(),
+                          comment: "AutoIntegrate processing run" });
+      }
       // Update version and final image keywords in a single operation,
       // reading and writing keywords is expensive.
       this.util.updateFITSKeywords(
@@ -2101,7 +2115,7 @@ setFinalImageKeyword(imageWindow)
             null,
             [ { name: "AutoIntegrate",
                 value: "finalimage",
-                comment: "AutoIntegrate processed final image" } ],
+                comment: "AutoIntegrate processed final image" } ].concat(run_id),
             [ this.autoIntegrateVersionKeyword() ]);
 }
 
@@ -2214,6 +2228,41 @@ getProcessingInfo()
       }
       if (this.global.debug) console.writeln("getProcessingInfo:end");
       return { header : header, options : options };
+}
+
+// Run image integration for a channel and record a small image of the result
+runChannelIntegration(channel_images, name)
+{
+      var id = this.runImageIntegration(channel_images, name, true);
+      if (this.util.step_recorder != null) {
+            this.util.step_recorder.recordIntegrationThumbnail(id);
+      }
+      return id;
+}
+
+// Information of the whole run that is saved with the flowchart
+getFlowchartRunInfo()
+{
+      const channels = [ [ "L", this.L_images ], [ "R", this.R_images ], [ "G", this.G_images ], [ "B", this.B_images ],
+                         [ "H", this.H_images ], [ "S", this.S_images ], [ "O", this.O_images ], [ "Color", this.C_images ] ];
+      var run = {
+            format_version: 1,      // Increase if the format is changed so that old data is not compatible
+            autointegrate_version: this.global.autointegrate_version,
+            pixinsight_version: this.global.pixinsight_version_str,
+            run_id: String(this.script_start_time),       // same as AutoIntegrateRunId keyword in images
+            date: (new Date()).toISOString(),
+            target: this.par.target_name.val,
+            options: this.getChangedProcessingOptions().map((option) => [ option[0], String(option[1]) ]),
+            decisions: this.auto_decisions.slice(),
+            channels: []
+      };
+      for (var i = 0; i < channels.length; i++) {
+            var images = channels[i][1];
+            if (images && images.images && images.images.length > 0) {
+                  run.channels.push({ name: channels[i][0], count: images.images.length, exptime: images.exptime });
+            }
+      }
+      return run;
 }
 
 saveProcessingStepToImage(imageWindow, step)
@@ -10451,6 +10500,9 @@ runHistogramTransform(GC_win, iscolor, type)
       this.global.skip_process_value_save = false;
       this.util.setFITSKeyword(GC_win, "AutoIntegrateNonLinear", image_stretching, "");
       this.engine_end_process(node, GC_win, image_stretching);
+      if (type != 'mask' && this.util.step_recorder != null) {
+            this.util.step_recorder.recordThumbnail(node, GC_win.mainView.id, true);
+      }
 
       if (run_adjust_shadows_if && (this.par.stretch_adjust_shadows.val == "after" || this.par.stretch_adjust_shadows.val == "both")) {
             console.writeln("runHistogramTransform adjust shadows");
@@ -12688,6 +12740,42 @@ writeProcessingStepsAndEndLog(alignedFiles, autocontinue, basename, iserror)
       this.util.stopTimer(start_timer, "Write processing errors to log file");
 }
 
+// Save flowchart of a failed run as an HTML file. Name is different so that the file of an
+// earlier successful run is not overwritten. If the run failed before the first processing
+// step there is nothing to save.
+saveFailedFlowchartReport()
+{
+      var run = this.global.flowchartData != null ? this.global.flowchartData.run : null;
+      if (!this.par.flowchart_savehtml.val
+          || this.global.processing_canceled
+          || !run
+          || run.run_id != String(this.script_start_time)
+          || this.flowchart.flowchartOperationList.length == 0)
+      {
+            return;
+      }
+      this.saveFlowchartReport("AutoIntegrateFlowchart_failed");
+}
+
+// Save flowchart as an HTML file to the AutoProcessed directory
+saveFlowchartReport(name = "AutoIntegrateFlowchart")
+{
+      if (this.global.outputRootDir == "") {
+            console.warningln("No output directory, flowchart HTML file is not saved");
+            return;
+      }
+      try {
+            var processedPath = this.util.combinePath(this.global.outputRootDir, this.global.AutoProcessedDir);
+            this.util.ensureDir(processedPath);
+            var fname = this.util.ensure_win_prefix(name) + this.util.getOptionalUniqueFilenamePart() + ".html";
+            var report = new AutoIntegrateFlowchartReport(this.global);
+            report.save(this.util.ensurePathEndSlash(processedPath) + fname, this.global.flowchartData);
+      } catch (ex) {
+            // Processing is already completed, do not fail
+            this.util.addWarningStatus("Failed to save flowchart HTML file, " + ex);
+      }
+}
+
 writeTestmodeLog(text, fname)
 {
       var start_timer = this.util.startTimer();
@@ -14105,7 +14193,7 @@ createChannelImages(parent, auto_continue)
 
                   this.flowchart.flowchartParentBegin("Channels");
                   if (this.is_luminance_images) {
-                        this.L_id = this.runImageIntegration(this.L_images, 'L', true);
+                        this.L_id = this.runChannelIntegration(this.L_images, 'L');
                         // Make a copy of the luminance image so we do not
                         // change the original image. Original image may be
                         // needed in AutoContinue.
@@ -14114,12 +14202,12 @@ createChannelImages(parent, auto_continue)
                   }
 
                   if (!this.par.monochrome_image.val) {
-                        this.R_id = this.runImageIntegration(this.R_images, 'R', true);
-                        this.G_id = this.runImageIntegration(this.G_images, 'G', true);
-                        this.B_id = this.runImageIntegration(this.B_images, 'B', true);
-                        this.H_id = this.runImageIntegration(this.H_images, 'H', true);
-                        this.S_id = this.runImageIntegration(this.S_images, 'S', true);
-                        this.O_id = this.runImageIntegration(this.O_images, 'O', true);
+                        this.R_id = this.runChannelIntegration(this.R_images, 'R');
+                        this.G_id = this.runChannelIntegration(this.G_images, 'G');
+                        this.B_id = this.runChannelIntegration(this.B_images, 'B');
+                        this.H_id = this.runChannelIntegration(this.H_images, 'H');
+                        this.S_id = this.runChannelIntegration(this.S_images, 'S');
+                        this.O_id = this.runChannelIntegration(this.O_images, 'O');
 
                         this.util.windowShowif(this.R_id);
                         this.util.windowShowif(this.G_id);
@@ -14134,7 +14222,7 @@ createChannelImages(parent, auto_continue)
                   /* We have color files. */
                   this.util.addProcessingStepAndStatusInfo("Processing as color files");
                   this.flowchart.flowchartParentBegin("RGB");
-                  this.RGB_color_id = this.runImageIntegration(this.C_images, 'RGB', true);
+                  this.RGB_color_id = this.runChannelIntegration(this.C_images, 'RGB');
                   this.flowchart.flowchartParentEnd("RGB");
             }
             return this.retval.SUCCESS;
@@ -17954,6 +18042,10 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
        }
        console.noteln("--------------------------------------");
        this.util.addProcessingStepAndStatusInfo("Start processing : " + txt);
+       if (this.util.step_recorder != null) {
+             // Options and other general information are not part of the first step
+             this.util.step_recorder.recordClearPending();
+       }
        console.writeln("auto_continue : " + auto_continue + ", autocontinue_narrowband : " + autocontinue_narrowband);
  
        if (this.gui) {
@@ -18289,6 +18381,9 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
        }
  
        console.writeln("Basic processing completed");
+       if (this.util.step_recorder != null) {
+             this.util.step_recorder.recordFinalThumbnail(LRGB_processed_HT_id);
+       }
        this.flowchart.flowchartDone();
 
        this.save_images_in_save_id_list();
@@ -18560,6 +18655,9 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
                   this.util.closeOneWindow(flowchart_win);
                   bitmap.clear();
                   this.global.flowchart_image = null;
+            }
+            if (this.par.flowchart_savehtml.val && !this.global.get_flowchart_data) {
+                  this.saveFlowchartReport();
             }
             console.flush();
             this.util.stopTimer(start_timer, "Print flowchart");

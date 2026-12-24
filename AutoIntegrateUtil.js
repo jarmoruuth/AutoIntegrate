@@ -35,6 +35,7 @@ constructor(global) {
       this.endLogCallback = null;
 
       this.executed_processes = [];
+      this.step_recorder = null;    // AutoIntegrateFlowchart, records details of processing steps
 
       this.last_memory_used_mb = null;
 
@@ -2276,6 +2277,9 @@ addProcessingStep(txt)
       this.printMemoryStatus(txt, true);
       this.testProgress(txt);
       this.global.processing_steps = this.global.processing_steps + "\n" + txt;
+      if (this.step_recorder != null) {
+            this.step_recorder.recordLog(txt);
+      }
 }
 
 updateStatusInfoLabel(txt, write_to_console = false)
@@ -2306,6 +2310,9 @@ addCriticalStatus(txt)
       }
       txt = txt.trim();
       console.criticalln("Error: " + txt);
+      if (this.step_recorder != null) {
+            this.step_recorder.recordWarning("Error: " + txt);
+      }
       if (this.global.processing_errors == "") {
             this.global.processing_errors = "Error: " + txt;
       } else {
@@ -2329,6 +2336,9 @@ addWarningStatus(txt)
       }
       txt = txt.trim();
       console.warningln("Warning: " + txt);
+      if (this.step_recorder != null) {
+            this.step_recorder.recordWarning("Warning: " + txt);
+      }
       if (this.global.processing_warnings == "") {
             this.global.processing_warnings = "Warning: " + txt;
       } else {
@@ -3459,13 +3469,20 @@ addExecutedProcess(obj, txt = "", imageId = null)
 {
       if (!this.global.get_flowchart_data
           && this.global.is_processing != this.global.processing_state.none
-          && !this.global.creating_mask
           && !this.global.skip_process_value_save)
       {
+            var src_js = obj.toSource();
+            if (this.step_recorder != null) {
+                  // Also processes that create masks are recorded
+                  this.step_recorder.recordProcess(obj, src_js, txt, imageId);
+            }
+            if (this.global.creating_mask) {
+                  return;
+            }
             this.executed_processes.push(
                   { 
                         src: obj.toSource("XPSM 1.0"), 
-                        src_js: obj.toSource(), 
+                        src_js: src_js, 
                         processId: obj.processId(),
                         txt: txt,
                         imageId: imageId,
@@ -3479,7 +3496,6 @@ addExecutedProcessScriptAction(actiontxt, options)
 {
       if (!this.global.get_flowchart_data
           && this.global.is_processing != this.global.processing_state.none
-          && !this.global.creating_mask
           && !this.global.skip_process_value_save)
       {
             if (actiontxt == "rename") {
@@ -3496,6 +3512,12 @@ addExecutedProcessScriptAction(actiontxt, options)
 
             } else {
                   this.throwFatalError("addExecutedProcessScriptAction, unknown action " + actiontxt);
+                  return;
+            }
+            if (this.step_recorder != null) {
+                  this.step_recorder.recordWindowAction(action);
+            }
+            if (this.global.creating_mask) {
                   return;
             }
             this.executed_processes.push(

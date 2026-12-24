@@ -287,6 +287,32 @@ flowchartUpdated()
       }
 }
 
+exportFlowchartHtml()
+{
+      if (this.global.is_processing != this.global.processing_state.none) {
+            return;
+      }
+      if (this.global.flowchartData == null) {
+            new MessageBox("No flowchart data available.", "Export flowchart", StdIcon.Information ).execute();
+            return;
+      }
+      var saveFileDialog = new SaveFileDialog();
+      saveFileDialog.caption = "Export flowchart as HTML";
+      saveFileDialog.filters = [["HTML files", "*.html"], ["All files", "*.*"]];
+      var dir = this.global.outputRootDir != "" ? this.global.outputRootDir : this.ppar.lastDir;
+      saveFileDialog.initialPath = (dir ? this.util.ensurePathEndSlash(dir) : "") + "AutoIntegrateFlowchart.html";
+      if (!saveFileDialog.execute()) {
+            return;
+      }
+      try {
+            var report = new AutoIntegrateFlowchartReport(this.global);
+            report.save(saveFileDialog.filePath, this.global.flowchartData);
+      } catch (ex) {
+            console.criticalln("Failed to export flowchart, " + ex);
+            new MessageBox("Failed to export flowchart: " + ex, "Export flowchart", StdIcon.Error ).execute();
+      }
+}
+
 copyFileNames(fileNames)
 {
       if (fileNames == null) {
@@ -750,8 +776,9 @@ Autorun(parent)
                   catch(err) {
                         console.criticalln(err);
                         console.criticalln("Processing stopped!");
-                        this.flowchart.flowchartStopped(this.global.processing_canceled);
+                        this.flowchart.flowchartStopped(this.global.processing_canceled, err);
                         this.engine.writeProcessingStepsAndEndLog(null, false, null, true);
+                        this.engine.saveFailedFlowchartReport();
                         this.global.is_processing = this.global.processing_state.none;
                         stopped = true;
                         success = false;
@@ -4316,8 +4343,9 @@ newAutoContinueButton(parent, toolbutton)
             catch(err) {
                   console.criticalln(err);
                   console.criticalln("Processing stopped!");
-                  this.flowchart.flowchartStopped(this.global.processing_canceled);
+                  this.flowchart.flowchartStopped(this.global.processing_canceled, err);
                   this.engine.writeProcessingStepsAndEndLog(null, true, null, true);
+                  this.engine.saveFailedFlowchartReport();
                   this.global.run_auto_continue = false;
                   this.global.is_processing = this.global.processing_state.none;
                   this.util.setDefaultDirs();
@@ -8326,6 +8354,27 @@ AutoIntegrateDialog()
       this.flowchartSaveImageCheckBox = this.guitools.newCheckBox(this, "Flowchart save image", this.par.flowchart_saveimage, 
             "<p>If checked then the flowchart image is saved into AutoProcessed directory after processing is complete.</p>" +
             this.guitools.skip_reset_tooltip);
+      this.flowchartSaveHtmlCheckBox = this.guitools.newCheckBox(this, "Flowchart save HTML", this.par.flowchart_savehtml, 
+            "<p>If checked then the flowchart is saved as an HTML file into AutoProcessed directory after processing is complete.</p>" +
+            "<p>If processing fails then the steps done before the error are saved with a name AutoIntegrateFlowchart_failed.</p>" +
+            "<p>The file can be opened in a web browser and shared with others. It has two views: a story that tells the processing from top to bottom, " +
+            "and the flowchart where you can click a step. Both show what was done, why it was done and which process parameters were used.</p>" +
+            "<p>Directory names are removed from the file, only file names are included.</p>" +
+            this.guitools.skip_reset_tooltip);
+      this.flowchartImagesCheckBox = this.guitools.newCheckBox(this, "Flowchart small images", this.par.flowchart_images, 
+            "<p>If checked then small images of the main processing milestones are saved with the flowchart and shown in the flowchart HTML file. " +
+            "Milestones are integrated images, combined images, gradient correction, stretching, the final image and enhancements.</p>" +
+            "<p>Images are saved during processing so this must be checked before processing is started. Images are saved also " +
+            "to the setup file, which makes the setup file bigger.</p>" +
+            this.guitools.skip_reset_tooltip);
+      this.flowchartExportHtmlButton = new PushButton( this );
+      this.flowchartExportHtmlButton.text = "Export flowchart as HTML";
+      this.flowchartExportHtmlButton.toolTip = "<p>Save the current flowchart as an HTML file that can be opened in a web browser.</p>" +
+                                               "<p>The flowchart can be from the last processing or from a loaded setup file. Setup files saved with older " +
+                                               "versions do not have details of the processing steps.</p>";
+      this.flowchartExportHtmlButton.onClick = () => {
+            this.exportFlowchartHtml();
+      }
                   
       this.flowchartControl = new Control( this );
       this.flowchartControl.sizer = new VerticalSizer;
@@ -8335,6 +8384,9 @@ AutoIntegrateDialog()
       this.flowchartControl.sizer.add( this.flowchartBackgroundImageCheckBox );
       this.flowchartControl.sizer.add( this.flowchartTimeCheckBox );
       this.flowchartControl.sizer.add( this.flowchartSaveImageCheckBox );
+      this.flowchartControl.sizer.add( this.flowchartSaveHtmlCheckBox );
+      this.flowchartControl.sizer.add( this.flowchartImagesCheckBox );
+      this.flowchartControl.sizer.add( this.flowchartExportHtmlButton );
       this.flowchartControl.sizer.addStretch();
       this.flowchartControl.visible = false;
 

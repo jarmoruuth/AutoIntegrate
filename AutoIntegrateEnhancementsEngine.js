@@ -55,6 +55,7 @@ enhancementsRescaleImage(imgWin)
             imgWin.mainView.endProcess();
       }
 
+      this.engine.printAndSaveProcessValues(P, "rescale", imgWin.mainView.id);
       this.engine.engine_end_process(node);
 }
 
@@ -140,6 +141,7 @@ enhancementsNormalizeImage(imgWin)
             imgWin.mainView.endProcess();
       }
 
+      this.engine.printAndSaveProcessValues(P, "normalize", imgWin.mainView.id);
       this.engine.engine_end_process(node);
 }
 
@@ -191,6 +193,7 @@ enhancementsNarrowbandOrangeHueShift(imgView)
             imgView.endProcess();
       }
 
+      this.engine.printAndSaveProcessValues(P, "orange hue shift", imgView.id);
       this.engine.engine_end_process(node);
 
       this.engine.guiUpdatePreviewId(imgView.id);
@@ -337,6 +340,9 @@ enhancementsFixNarrowbandStarColor(targetWin, all_green_removed)
 addEnhancementsStep(txt)
 {
       this.global.enhancements_info.push(txt);
+      if (this.util.step_recorder != null) {
+            this.util.step_recorder.recordEnhancementBegin(txt);
+      }
       this.util.addProcessingStepAndStatusInfo("Processing: " + txt);
 }
 
@@ -1559,6 +1565,7 @@ enhancementsSHOHueShift(imgWin)
             imgWin.mainView.endProcess();
       }
 
+      this.engine.printAndSaveProcessValues(P, "hue 1", imgWin.mainView.id);
       this.engine.engine_end_process(null);
 
       // Hue 2
@@ -1579,6 +1586,7 @@ enhancementsSHOHueShift(imgWin)
             imgWin.mainView.endProcess();
       }
 
+      this.engine.printAndSaveProcessValues(P, "hue 2", imgWin.mainView.id);
       this.engine.engine_end_process(null);
 
       // Hue 3
@@ -1598,6 +1606,7 @@ enhancementsSHOHueShift(imgWin)
       } finally {
             imgWin.mainView.endProcess();
       }
+      this.engine.printAndSaveProcessValues(P, "hue 3", imgWin.mainView.id);
       this.engine.engine_end_process(node);
       // this.guiUpdatePreviewWin(imgWin);
 }
@@ -1606,6 +1615,16 @@ enhancementsSelectiveColor(imgWin)
 {
       this.addEnhancementsStep("Selective Color");
       this.engine.selectiveColor.apply(imgWin.mainView);
+      if (this.util.step_recorder != null) {
+            // Selective color is not a process, record adjustments as text
+            var selectiveColor = this.engine.selectiveColor;
+            for (var i = 0; i < selectiveColor.ColorRangeNames.length; i++) {
+                  let adj = selectiveColor.data.adjustments[i];
+                  if (adj.some((val) => val != 0)) {
+                        this.util.step_recorder.recordLog(selectiveColor.ColorRangeNames[i] + ": C " + adj[0] + ", M " + adj[1] + ", Y " + adj[2] + ", K " + adj[3]);
+                  }
+            }
+      }
       this.engine.engine_end_process(null);
 }
 
@@ -1631,6 +1650,7 @@ narrowbandRedToOrangeHueShift(imgWin)
             imgWin.mainView.endProcess();
       }
 
+      this.engine.printAndSaveProcessValues(P, "red to orange", imgWin.mainView.id);
       this.engine.engine_end_process(null);
 }
 
@@ -1656,6 +1676,7 @@ narrowbandOrangeBlueSaturation(imgWin)
             imgWin.mainView.endProcess();
       }
 
+      this.engine.printAndSaveProcessValues(P, "orange blue saturation", imgWin.mainView.id);
       this.engine.engine_end_process(null);
 }
 
@@ -1847,6 +1868,7 @@ enhancementsRotate(imgWin)
       } finally {
             imgWin.mainView.endProcess();
       }
+      this.engine.printAndSaveProcessValues(P, "rotate", imgWin.mainView.id);
 }
 
 find_range_mask()
@@ -1869,6 +1891,9 @@ enhancementsOptionCompleted(param)
             }
       }
       this.util.addProcessingStepAndStatusInfo("Completed: " + this.global.enhancements_info[this.global.enhancements_info.length - 1]);
+      if (this.util.step_recorder != null) {
+            this.util.step_recorder.recordEnhancementEnd();
+      }
       this.engine.checkCancel();
 }
 
@@ -1877,6 +1902,9 @@ enhancementsProcessing(parent, id, apply_directly)
       console.noteln("Enhancements processing " + id + ", apply directly " + apply_directly + ", process_narrowband " + this.engine.process_narrowband);
 
       this.global.enhancements_info = [];
+      if (this.util.step_recorder != null) {
+            this.util.step_recorder.recordEnhancementsBegin(id);
+      }
 
       this.engine.resolveAutoTools();
 
@@ -2196,6 +2224,9 @@ enhancementsProcessing(parent, id, apply_directly)
                   this.engine.saveProcessedWindow(enhancements_stars_image_id);         /* Enhancements stars window */
             }
       }
+      if (this.util.step_recorder != null) {
+            this.util.step_recorder.recordEnhancementsEnd(enhancements_image_id, apply_directly);
+      }
       console.writeln("Enhancements processing done " + enhancements_image_id);
 
       return [ enhancements_image_id, enhancements_starless_image_id, enhancements_stars_image_id ];
@@ -2215,6 +2246,10 @@ enhancementsProcessingEngine(parent, enhancements_target_image, enhancements_nar
              // Clean up also after an error. A failing cleanup must not hide the original
              // error or leave the state set, otherwise live preview and new runs are blocked.
              this.global.creating_mask = false;
+             if (this.util.step_recorder != null) {
+                   // Does nothing if enhancements were completed
+                   this.util.step_recorder.recordEnhancementsCancel();
+             }
              try {
                    this.engine.setNewMaskWindow(null);        /* AutoMask window is always closed */
                    this.util.closeTempWindows();
@@ -2228,10 +2263,14 @@ enhancementsProcessingEngine(parent, enhancements_target_image, enhancements_nar
 
 enhancementsProcessingEngineEx(parent, enhancements_target_image, enhancements_narrowband)
 {
+       this.engine.auto_decisions = [];       // Decisions are made again for these enhancements
        this.engine.get_local_copies_of_parameters();
 
        this.engine.engineInit();
+       // Keep the current flowchart, enhancements are added to it if the image is from the same run
+       var flowchartData = this.global.flowchartData;
        this.flowchart.flowchartReset();
+       this.global.flowchartData = flowchartData;
 
        this.global.is_processing = this.global.processing_state.enhancements_processing;
        this.global.cancel_processing = false;

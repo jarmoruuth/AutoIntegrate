@@ -5,6 +5,9 @@
     Sections
     - Draw flowchart Preview Image
     - Collect flowchart data from processing engine
+    - Record processing details to flowchart nodes
+    - Record enhancements
+    - Record small images
 
 */
 
@@ -37,6 +40,22 @@ constructor(global, util) {
       this.flowchart_stopped = false;     // processing stopped to an error or it was canceled
       this.flowchart_canceled = false;
       this.flowchart_stop_time = null;
+
+      // Globals for section: Record processing details to flowchart nodes
+
+      this.flowchartOpenNodes = [];             // steps that are currently running, innermost last
+      this.flowchart_pending_log = [];          // texts and actions that are added to the next step
+      this.flowchart_pending_actions = [];
+      this.flowchart_process_defaults = {};     // process default values by process id
+      this.util.step_recorder = this;
+
+      // Globals for section: Record enhancements
+
+      this.flowchartEnhancements = null;        // enhancements that are currently run
+      this.flowchart_enhancements_run_id = null;
+      this.flowchart_last_enhancements = null;
+      this.flowchart_final_thumbnail = null;    // small image after the flowchart is completed
+      this.flowchart_final_size = 1200;         // maximum size of images that can be the final image
 
       // Globals for section: Draw flowchart Preview Image
 
@@ -517,7 +536,7 @@ flowchartGraph(rootnode, current_preview_image, txt)
       if (this.par.flowchart_debug.val) {
             console.writeln("flowchart Graph");
       }
-      if (rootnode == null) {
+      if (rootnode == null || rootnode.list.length == 0) {
             console.writeln("No flowchart");
             return null;
       }
@@ -740,6 +759,7 @@ flowchartOperation(txt, auto = false)
       console.writeln("Process begin " + txt);
       if (this.par.flowchart_debug.val) console.writeln("flowchartOperation " + txt + ", flowchart_operation_level: " + this.flowchart_operation_level);
       var node = this.flowchartCheckOperationList("process", txt, auto);
+      this.flowchartRecordBegin(node);
       this.flowchartCurrent.list.push( node );
       this.gui.flowchartUpdated();
       node.start_time = Date.now();
@@ -893,6 +913,7 @@ flowchartOperationEnd(node)
         if (this.par.flowchart_debug.val) console.writeln("engine_end_process " + node.txt + ", flowchart.flowchart_operation_level: " + this.flowchart_operation_level);
         this.flowchart_operation_level--;
         node.end_time = Date.now();
+        this.flowchartRecordEnd(node);
 }
 
 // Special handling for new mask since we want to
@@ -913,6 +934,7 @@ flowchartMaskBegin(txt)
              */
             node.list = [];
       }
+      this.flowchartRecordBegin(node);
       this.flowchartStack.push(this.flowchartCurrent);
       var newFlowchartCurrent = node;
       this.flowchartCurrent.list.push(newFlowchartCurrent);
@@ -927,6 +949,7 @@ flowchartMaskEnd(txt)
       if (this.global.get_flowchart_data) {
             if (this.par.flowchart_debug.val) console.writeln("flowchartMaskEnd " + (txt != null ? txt : "null"));
       }
+      this.flowchartRecordEnd(this.flowchartCurrent);
       this.flowchartCurrent = this.flowchartStack.pop();
 }
 
@@ -1146,13 +1169,33 @@ flowchartReset()
       this.flowchart_stopped = false;
       this.flowchart_canceled = false;
       this.flowchart_stop_time = null;
+      this.recordEnhancementsCancel();
 }
 
 // Processing stopped to an error or it was canceled. Mark the operation that was
-// running as failed if it was not canceled.
-flowchartStopped(canceled)
+// running as failed if it was not canceled. Error is saved with the flowchart.
+flowchartStopped(canceled, error = null)
 {
+      var error_txt = !canceled && error != null ? String(error) : null;
+      var enhancements = this.flowchartEnhancements;
+      if (enhancements != null) {
+            // Flowchart is completed but enhancements failed
+            var enhancement = this.flowchartRecordNode();
+            if (enhancement != null && !canceled) {
+                  enhancement.failed = true;
+            }
+            this.recordEnhancementsEnd(enhancements.image, false);
+            enhancements.status = canceled ? "canceled" : "failed";
+            enhancements.error = error_txt;
+      }
       if (!this.flowchart_active) {
+            var run = this.global.flowchartData != null ? this.global.flowchartData.run : null;
+            var enhancements_recorded = enhancements != null && enhancements.list.length > 0;
+            if (!canceled && !enhancements_recorded && run && run.run_id == String(this.gui.engine.script_start_time)) {
+                  // Processing steps are completed but the run failed after them, for example when saving images
+                  run.status = "failed";
+                  run.error = error_txt;
+            }
             return;
       }
       var node = this.flowchartOperationList.length > 0 ? this.flowchartOperationList[this.flowchartOperationList.length - 1] : null;
@@ -1167,6 +1210,7 @@ flowchartStopped(canceled)
       this.flowchart_canceled = !!canceled;
       this.flowchart_stop_time = Date.now();
       this.flowchart_active = false;
+      this.flowchartRecordRun(canceled ? "canceled" : "failed", error_txt);
       if (this.gui) {
             this.gui.flowchartUpdated();
       }
@@ -1204,6 +1248,7 @@ flowchartInit(txt)
       this.flowchart_stopped = false;
       this.flowchart_canceled = false;
       this.flowchart_stop_time = null;
+      this.flowchartRecordReset();
 
       this.flowchart_active = true;
 }
@@ -1252,8 +1297,574 @@ flowchartDone()
                   break;
             }
       }
+      this.flowchartRecordRun(this.global.get_flowchart_data ? "planned" : "done");
       
       this.gui.flowchartUpdated();
+}
+
+// =============================================================================
+// Section: Record processing details to flowchart nodes
+// =============================================================================
+
+// Details are recorded to the flowchart nodes when processing is run, not when
+// flowchart is generated before processing. Nodes are saved to the setup file so
+// also the details are saved.
+//
+// Optional node elements for details
+// log: array of processing step texts
+// warnings: array of warning and error texts
+// actions: array of things done in the step, in the order they were run
+//      { kind: "process", processId, txt, image, changed, source }
+//            changed: parameters that differ from process defaults, null if not known
+//            source: JavaScript source without read-only properties
+//      { kind: "window", source }
+//            source: JavaScript source for copying, renaming etc. of windows
+//      Actions that were run between steps are recorded to the next step and
+//      they have an element before: true.
+//      Actions that create masks have an element mask: true.
+// image: image id after the step
+// decisions: array of Auto decisions for the step { what, choice, reason }
+//
+// The top level node has an element run, see getFlowchartRunInfo in the engine.
+
+flowchartIsRecording()
+{
+      return (this.flowchart_active || this.flowchartEnhancements != null) && !this.global.get_flowchart_data;
+}
+
+// Clear details, node can be from the flowchart generated before processing
+flowchartRecordBegin(node)
+{
+      if (!this.flowchartIsRecording()) {
+            return;
+      }
+      node.log = this.flowchart_pending_log;
+      node.warnings = [];
+      node.actions = this.flowchart_pending_actions;
+      node.image = null;
+      node.thumbnail = null;
+      this.flowchart_pending_log = [];
+      this.flowchart_pending_actions = [];
+      this.flowchartOpenNodes.push(node);
+}
+
+flowchartRecordEnd(node)
+{
+      var pos = this.flowchartOpenNodes.lastIndexOf(node);
+      if (pos >= 0) {
+            this.flowchartOpenNodes.length = pos;
+      }
+}
+
+// Get node for the step that is currently running, null if we are between steps
+flowchartRecordNode()
+{
+      return this.flowchartOpenNodes.length > 0 ? this.flowchartOpenNodes[this.flowchartOpenNodes.length - 1] : null;
+}
+
+// Forget texts that are not related to the next step
+recordClearPending()
+{
+      this.flowchart_pending_log = [];
+}
+
+recordLog(txt)
+{
+      const max_pending = 5;        // Older texts are not likely to be related to the next step
+      if (!this.flowchartIsRecording()) {
+            return;
+      }
+      if (this.flowchartEnhancements != null && /^(Processing|Completed): /.test(txt)) {
+            // Already in the log, see recordEnhancementBegin
+            return;
+      }
+      var node = this.flowchartRecordNode();
+      if (node != null) {
+            node.log.push(txt);
+      } else {
+            this.flowchart_pending_log.push(txt);
+            if (this.flowchart_pending_log.length > max_pending) {
+                  this.flowchart_pending_log.shift();
+            }
+      }
+}
+
+recordWarning(txt)
+{
+      if (!this.flowchartIsRecording()) {
+            return;
+      }
+      var node = this.flowchartRecordNode();
+      if (node != null) {
+            node.warnings.push(txt);
+      } else {
+            this.recordLog(txt);
+      }
+}
+
+flowchartRecordAction(action)
+{
+      var node = this.flowchartRecordNode();
+      if (this.global.creating_mask) {
+            action.mask = true;
+      }
+      if (node != null) {
+            node.actions.push(action);
+      } else {
+            action.before = true;
+            this.flowchart_pending_actions.push(action);
+      }
+}
+
+// Record executed process, source is the JavaScript source of obj
+recordProcess(obj, source, txt, imageId)
+{
+      if (!this.flowchartIsRecording()) {
+            return;
+      }
+      source = this.flowchartWritableSource(source);
+      this.flowchartRecordAction({ kind: "process", processId: obj.processId(), txt: txt, image: imageId,
+                                   changed: this.flowchartChangedParameters(obj, source), source: source });
+}
+
+recordWindowAction(source)
+{
+      if (!this.flowchartIsRecording()) {
+            return;
+      }
+      this.flowchartRecordAction({ kind: "window", source: source.trim() });
+}
+
+recordImage(node, imageId)
+{
+      if (this.flowchartIsRecording()) {
+            node.image = imageId;
+      }
+}
+
+// Remove read-only properties from the process source. They are in a comment at the
+// end of the source and can be very large, like star pairs in StarAlignment.
+flowchartWritableSource(source)
+{
+      var pos = source.search(/\r?\n\/\*\r?\n \* Read-only properties/);
+      return pos >= 0 ? source.substring(0, pos) : source;
+}
+
+// Parse process source to an object of parameter name and value text. Value can have
+// multiple lines.
+flowchartParseSource(source)
+{
+      var params = {};
+      var name = null;
+      var lines = source.split(/\r?\n/);
+      for (var i = 0; i < lines.length; i++) {
+            var m = lines[i].match(/^P\.(\w+) = (.*)$/);
+            if (m) {
+                  name = m[1];
+                  params[name] = m[2];
+            } else if (name != null) {
+                  params[name] += "\n" + lines[i];
+            }
+      }
+      for (var x in params) {
+            params[x] = params[x].trim().replace(/;$/, "");
+      }
+      return params;
+}
+
+// Shorten a parameter value. File paths must not be cut in the middle because directory names
+// are later removed only from complete paths, so cut at the end of a line if possible.
+flowchartShortenValue(value, max_length)
+{
+      var pos = value.lastIndexOf("\n", max_length);
+      if (pos > 0) {
+            return value.substring(0, pos);
+      }
+      return value.substring(0, max_length).replace(/"(?:[A-Za-z]:)?[\\\/][^"]*$/, "");
+}
+
+// Get parameters that are different from the process default values. Returns null
+// if default values are not available.
+flowchartChangedParameters(obj, source)
+{
+      const max_length = 1000;      // Full value is in the source
+      try {
+            var processId = obj.processId();
+            if (this.flowchart_process_defaults[processId] == undefined) {
+                  var defaults = new (obj.constructor)();
+                  this.flowchart_process_defaults[processId] = this.flowchartParseSource(this.flowchartWritableSource(defaults.toSource()));
+            }
+            var default_params = this.flowchart_process_defaults[processId];
+            var params = this.flowchartParseSource(source);
+            var changed = {};
+            for (var x in params) {
+                  if (params[x] === default_params[x]) {
+                        continue;
+                  }
+                  if (params[x].length > max_length) {
+                        changed[x] = this.flowchartShortenValue(params[x], max_length) + "\n... (" + params[x].length + " characters)";
+                  } else {
+                        changed[x] = params[x];
+                  }
+            }
+            return changed;
+      } catch (ex) {
+            console.writeln("flowchartChangedParameters: " + ex);
+            return null;
+      }
+}
+
+// Check if Auto decision is for the node. Channel is the name of the closest channel
+// branch, like L or H.
+flowchartIsDecisionForNode(decision, node, channel)
+{
+      const tool_operations = {
+            "ABE": "AutomaticBackgroundExtractor",
+            "SPCC": "SpectrophotometricColorCalibration"
+      };
+      var name = node.txt.split(":")[0];
+      var postfix = node.txt.substring(name.length);
+      var choice = tool_operations[decision.choice] ? tool_operations[decision.choice] : decision.choice;
+
+      switch (decision.what) {
+            case "image stretching":
+                  return name == choice && postfix != ":mask" && postfix != ":stars";
+            case "color calibration":
+                  return name == choice && postfix != ":stars";
+            case "color calibration RGB stars":
+                  return name == choice && postfix == ":stars";
+            case "drizzle":
+                  return name == "DrizzleIntegration" || name == "Auto drizzle";
+            case "noise removal tool":
+                  return name == choice && (name != "MultiscaleLinearTransform" || postfix == ":noise");
+            case "deconvolution tool":
+                  return name == choice && (name != "MultiscaleLinearTransform" || postfix.startsWith(":sharpen"));
+            case "gradient correction tool":
+            case "star removal tool":
+                  return name == choice;
+      }
+      if (decision.what.startsWith("local normalization")) {
+            var decision_channel = decision.what.substring("local normalization".length).trim();
+            return (name == "LocalNormalization" || name == "Auto local normalization") &&
+                   (decision_channel == "" || decision_channel == channel);
+      }
+      return false;
+}
+
+flowchartAddDecisions(parent, decisions, channel)
+{
+      for (var i = 0; i < parent.list.length; i++) {
+            var node = parent.list[i];
+            if (node.type == "process") {
+                  node.decisions = decisions.filter((decision) => this.flowchartIsDecisionForNode(decision, node, channel));
+            }
+            if (node.type != "mask") {
+                  // Tools used to create a mask are not selected by Auto options
+                  this.flowchartAddDecisions(node, decisions, node.type == "child" ? node.txt : channel);
+            }
+      }
+}
+
+// Add information of the whole run to the top level node. Status is done, failed,
+// canceled or planned.
+flowchartRecordRun(status, error = null)
+{
+      if (this.global.flowchartData == null) {
+            return;
+      }
+      try {
+            var run = this.gui.engine.getFlowchartRunInfo();
+            run.status = status;
+            run.error = error;
+            run.actions_after = this.flowchart_pending_actions;     // actions after the last step
+            run.thumbnail = this.flowchart_final_thumbnail;
+            this.global.flowchartData.run = run;
+            this.flowchartAddDecisions(this.global.flowchartData, run.decisions, null);
+      } catch (ex) {
+            // Details are only information, do not stop processing
+            console.warningln("Flowchart: failed to record processing information, " + ex);
+      }
+      this.flowchartRecordReset();
+}
+
+flowchartRecordReset()
+{
+      this.flowchartOpenNodes = [];
+      this.flowchart_pending_log = [];
+      this.flowchart_pending_actions = [];
+      this.flowchart_final_thumbnail = null;
+}
+
+// =============================================================================
+// Section: Record enhancements
+// =============================================================================
+
+// Enhancements are recorded separately from the flowchart since they are run after
+// the flowchart is completed, and they can be applied later many times. The top
+// level flowchart node has an element enhancements that is an array of
+// { image, date, status, undone, list }
+//      image: image id after enhancements
+//      status: done or failed
+//      undone: true if enhancements were removed using undo
+//      list: array of steps, each enhancement is one step. Steps are process nodes
+//            with the same details as in the flowchart.
+//
+// Images have a keyword AutoIntegrateRunId that tells which processing run created
+// the image. Enhancements are added to the current flowchart only if the image is
+// from the same run. Otherwise a new flowchart that has only enhancements is created.
+
+recordEnhancementsBegin(imageId)
+{
+      this.flowchartEnhancements = null;
+      this.flowchart_last_enhancements = null;
+      if (this.global.get_flowchart_data) {
+            return;
+      }
+      this.flowchartRecordReset();
+      var win = this.util.findWindow(imageId);
+      this.flowchartEnhancements = { image: imageId, date: (new Date()).toISOString(), status: "done", undone: false, list: [] };
+      this.flowchart_enhancements_run_id = win != null ? this.util.getKeywordValue(win, "AutoIntegrateRunId") : null;
+}
+
+// Start of one enhancement
+recordEnhancementBegin(txt)
+{
+      if (this.flowchartEnhancements == null) {
+            return;
+      }
+      // Short name without parameters, full text is in the log
+      var name = txt.replace(/^(Rotate image|Add signature).*$/, "$1").split(/,| using | with | from /)[0];
+      var node = this.flowchartRecordNode();
+      if (node == null || node.txt != name) {
+            this.recordEnhancementEnd();
+            node = this.flowchartNewNode("process", name);
+            node.start_time = Date.now();
+            this.flowchartRecordBegin(node);
+            this.flowchartEnhancements.list.push(node);
+      }
+      node.log.push(txt);
+}
+
+recordEnhancementEnd()
+{
+      var node = this.flowchartRecordNode();
+      if (this.flowchartEnhancements != null && node != null) {
+            node.end_time = Date.now();
+            this.flowchartRecordEnd(node);
+      }
+}
+
+// Enhancements completed. If separate is true enhancements were applied to an existing
+// image, otherwise they were a part of the processing.
+recordEnhancementsEnd(imageId, separate)
+{
+      if (this.flowchartEnhancements == null) {
+            return;
+      }
+      this.recordEnhancementEnd();
+      var enhancements = this.flowchartEnhancements;
+      this.flowchartEnhancements = null;
+      this.flowchartRecordReset();
+      enhancements.image = imageId;
+      try {
+            if (separate) {
+                  this.flowchartEnhancementsSelectRun(imageId);
+            }
+            var win = this.util.findWindow(imageId);
+            enhancements.thumbnail = this.flowchartCreateThumbnail(imageId, !separate || (win != null && this.util.findKeywordName(win, "AutoIntegrate")), this.flowchart_final_size);
+            this.flowchartAddEnhancements(enhancements);
+      } catch (ex) {
+            // Details are only information, do not stop processing
+            console.warningln("Flowchart: failed to record enhancements, " + ex);
+      }
+}
+
+// Enhancements failed and the target image is restored
+recordEnhancementsCancel()
+{
+      this.flowchartEnhancements = null;
+      this.flowchartRecordReset();
+}
+
+// Get information of the last enhancements, used to update undone status
+getLastEnhancements()
+{
+      return this.flowchart_last_enhancements;
+}
+
+// Ensure that the current flowchart is for the run that created the image
+flowchartEnhancementsSelectRun(imageId)
+{
+      var run_id = this.flowchart_enhancements_run_id;
+      var data = this.global.flowchartData;
+      if (run_id == null || data == null || !data.run || data.run.run_id != run_id) {
+            if (run_id == null) {
+                  run_id = Date.now().toString();
+            }
+            var run = this.gui.engine.getFlowchartRunInfo();
+            // These are from a different run
+            run.target = "";
+            run.options = [];
+            run.decisions = [];
+            run.channels = [];
+            run.actions_after = [];
+            run.status = "done";
+            run.run_id = run_id;
+            this.global.flowchartData = this.flowchartNewNode("header", "AutoIntegrate");
+            this.global.flowchartData.run = run;
+      }
+      // Image can be a new image without the keyword
+      var win = this.util.findWindow(imageId);
+      if (win != null && this.util.getKeywordValue(win, "AutoIntegrateRunId") != run_id) {
+            this.util.setFITSKeyword(win, "AutoIntegrateRunId", run_id, "AutoIntegrate processing run");
+      }
+}
+
+flowchartAddEnhancements(enhancements)
+{
+      const decision_steps = {
+            "noise removal tool": "Noise reduction",
+            "deconvolution tool": "Sharpening",
+            "star removal tool": "Remove stars",
+            "gradient correction tool": "Extract background"
+      };
+      const tool_processes = { "ABE": "AutomaticBackgroundExtractor" };
+
+      var data = this.global.flowchartData;
+      if (data == null || enhancements.list.length == 0) {
+            return;
+      }
+      var decisions = this.gui.engine.auto_decisions;
+      for (var i = 0; i < enhancements.list.length; i++) {
+            let node = enhancements.list[i];
+            node.decisions = decisions.filter((decision) => {
+                  if (decision_steps[decision.what] != node.txt) {
+                        return false;
+                  }
+                  var processId = tool_processes[decision.choice] ? tool_processes[decision.choice] : decision.choice;
+                  return node.actions.some((action) => action.processId == processId);
+            });
+      }
+      if (!data.enhancements) {
+            data.enhancements = [];
+      }
+      // Undone enhancements cannot be restored after new enhancements are applied
+      data.enhancements = data.enhancements.filter((old) => !old.undone);
+      data.enhancements.push(enhancements);
+      this.flowchart_last_enhancements = enhancements;
+}
+
+// =============================================================================
+// Section: Record small images
+// =============================================================================
+
+// Small images are saved as base64 encoded JPEG files in an element thumbnail
+// { data, width, height, image, stretched } in
+//      - flowchart nodes that are milestones, like gradient correction
+//      - run information, image after the flowchart is completed
+//      - enhancements, image after enhancements
+// If stretched is true the image is linear and it is stretched only for the thumbnail.
+
+// Create a small image. If nonlinear is false linear images are detected and stretched.
+// Returns null if images are not saved or there is an error.
+flowchartCreateThumbnail(imageId, nonlinear, max_size = 560)
+{
+      if (!this.par.flowchart_images.val || this.global.get_flowchart_data) {
+            return null;
+      }
+      var source = imageId ? this.util.findWindow(imageId) : null;
+      if (source == null) {
+            return null;
+      }
+      var win = null;
+      var filename = File.systemTempDirectory + "/AutoIntegrateThumbnail" + Date.now() + ".jpg";
+      try {
+            // Use processes directly, these are not processing steps
+            var image = source.mainView.image;
+            win = new ImageWindow(image.width, image.height, image.numberOfChannels, 32, true, image.isColor, "AutoIntegrateThumbnail");
+            win.mainView.beginProcess(UndoFlag.NoSwapFile);
+            win.mainView.image.assign(image);
+            win.mainView.endProcess();
+
+            var factor = Math.ceil(Math.max(image.width, image.height) / max_size);
+            if (factor > 1) {
+                  var P = new IntegerResample;
+                  P.zoomFactor = -factor;
+                  P.downsamplingMode = IntegerResample.Average;
+                  P.noGUIMessages = true;
+                  P.executeOn(win.mainView, false);
+            }
+            var stretched = !nonlinear
+                            && !this.util.findKeywordName(source, "AutoIntegrateNonLinear")
+                            && this.gui.engine.imageIsLinear(win);
+            if (stretched) {
+                  this.flowchartStretchThumbnail(win.mainView);
+            }
+            this.util.saveWindowAsJpg(win, filename, 80);
+            return { data: File.readFile(filename).toBase64(), width: win.mainView.image.width, height: win.mainView.image.height,
+                     image: imageId, stretched: stretched };
+      } catch (ex) {
+            // Images are only information, do not stop processing
+            console.warningln("Flowchart: failed to create a small image of " + imageId + ", " + ex);
+            return null;
+      } finally {
+            if (win != null) {
+                  win.forceClose();
+            }
+            if (File.exists(filename)) {
+                  File.remove(filename);
+            }
+      }
+}
+
+// Auto stretch each channel separately
+flowchartStretchThumbnail(view)
+{
+      var image = view.image;
+      var rows = [];
+      for (var i = 0; i < 5; i++) {
+            rows.push([0, 0.5, 1, 0, 1]);
+      }
+      for (var c = 0; c < Math.min(image.numberOfChannels, 3); c++) {
+            image.selectedChannel = c;
+            var median = image.median();
+            var shadows = Math.max(0, median + this.global.DEFAULT_AUTOSTRETCH_SCLIP * 1.4826 * image.MAD());
+            var midtones = Math.mtf(this.global.DEFAULT_AUTOSTRETCH_TBGND, median - shadows);
+            rows[image.isColor ? c : 3] = [shadows, midtones, 1, 0, 1];
+      }
+      image.resetSelections();
+      var P = new HistogramTransformation;
+      P.H = rows;
+      P.executeOn(view, false);
+}
+
+recordThumbnail(node, imageId, nonlinear)
+{
+      if (node && this.flowchart_active) {
+            node.thumbnail = this.flowchartCreateThumbnail(imageId, nonlinear);
+      }
+}
+
+// Record image to the latest integration step
+recordIntegrationThumbnail(imageId)
+{
+      if (!imageId || !this.flowchart_active) {
+            return;
+      }
+      for (var i = this.flowchartOperationList.length - 1; i >= 0; i--) {
+            if (/^(ImageIntegration|FastIntegration|DrizzleIntegration)/.test(this.flowchartOperationList[i].txt)) {
+                  this.recordThumbnail(this.flowchartOperationList[i], imageId, false);
+                  return;
+            }
+      }
+}
+
+// Record image after the flowchart is completed
+recordFinalThumbnail(imageId)
+{
+      if (this.flowchart_active) {
+            this.flowchart_final_thumbnail = this.flowchartCreateThumbnail(imageId, true, this.flowchart_final_size);
+      }
 }
 
 /*
