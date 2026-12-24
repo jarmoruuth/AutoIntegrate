@@ -35,6 +35,8 @@ constructor(global, util) {
       this.flowchart_unplanned = [];      // operations not in the generated flowchart
       this.flowchart_auto_added = [];     // operations added by Auto decisions during processing
       this.flowchart_stopped = false;     // processing stopped to an error or it was canceled
+      this.flowchart_canceled = false;
+      this.flowchart_stop_time = null;
 
       // Globals for section: Draw flowchart Preview Image
 
@@ -47,13 +49,16 @@ constructor(global, util) {
       // light orange 0xffFFD580
       // light red 0xffffb3b3
       // red       0xffff0000
-      //                          blue        green       orange      magenta     cyan        yellow      black
-      this.flowchart_colors =    [ 0xffb3d1ff, 0xffc2f0c2, 0xffffd7b5, 0xffffb3ff, 0xffb3f0ff, 0xffffffb3, 0xff000000 ];      // For background
+      //                          blue        green       orange      magenta     cyan        yellow      lavender
+      this.flowchart_colors =    [ 0xffb3d1ff, 0xffc2f0c2, 0xffffd7b5, 0xffffb3ff, 0xffb3f0ff, 0xffffffb3, 0xffdfd3ff ];      // For background
+      this.flowchart_mask_color = 0xffe4e4f4;           // Distinct muted fill for mask nodes
+      this.flowchart_mask_border_color = 0xff555570;
       this.flowchart_active_id_color = 0xff0055d4;      // For active node, strong blue
       this.flowchart_failed_color = 0xffff0000;         // For failed node, red
       this.flowchart_inactive_id_color = 0xFFD3D3D3;    // For inactive node, light gray
       this.flowchart_skipped_color = 0xff989898;        // For node that Auto decided not to use, dimmed
       this.flowchart_skipped_text_color = 0xff505050;
+      this.flowchart_label_scrim_color = 0x983c3c3c;    // Translucent gray backdrop behind labels over background image
 
       this.flowchart_is_background_image = false;
       this.flowchart_garbagecollection_ctr = 0;
@@ -137,7 +142,9 @@ flowchartGraphIterateChilds(parent, font, level)
             }
             node.width = font.width(this.node_get_txt(node)) + this.flowchart_margin;
             node.height = font.height + this.flowchart_margin;
-            node_boxwidth = Math.max(node_boxwidth, node.width);
+            if (node.type != "parent") {
+                  node_boxwidth = Math.max(node_boxwidth, node.width);
+            }
 
             var size = this.flowchartGraphIterate(node, font, level);  // Iterate childs, parent node is a dummy node
             node.width = Math.max(size[0], node.width);
@@ -172,7 +179,9 @@ flowchartGraphIterate(parent, font, level)
             }
             node.width = font.width(this.node_get_txt(node)) + this.flowchart_margin;
             node.height = font.height + this.flowchart_margin;
-            node_boxwidth = Math.max(node_boxwidth, node.width);
+            if (node.type != "parent") {
+                  node_boxwidth = Math.max(node_boxwidth, node.width);
+            }
             if (node.type == "header") {
                   if (node.list.length > 0) {
                         var size = this.flowchartGraphIterate(node, font, level + 1);
@@ -213,9 +222,81 @@ flowchartLineColor()
 {
       if (this.flowchart_is_background_image) {
             return 0xffffffff;      // white
+      } else if (this.ppar.preview.black_background) {
+            return 0xffe8e8e8;      // light gray on dark background
       } else {
-            return 0xff000000;      // black
+            return 0xff202020;      // dark charcoal on light background
       }
+}
+
+flowchartCollectStats(parent, stats)
+{
+      for (var i = 0; i < parent.list.length; i++) {
+            var node = parent.list[i];
+            if (node.type == "process" || node.type == "mask") {
+                  if (!node.skipped) {
+                        stats.total++;
+                        if (node.end_time) {
+                              stats.timed++;
+                        }
+                        if (node.failed) {
+                              stats.failed++;
+                        }
+                        if (node.start_time && (stats.min_start == null || node.start_time < stats.min_start)) {
+                              stats.min_start = node.start_time;
+                        }
+                        if (node.end_time && (stats.max_end == null || node.end_time > stats.max_end)) {
+                              stats.max_end = node.end_time;
+                        }
+                  }
+            } else if (node.list && node.list.length > 0) {
+                  this.flowchartCollectStats(node, stats);
+            }
+      }
+}
+
+flowchartSummaryText(rootnode)
+{
+      var stats = { total: 0, timed: 0, failed: 0, min_start: null, max_end: null };
+      this.flowchartCollectStats(rootnode, stats);
+      if (stats.total == 0) {
+            return "";
+      }
+      var time_txt = "";
+      if (this.flowchart_active) {
+            var txt = this.flowchart_has_plan
+                  ? "Running step " + Math.min(this.global.flowchartActiveId, stats.total) + " / " + stats.total
+                  : "Running";
+            if (this.par.flowchart_time.val && stats.min_start != null) {
+                  time_txt = " (" + this.util.get_execute_time_str(stats.min_start, Date.now()) + ")";
+            }
+            return txt + time_txt;
+      } else if (this.flowchart_stopped) {
+            var txt = this.flowchart_canceled ? "Canceled" : "Stopped (failed)";
+            if (this.par.flowchart_time.val && stats.min_start != null) {
+                  var end_t = this.flowchart_stop_time || stats.max_end || Date.now();
+                  time_txt = " (" + this.util.get_execute_time_str(stats.min_start, end_t) + ")";
+            }
+            return txt + time_txt;
+      } else if (stats.timed > 0) {
+            var txt = stats.failed > 0 ? "Completed (" + stats.failed + " failed)" : "Completed";
+            if (this.par.flowchart_time.val && stats.min_start != null && stats.max_end != null) {
+                  time_txt = " (" + this.util.get_execute_time_str(stats.min_start, stats.max_end) + ")";
+            }
+            return txt + time_txt;
+      } else {
+            return "Planned workflow (" + stats.total + " steps)";
+      }
+}
+
+flowchartDrawLabelScrim(graphics, x0, y0, x1, y1, txt)
+{
+      if (!this.flowchart_is_background_image || !txt) {
+            return;
+      }
+      var label_w = graphics.font.width(txt) + 2 * this.flowchart_text_margin;
+      var mid_x = (x0 + x1) / 2;
+      graphics.fillRect(mid_x - label_w / 2, y0, mid_x + label_w / 2, y1, new Brush(this.flowchart_label_scrim_color));
 }
 
 flowchartDrawText(graphics, x, y, node)
@@ -252,42 +333,68 @@ flowchartDrawText(graphics, x, y, node)
       if (this.par.flowchart_debug.val) {
             console.writeln("flowchartDrawText: node.id " + node.id + ", flowchartActiveId " + this.global.flowchartActiveId);
       }
+      var text_color = drawbox ? 0xff000000 : this.flowchartLineColor();
+      var border_color = text_color;
+      var border_width = 1;
       if (drawbox && node.skipped) {
             graphics.brush = new Brush( this.flowchart_skipped_color );
-            graphics.pen = new Pen(this.flowchart_skipped_text_color, 1);
+            text_color = this.flowchart_skipped_text_color;
+            border_color = this.flowchart_skipped_text_color;
       } else if (drawbox && node.failed) {
             graphics.brush = new Brush( this.flowchart_failed_color );
-            graphics.pen = new Pen(0xffffffff, 1);       // white
+            text_color = 0xffffffff;
+            border_color = 0xffffffff;
+            border_width = 2;
       } else if (drawbox && this.flowchartNodeIsRunning(node)) {
             graphics.brush = new Brush( this.flowchart_active_id_color );
-            graphics.pen = new Pen(0xffffffff, 1);       // white
+            text_color = 0xffffffff;
+            border_color = 0xffffffff;
+            border_width = 2;
       } else if (check_special_color && node.id > this.global.flowchartActiveId) {
             graphics.brush = new Brush( this.flowchart_inactive_id_color );
-            graphics.pen = new Pen(0xff000000, 1);       // black
+            text_color = 0xff000000;
+            border_color = 0xff606060;
+      } else if (node.type == "mask") {
+            graphics.brush = new Brush( this.flowchart_mask_color );
+            text_color = 0xff222238;
+            border_color = this.flowchart_mask_border_color;
       } else {
             graphics.brush = new Brush( this.flowchart_colors[node.level % this.flowchart_colors.length] );
-            graphics.pen = new Pen(drawbox ? 0xff000000 : this.flowchartLineColor(), 1);       // black
       }
+
+      var txt = this.node_get_txt(node);
       if (drawbox) {
+            graphics.pen = new Pen(border_color, border_width);
             graphics.drawRect(x0, y0, x1, y1);
+            graphics.pen = new Pen(text_color, 1);
+      } else {
+            this.flowchartDrawLabelScrim(graphics, x0, y0, x1, y1, txt);
+            graphics.pen = new Pen(text_color, 1);
       }
-      graphics.drawTextRect(x0, y0, x1, y1, this.node_get_txt(node), TextAlignment.Center | TextAlignment.VertCenter);
+      graphics.drawTextRect(x0, y0, x1, y1, txt, TextAlignment.Center | TextAlignment.VertCenter);
       graphics.pen = new Pen(this.flowchartLineColor(), 1);
 }
 
 // draw vertical lines for each child position
-// lines are always drawn to down direction
-// position is the top left corner of the graph
-flowchartGraphDrawChildsConnectLines(parent, pos, graphics)
+// loc == "top": lines go down from horizontal merge bar to top of each child
+// loc == "bottom": lines go up from horizontal merge bar to bottom of each child
+flowchartGraphDrawChildsConnectLines(parent, pos, graphics, loc)
 {
       var list = this.flowchartGraphVisibleChilds(parent);
+      var max_child_height = parent.height - 2 * this.flowchart_line_margin;
       var p = pos;
       for (var i = 0; i < list.length; i++) {
             var node = list[i];
             if (this.par.flowchart_debug.val) {
                   console.writeln("flowchartGraphDrawChildsConnectLines: " + node.type + " " + this.node_get_txt(node) + " " + p.x + " " + p.y);
             }
-            graphics.drawLine(p.x + node.width / 2, p.y, p.x + node.width / 2, p.y + this.flowchart_line_margin / 2);
+            var cx = p.x + node.width / 2;
+            if (loc == "bottom") {
+                  var top_y = p.y - this.flowchart_line_margin / 2 - Math.max(0, max_child_height - node.height);
+                  graphics.drawLine(cx, top_y, cx, p.y);
+            } else {
+                  graphics.drawLine(cx, p.y, cx, p.y + this.flowchart_line_margin / 2);
+            }
             p.x += node.width;
       }
 }
@@ -316,10 +423,8 @@ flowchartGraphDrawChildsLine(parent, pos, graphics, loc)
       // draw horizontal line connecting child nodes
       graphics.drawLine(p.x + childlen1 / 2, p.y, p.x + width - childlen2 / 2, p.y);
 
-      if (loc == "top") {
-            this.flowchartGraphDrawChildsConnectLines(parent, { x: p.x, y: p.y }, graphics);
-      } else if (loc == "bottom") {
-            this.flowchartGraphDrawChildsConnectLines(parent, { x: p.x, y: p.y -  + this.flowchart_line_margin / 2 }, graphics);
+      if (loc == "top" || loc == "bottom") {
+            this.flowchartGraphDrawChildsConnectLines(parent, { x: p.x, y: p.y }, graphics, loc);
       } else {
             this.util.throwFatalError("flowchartGraphDrawChildsLine: loc != top or bottom, " + loc);
       }
@@ -435,9 +540,11 @@ flowchartGraph(rootnode, current_preview_image, txt)
       var font = new Font( FontFamily.SansSerif, fontsize );
 
       var size = this.flowchartGraphIterate(rootnode, font, 0);
+      var summary_txt = this.flowchartSummaryText(rootnode);
 
       var margin = 50;
-      var width = size[0] + margin;
+      var summary_w = summary_txt ? font.width(summary_txt) + this.flowchart_margin : 0;
+      var width = Math.max(size[0], summary_w) + margin;
       var height = size[1] + margin;
 
       // Use the real size of the preview if available so the flowchart can be
@@ -459,21 +566,39 @@ flowchartGraph(rootnode, current_preview_image, txt)
             console.writeln("flowchartGraph:background bitmap " + width + "x" + height);
       }
 
+      var bitmap;
+      var draw_scale = 1;
+      var offset_x = 0;
+      var offset_y = 0;
+
       if (current_preview_image != null && this.par.flowchart_background_image.val) {
-            var draw_scale = 1;
-            var bitmap = this.util.createEmptyBitmap(width, height, 0x00C0C0C0);  // transparent background
+            // Draw vector graphics directly onto the background image so text and lines stay crisp
             this.flowchart_is_background_image = true;
+            if (this.global.debug) console.writeln("flowchartGraph:draw background image");
+            if (this.par.flowchart_debug.val || this.par.debug.val) {
+                  console.writeln("flowchartGraph:image " + current_preview_image.width + "x" + current_preview_image.height);
+            }
+            bitmap = current_preview_image.render();
+            draw_scale = Math.min(bitmap.width / width, bitmap.height / height);
+            offset_x = (bitmap.width - width * draw_scale) / 2;
+            offset_y = (bitmap.height - height * draw_scale) / 2;
       } else {
             // Without a background image the preview would zoom in a small bitmap
             // and text would look blocky. Draw the flowchart scaled to the preview
             // size instead so text is drawn sharp and the preview shows it 1:1.
-            var draw_scale = Math.max(1, Math.min(preview_width / width, preview_height / height));
-            var bitmap = this.util.createEmptyBitmap(Math.floor(width * draw_scale), Math.floor(height * draw_scale), 0xffC0C0C0);  // gray background
             this.flowchart_is_background_image = false;
             txt = null;
+            draw_scale = Math.max(1, Math.min(preview_width / width, preview_height / height));
+            var bg_color = this.ppar.preview.black_background ? 0xff222222 : 0xffd8d8d8;
+            bitmap = this.util.createEmptyBitmap(Math.floor(width * draw_scale), Math.floor(height * draw_scale), bg_color);
+            if (this.global.debug) console.writeln("flowchartGraph:no background image");
       }
 
       var graphics = new Graphics(bitmap);
+      graphics.antialiasing = true;
+      if (offset_x != 0 || offset_y != 0) {
+            graphics.translateTransformation(offset_x, offset_y);
+      }
       if (draw_scale != 1) {
             graphics.scaleTransformation(draw_scale, draw_scale);
       }
@@ -481,46 +606,19 @@ flowchartGraph(rootnode, current_preview_image, txt)
       graphics.transparentBackground = true;
       graphics.pen = new Pen(this.flowchartLineColor(), 1);
 
-      this.flowchartGraphDraw(rootnode, { x: width / 2, y: margin / 2 }, graphics, font);
+      if (summary_txt) {
+            var sy0 = this.flowchart_box_margin;
+            var sy1 = Math.min(margin / 2 - 2, sy0 + font.height + 2 * this.flowchart_text_margin);
+            this.flowchartDrawLabelScrim(graphics, 0, sy0, width, sy1, summary_txt);
+            graphics.drawTextRect(0, sy0, width, sy1, summary_txt, TextAlignment.Center | TextAlignment.VertCenter);
+      }
+
+      this.flowchartGraphDraw(rootnode, { x: width / 2, y: margin / 2 }, graphics);
 
       graphics.end();
 
       if (this.par.flowchart_debug.val) {
             console.writeln("flowchartGraph:show bitmap");
-      }
-
-      if (this.flowchart_is_background_image) {
-            // Scale bitmap to image size
-            if (this.global.debug) console.writeln("flowchartGraph:draw background image");
-            if (this.par.flowchart_debug.val || this.par.debug.val) {
-                  console.writeln("flowchartGraph:image " + current_preview_image.width + "x" + current_preview_image.height);
-            }
-            if (bitmap.height != current_preview_image.height) {
-                  var scale = current_preview_image.height / bitmap.height;
-                  var scaled_bitmap = bitmap.scaledTo(scale * bitmap.width, scale * bitmap.height);
-                  bitmap.clear();
-                  bitmap = scaled_bitmap;
-            }
-            if (bitmap.width > current_preview_image.width) {
-                  var scale = current_preview_image.width / bitmap.width;
-                  var scaled_bitmap = bitmap.scaledTo(scale * bitmap.width, scale * bitmap.height);
-                  bitmap.clear();
-                  bitmap = scaled_bitmap;
-            }
-            // A new Image should not be needed
-            // var background_image = new Image(current_preview_image);
-            // var background_bitmap = background_image.render();
-            var background_bitmap = current_preview_image.render();
-            graphics = new Graphics(background_bitmap);
-            // draw bitmap to the middle of the image
-            var x = (current_preview_image.width - bitmap.width) / 2;
-            var y = (current_preview_image.height - bitmap.height) / 2;
-            graphics.drawBitmap(x, y, bitmap);
-            graphics.end();
-            bitmap.clear();
-            bitmap = background_bitmap;
-      } else {
-            if (this.global.debug) console.writeln("flowchartGraph:no background image");
       }
 
       if (0 && this.global.flowchart_image != null && this.global.flowchart_image.width == bitmap.width && this.global.flowchart_image.height == bitmap.height) {
@@ -1046,6 +1144,8 @@ flowchartReset()
       this.flowchart_unplanned = [];
       this.flowchart_auto_added = [];
       this.flowchart_stopped = false;
+      this.flowchart_canceled = false;
+      this.flowchart_stop_time = null;
 }
 
 // Processing stopped to an error or it was canceled. Mark the operation that was
@@ -1064,6 +1164,8 @@ flowchartStopped(canceled)
             }
       }
       this.flowchart_stopped = true;
+      this.flowchart_canceled = !!canceled;
+      this.flowchart_stop_time = Date.now();
       this.flowchart_active = false;
       if (this.gui) {
             this.gui.flowchartUpdated();
@@ -1100,6 +1202,8 @@ flowchartInit(txt)
       this.flowchart_unplanned = [];
       this.flowchart_auto_added = [];
       this.flowchart_stopped = false;
+      this.flowchart_canceled = false;
+      this.flowchart_stop_time = null;
 
       this.flowchart_active = true;
 }
