@@ -2254,6 +2254,7 @@ getFlowchartRunInfo()
             target: this.par.target_name.val,
             options: this.getChangedProcessingOptions().map((option) => [ option[0], String(option[1]) ]),
             decisions: this.auto_decisions.slice(),
+            channels_extracted: this.channels_extracted,  // true if all channels are from the same color images
             channels: []
       };
       for (var i = 0; i < channels.length; i++) {

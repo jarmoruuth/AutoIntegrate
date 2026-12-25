@@ -1707,6 +1707,7 @@ flowchartEnhancementsSelectRun(imageId)
             run.options = [];
             run.decisions = [];
             run.channels = [];
+            run.channels_extracted = false;
             run.actions_after = [];
             run.status = "done";
             run.run_id = run_id;

@@ -28,7 +28,7 @@ super();
 
 /* Following variables are AUTOMATICALLY PROCESSED so do not change format.
  */
-this.autointegrate_version = "AutoIntegrate v1.90.2";       // Version, also updated into updates.xri
+this.autointegrate_version = "AutoIntegrate v1.91.0 test1"; // Version, also updated into updates.xri
 this.autointegrate_info = "MLStarExtraction";               // For updates.xri
 
 this.autointegrate_version_info = [
