@@ -8318,6 +8318,16 @@ runImageIntegration(channel_images, name, save_to_file, flowchartname)
       return image_id;
 }
 
+// Get total exposure time from exposure times of each channel. If channels are extracted from
+// color files then all channels have the same exposures and they are counted only once.
+getTotalExptime(channel_exptimes)
+{
+      if (this.channels_extracted) {
+            return Math.max(0, ...channel_exptimes);
+      }
+      return channel_exptimes.reduce((sum, exptime) => sum + exptime, 0);
+}
+
 // Calculate exptime and numimages from keywords in integrated images
 setIntegrationInfoKeywords(imageId)
 {
@@ -8326,7 +8336,7 @@ setIntegrationInfoKeywords(imageId)
             console.criticalln("Error, could not find image window for " + imageId);
             return;
       }
-      var exptime = 0;
+      var channel_exptimes = [];
       var numImages = 0;
       var image_ids = [ this.L_id, this.R_id, this.G_id, this.B_id, this.H_id, this.S_id, this.O_id, this.RGB_color_id ];
 
@@ -8347,7 +8357,7 @@ setIntegrationInfoKeywords(imageId)
                   }
                   continue;
             }
-            exptime += parseInt(exp);
+            channel_exptimes.push(parseInt(exp));
             var num = this.util.getKeywordValue(win, "AutoIntegrateNumImages");
             if (num == null) {
                   if (!this.global.get_flowchart_data) {
@@ -8358,7 +8368,7 @@ setIntegrationInfoKeywords(imageId)
             numImages += parseInt(num);
       }
       this.util.setFITSKeywords(targetWin, [
-            { name: "AutoIntegrateExposure", value: exptime.toString(), comment: "Exposure time in seconds" },
+            { name: "AutoIntegrateExposure", value: this.getTotalExptime(channel_exptimes).toString(), comment: "Exposure time in seconds" },
             { name: "AutoIntegrateNumImages", value: numImages.toString(), comment: "Number of images used for integration" } ]);
 }
 
@@ -18504,9 +18514,9 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
              this.util.addProcessingStep(this.alignedFiles.length + " files accepted");
              this.util.addProcessingStep("best_ssweight="+this.global.best_ssweight);
              this.util.addProcessingStep("best_image="+this.global.best_image);
-             var totalexptime = this.L_images.exptime + this.R_images.exptime + this.G_images.exptime +
-                                this.B_images.exptime + this.H_images.exptime + this.S_images.exptime +
-                                this.O_images.exptime + this.C_images.exptime;
+             var totalexptime = this.getTotalExptime([ this.L_images.exptime, this.R_images.exptime, this.G_images.exptime,
+                                                       this.B_images.exptime, this.H_images.exptime, this.S_images.exptime,
+                                                       this.O_images.exptime, this.C_images.exptime ]);
              this.util.addProcessingStep("total exptime="+totalexptime);
              
              console.writeln("");
