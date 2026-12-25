@@ -287,13 +287,44 @@ flowchartUpdated()
       }
 }
 
-exportFlowchartHtml()
+// Check if flowchart HTML can be created now
+flowchartHtmlAvailable(title)
 {
       if (this.global.is_processing != this.global.processing_state.none) {
-            return;
+            return false;
       }
       if (this.global.flowchartData == null) {
-            new MessageBox("No flowchart data available.", "Export flowchart", StdIcon.Information ).execute();
+            new MessageBox("No flowchart data available.", title, StdIcon.Information ).execute();
+            return false;
+      }
+      return true;
+}
+
+// Show flowchart HTML in a PixInsight window. The file is needed only when the window is open.
+showFlowchartHtml()
+{
+      if (!this.flowchartHtmlAvailable("Show HTML")) {
+            return;
+      }
+      var filename = File.systemTempDirectory + "/AutoIntegrateFlowchart" + Date.now() + ".html";
+      try {
+            var report = new AutoIntegrateFlowchartReport(this.global);
+            report.save(filename, this.global.flowchartData);
+            var dialog = new AutoIntegrateFlowchartReportDialog(this.util, filename);
+            dialog.execute();
+      } catch (ex) {
+            console.criticalln("Failed to show flowchart HTML, " + ex);
+            new MessageBox("Failed to show flowchart HTML: " + ex, "Show HTML", StdIcon.Error ).execute();
+      } finally {
+            if (File.exists(filename)) {
+                  File.remove(filename);
+            }
+      }
+}
+
+exportFlowchartHtml()
+{
+      if (!this.flowchartHtmlAvailable("Export flowchart")) {
             return;
       }
       var saveFileDialog = new SaveFileDialog();
@@ -7922,6 +7953,26 @@ AutoIntegrateDialog()
             this.showTutorialManager();
       };
 
+      var flowchartHtmlToolTip = "<p>The page shows what was done, why it was done and which process parameters were used.</p>" +
+                                 "<p>The flowchart can be from the last processing or from a loaded setup file. Setup files saved with older " +
+                                 "versions do not have details of the processing steps.</p>";
+
+      this.showFlowchartHtmlButton = new PushButton( this );
+      this.showFlowchartHtmlButton.text = "Show HTML";
+      this.showFlowchartHtmlButton.toolTip = "<p>Show the current flowchart and processing details as an HTML page in a PixInsight window.</p>" +
+                                             flowchartHtmlToolTip;
+      this.showFlowchartHtmlButton.onClick = () => {
+            this.showFlowchartHtml();
+      }
+      this.exportFlowchartHtmlButton = new PushButton( this );
+      this.exportFlowchartHtmlButton.text = "Export HTML";
+      this.exportFlowchartHtmlButton.toolTip = "<p>Save the current flowchart and processing details as an HTML file that can be opened in a web browser " +
+                                               "and shared with others.</p>" +
+                                               flowchartHtmlToolTip;
+      this.exportFlowchartHtmlButton.onClick = () => {
+            this.exportFlowchartHtml();
+      }
+
       if (this.global.use_preview) {
             var flowchartToolTip = "<p>Flowchart information is always generated during the processing. It is saved to the " + 
                               "setup file and AutosaveSetup file so it can be loaded later.</p>" +
@@ -8367,14 +8418,6 @@ AutoIntegrateDialog()
             "<p>Images are saved during processing so this must be checked before processing is started. Images are saved also " +
             "to the setup file, which makes the setup file bigger.</p>" +
             this.guitools.skip_reset_tooltip);
-      this.flowchartExportHtmlButton = new PushButton( this );
-      this.flowchartExportHtmlButton.text = "Export flowchart as HTML";
-      this.flowchartExportHtmlButton.toolTip = "<p>Save the current flowchart as an HTML file that can be opened in a web browser.</p>" +
-                                               "<p>The flowchart can be from the last processing or from a loaded setup file. Setup files saved with older " +
-                                               "versions do not have details of the processing steps.</p>";
-      this.flowchartExportHtmlButton.onClick = () => {
-            this.exportFlowchartHtml();
-      }
                   
       this.flowchartControl = new Control( this );
       this.flowchartControl.sizer = new VerticalSizer;
@@ -8386,7 +8429,6 @@ AutoIntegrateDialog()
       this.flowchartControl.sizer.add( this.flowchartSaveImageCheckBox );
       this.flowchartControl.sizer.add( this.flowchartSaveHtmlCheckBox );
       this.flowchartControl.sizer.add( this.flowchartImagesCheckBox );
-      this.flowchartControl.sizer.add( this.flowchartExportHtmlButton );
       this.flowchartControl.sizer.addStretch();
       this.flowchartControl.visible = false;
 
@@ -8539,6 +8581,8 @@ AutoIntegrateDialog()
             // this.buttons_Sizer.add( this.previewAutoSTFCheckBox );
             // this.buttons_Sizer.add( this.resampleCheckBox );
       }
+      this.buttons_Sizer.add( this.showFlowchartHtmlButton );
+      this.buttons_Sizer.add( this.exportFlowchartHtmlButton );
       this.buttons_Sizer.addStretch();
       this.buttons_Sizer.addSpacing( 12 );
       this.buttons_Sizer.add( this.closeAllPrefixButton );

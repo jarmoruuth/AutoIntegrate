@@ -1324,6 +1324,13 @@ flowchartDone()
 //      Actions that create masks have an element mask: true.
 // image: image id after the step
 // decisions: array of Auto decisions for the step { what, choice, reason }
+// quality: measured image quality, only in the ImageAnalysis step
+//      { total, weight, images: [ { name, filter, fwhm, eccentricity, stars, snr, scale, weight, left_out, reference } ] }
+//            total: number of files, can be more than images if only part of them was measured
+//            weight: option used to calculate image weights
+//            fwhm in pixels, scale in arcseconds/pixel or zero if not known
+//            left_out: reason if the image was not used, it does not have a weight
+//            reference: true for the star alignment reference image
 //
 // The top level node has an element run, see getFlowchartRunInfo in the engine.
 
@@ -1343,6 +1350,7 @@ flowchartRecordBegin(node)
       node.actions = this.flowchart_pending_actions;
       node.image = null;
       node.thumbnail = null;
+      node.quality = null;
       this.flowchart_pending_log = [];
       this.flowchart_pending_actions = [];
       this.flowchartOpenNodes.push(node);
@@ -1386,6 +1394,14 @@ recordLog(txt)
             if (this.flowchart_pending_log.length > max_pending) {
                   this.flowchart_pending_log.shift();
             }
+      }
+}
+
+// Record image quality to a step that can be already completed
+recordQuality(node, quality)
+{
+      if (node && this.flowchartIsRecording()) {
+            node.quality = quality;
       }
 }
 

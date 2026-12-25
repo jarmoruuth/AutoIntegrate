@@ -148,6 +148,7 @@ constructor(global, util, flowchart) {
       this.lastDateFileInfo = null;
 
       this.medianFWHM = null;
+      this.image_quality = null;    // Last ImageAnalysis results, see recordImageQuality
 
       // Decisions made by Auto options during processing, see addAutoDecision.
       // Printed at the end of processing and saved to the final image history.
@@ -3020,11 +3021,13 @@ filterOutliers(measurements, name, index, do_filtering, fileindex, filtered_file
             }
             if ((type == 'min' || this.par.outliers_minmax.val) && measurements[i][index] < minmax.minValue) {
                   console.writeln(name + " below limit " + minmax.minValue + ", ignoring file " + measurements[i][fileindex]);
+                  measurements[i].left_out = name + " outlier";
                   filtered_files[filtered_files.length] = measurements[i];
                   measurements[i][1] = false; // measurementEnabled
                   measurements[i][2] = 2;  // measurementLocked for metrics visualizer
             } else if ((type == 'max' || this.par.outliers_minmax.val) && measurements[i][index] > minmax.maxValue) {
                   console.writeln(name + " above limit " + minmax.maxValue + ", ignoring file " + measurements[i][fileindex]);
+                  measurements[i].left_out = name + " outlier";
                   filtered_files[filtered_files.length] = measurements[i];
                   measurements[i][1] = false; // measurementEnabled
                   measurements[i][2] = 2;  // measurementLocked for metrics visualizer
@@ -3060,6 +3063,7 @@ filterLimit(measurements, name, index_info, limit_val, fileindex, filtered_files
             }
             if (filter_out) {
                   console.writeln(name + " outside limit " + limit_val + ", ignoring file " + measurements[i][fileindex]);
+                  measurements[i].left_out = name + " limit";
                   filtered_files[filtered_files.length] = measurements[i];
                   measurements[i][1] = false; // measurementEnabled
                   if (ssweight_limit) {
@@ -3178,7 +3182,8 @@ measurementColumns()
             PSFSignal: C.measurements_measurementPSFSignalWeight,
             SNR: C.measurements_measurementSNR,
             median: C.measurements_measurementMedian,
-            stars: C.measurements_measurementStars
+            stars: C.measurements_measurementStars,
+            scale: C.measurements_measurementScale
       };
 }
 
@@ -3652,6 +3657,7 @@ imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurement
       for (var i = 0; i < measurements.length; i++) {
             measurements[i][1] = true; // measurementEnabled
             measurements[i][2] = 0; // measurementLocked
+            measurements[i].left_out = null; // reason if filtered out, for recordImageQuality
             // measurementLocked is used for metrics visualizer to show measurements that are filtered out
             // measurementLocked is 0 for measurements that are not filtered out,
             // 1 for measurements that are filtered out by SSWEIGHT limit and 2 for measurements that are filtered out by outliers
@@ -3687,7 +3693,6 @@ imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurement
       console.writeln("FWHMMin " + FWHMMin + ", EccMin " + EccentricityMin + ", SNRMin " + SNRWeightMin + ", PSFSignalMin " + PSFSignalMin + ", StarsMin " + StarsMin);
       console.writeln("FWHMMax " + FWHMMax + ", EccMax " + EccentricityMax + ", SNRMax " + SNRWeightMax + ", PSFSignalMax " + PSFSignalMax + ", StarsMax " + StarsMax);
 
-      var filter_high = false;
       for (var i = 0; i < measurements.length; i++) {
             var FWHM = measurements[i][indexFWHM];
             if (isNaN(FWHM)) {
@@ -3745,11 +3750,9 @@ imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurement
                         break;
                   case 'FWHM scaled':
                         SSWEIGHT = 99 * this.getScaledValNeg(measurements[i][indexFWHM], FWHMMin, FWHMMax) + 1;
-                        filter_high = true;
                         break;
                   case 'Eccentricity scaled':
                         SSWEIGHT = 99 * this.getScaledValNeg(measurements[i][indexEccentricity], EccentricityMin, EccentricityMax) + 1;
-                        filter_high = true;
                         break;
                   case 'SNR scaled':
                         SSWEIGHT = 99 * this.getScaledValPos(measurements[i][indexSNRWeight], SNRWeightMin, SNRWeightMax) + 1;
@@ -3771,7 +3774,8 @@ imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurement
       }
       console.writeln("SSWEIGHTMin " + this.findMin(measurements, indexWeight) + " SSWEIGHTMax " + this.findMax(measurements, indexWeight));
       measurements = this.filterOutliers(measurements, "SSWEIGHT", indexWeight, this.par.outliers_ssweight.val, indexPath, filtered_files);
-      measurements = this.filterLimit(measurements, "SSWEIGHT", [ indexWeight, filter_high ], this.par.ssweight_limit.val, indexPath, filtered_files, true);
+      // A bigger weight is always better, also with FWHM and Eccentricity scaled, so the limit is a minimum value
+      measurements = this.filterLimit(measurements, "SSWEIGHT", [ indexWeight, false ], this.par.ssweight_limit.val, indexPath, filtered_files, true);
       if (this.par.filter_limit1_type.val != 'None' && this.par.filter_limit1_val.val != 0) {
             measurements = this.filterLimit(measurements, this.par.filter_limit1_type.val, this.findFilterIndex(this.par.filter_limit1_type.val), this.par.filter_limit1_val.val, indexPath, filtered_files);
       }
@@ -3784,6 +3788,8 @@ imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurement
       if (this.par.filter_limit4_type.val != 'None' && this.par.filter_limit4_val.val != 0) {
             measurements = this.filterLimit(measurements, this.par.filter_limit4_type.val, this.findFilterIndex(this.par.filter_limit4_type.val), this.par.filter_limit4_val.val, indexPath, filtered_files);
       }
+
+      this.image_quality = { node: node, measurements: measurements.concat(filtered_files) };
 
       /* Collect FWHM values to a separate array to find median FWHM.*/
       var FWHMValues = [];
@@ -3875,6 +3881,48 @@ imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurement
             console.writeln("imageAnalysisMeasure, output[0] " + ssFiles[0][0]);
             return ssFiles;
       }
+}
+
+// Record measured quality of each image to the flowchart. Must be called after the best image is selected.
+// filtered_lights has the original files, names of the measured files start with the original name.
+recordImageQuality(filtered_lights, total)
+{
+      var quality = this.image_quality;
+      this.image_quality = null;
+      if (quality == null || this.util.step_recorder == null) {
+            return;
+      }
+      const col = this.measurementColumns();
+      const round = (val, digits) => isFinite(val) ? Number(Number(val).toFixed(digits)) : 0;
+
+      var lights = [];
+      for (var channel in this.channels) {
+            var info = filtered_lights ? filtered_lights.allfilesarr[this.channels[channel]] : null;
+            if (info && info.files) {
+                  info.files.forEach((file) => lights.push({ name: File.extractName(file.name), channel: channel }));
+            }
+      }
+      // Longest name first so that image_10 is not found as image_1
+      lights.sort((a, b) => b.name.length - a.name.length);
+
+      var best_name = this.global.best_image ? File.extractName(this.global.best_image) : null;
+      var images = quality.measurements.map((m) => {
+            var name = File.extractName(m[col.path]);
+            var light = lights.find((x) => name.startsWith(x.name));
+            var image = { name: light ? light.name : name, filter: light ? light.channel : "",
+                          fwhm: round(m[col.FWHM], 2), eccentricity: round(m[col.eccentricity], 2),
+                          stars: round(m[col.stars], 0), snr: round(m[col.SNR], 2), scale: round(m[col.scale], 3) };
+            if (m.left_out) {
+                  image.left_out = m.left_out;
+            } else {
+                  image.weight = Number(Number(m[col.weight]).toPrecision(4));
+            }
+            if (name == best_name) {
+                  image.reference = true;
+            }
+            return image;
+      });
+      this.util.step_recorder.recordQuality(quality.node, { total: total, weight: this.par.use_weight.val, images: images });
 }
 
 runImageAnalysis(fileNames)
@@ -14034,6 +14082,8 @@ createChannelImages(parent, auto_continue)
              * Run ImageAnalysis that assigns SSWEIGHT for each file.
              * We overwite existing .xisf files (old: Output is *_a.xisf files.)
              ********************************************************************/
+            this.image_quality = null;
+            var imageanalysis_count = fileNames.length;
             if (!this.par.skip_imageanalysis.val 
                 && !this.par.start_from_imageintegration.val
                 && !this.par.cropinfo_only.val) 
@@ -14078,6 +14128,7 @@ createChannelImages(parent, auto_continue)
                   this.global.best_image = retarr[0];
             }
             fileNames = retarr[1];
+            this.recordImageQuality(filtered_lights, imageanalysis_count);
             this.util.runGarbageCollection();
 
             if (this.gui && !this.global.get_flowchart_data) {
