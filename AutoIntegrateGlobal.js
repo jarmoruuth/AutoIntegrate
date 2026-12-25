@@ -29,20 +29,13 @@ super();
 /* Following variables are AUTOMATICALLY PROCESSED so do not change format.
  */
 this.autointegrate_version = "AutoIntegrate v1.91.0 test1"; // Version, also updated into updates.xri
-this.autointegrate_info = "MLStarExtraction";               // For updates.xri
+this.autointegrate_info = "Processing report as HTML page";  // For updates.xri
 
 this.autointegrate_version_info = [
         "Changes since the previous version:",
-        "- Added MLStarExtraction support",
-        "- SubframeSelector replaced with ImageAnalysis",
-        "- ImageIntegration: Biweight location combination,",
-        "  weight overshoot protection, CFA flats",
-        "- MultiscaleGradientCorrection: dual narrowband mode,",
-        "  narrowband MARS data, new options",
-        "- ML model file can be set in PixInsight process",
-        "  preferences starting from PixInsight build 1725,",
-        "  no need to set in AutoIntegrate options.",
-        "- Several bug fixes and improvements"
+        "- Processing can be viewed and shared as an HTML page.",
+        "- Page is saved to AutoProcessed directory after",
+        "  processing,"
   ];
 
 /* Interface version changes:

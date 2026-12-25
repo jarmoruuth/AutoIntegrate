@@ -1,6 +1,6 @@
 {
- "version": "AutoIntegrate v1.90.2",
- "generated": "Thu Dec 24 2026 13:26:37 GMT+0200 (FLE Standard Time)",
+ "version": "AutoIntegrate v1.91.0",
+ "generated": "Sat Dec 26 2026 00:02:54 GMT+0200 (FLE Standard Time)",
  "options": [
   {
    "key": "local_normalization",
@@ -3334,6 +3334,78 @@
    "kind": "checkbox",
    "label": "Flowchart save image",
    "tooltip": "<p>If checked then the flowchart image is saved into AutoProcessed directory after processing is complete.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "flowchart_savehtml",
+   "name": "Flowchart save HTML",
+   "type": "B",
+   "def": true,
+   "tip": "",
+   "applies": "interface",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Flowchart save HTML",
+     "tooltip": "<p>If checked then the flowchart is saved as an HTML file into AutoProcessed directory after processing is complete.</p><p>If processing fails then the steps done before the error are saved with a name AutoIntegrateFlowchart_failed.</p><p>The file can be opened in a web browser and shared with others. It has two views: a story that tells the processing from top to bottom, and the flowchart where you can click a step. Both show what was done, why it was done and which process parameters were used.</p><p>Directory names are removed from the file, only file names are included.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Interface",
+     "section": "Flowchart settings",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Interface"
+   ],
+   "sections": [
+    "Flowchart settings"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Flowchart save HTML",
+   "tooltip": "<p>If checked then the flowchart is saved as an HTML file into AutoProcessed directory after processing is complete.</p><p>If processing fails then the steps done before the error are saved with a name AutoIntegrateFlowchart_failed.</p><p>The file can be opened in a web browser and shared with others. It has two views: a story that tells the processing from top to bottom, and the flowchart where you can click a step. Both show what was done, why it was done and which process parameters were used.</p><p>Directory names are removed from the file, only file names are included.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "flowchart_images",
+   "name": "Flowchart small images",
+   "type": "B",
+   "def": true,
+   "tip": "",
+   "applies": "interface",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Flowchart small images",
+     "tooltip": "<p>If checked then small images of the main processing milestones are saved with the flowchart and shown in the flowchart HTML file. Milestones are integrated images, combined images, gradient correction, stretching, the final image and enhancements.</p><p>Images are saved during processing so this must be checked before processing is started. Images are saved also to the setup file, which makes the setup file bigger.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Interface",
+     "section": "Flowchart settings",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Interface"
+   ],
+   "sections": [
+    "Flowchart settings"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Flowchart small images",
+   "tooltip": "<p>If checked then small images of the main processing milestones are saved with the flowchart and shown in the flowchart HTML file. Milestones are integrated images, combined images, gradient correction, stretching, the final image and enhancements.</p><p>Images are saved during processing so this must be checked before processing is started. Images are saved also to the setup file, which makes the setup file bigger.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
    "values": null,
    "min": null,
    "max": null

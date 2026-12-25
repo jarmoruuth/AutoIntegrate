@@ -8058,6 +8058,12 @@ AutoIntegrateDialog()
                   "If <i>Flowchart settings</i> option <i>Get flowchart data before processing</i> is selected then flowchart data is collected " +
                   "before processing. This is useful if you want to see the full flowchart during processing. Note that this option is not " +
                   "selected by default. Full flowchart is not available with AutoContinue or batch processing. " +
+                  "</p>" +
+                  "<h4>HTML page</h4>" +
+                  "<p>" +
+                  "After processing the flowchart is saved also as an HTML page that can be opened in a web browser and shared with others. " +
+                  "It shows what was done, why it was done and which process parameters were used. Use the <i>Show HTML</i> button to view " +
+                  "the page in PixInsight and the <i>Export HTML</i> button to save it to a selected file." +
                   "</p>";
 
             this.showFlowchartHelpTips = new ToolButton( this );
