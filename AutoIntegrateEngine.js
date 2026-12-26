@@ -2564,9 +2564,11 @@ getDefectInfo(fileNames, groupname)
       // Run image integration as-is to make line defects more visible
       console.writeln("getDefectInfo, runImageIntegration");
 
-      this.flowchart.flowchartParentBegin("Fix linear defects " + groupname);
+      // groupname is null when there is only one group
+      var flowchart_name = groupname ? "Fix linear defects " + groupname : "Fix linear defects";
+      this.flowchart.flowchartParentBegin(flowchart_name);
       var LDD_id = this.runImageIntegration(LDD_images, "LDD", false, groupname ? "Group " + groupname : null);
-      this.flowchart.flowchartParentEnd("Fix linear defects " + groupname);
+      this.flowchart.flowchartParentEnd(flowchart_name);
 
       if (this.global.get_flowchart_data) {
             this.util.closeOneWindowById(LDD_id);
