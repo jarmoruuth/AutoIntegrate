@@ -33,14 +33,8 @@ this.autointegrate_info = "Processing report as HTML page";  // For updates.xri
 
 this.autointegrate_version_info = [
         "Changes since the previous version:",
-        "- Processing can be viewed and shared as an HTML page.",
-        "- Page is saved to AutoProcessed directory after",
-        "  processing.",
-        "- Show HTML and Export HTML buttons for the page.",
-        "- Full flowchart is shown from the start of",
-        "  processing by default.",
-        "- Fixed image weight limit with FWHM scaled and",
-        "  Eccentricity scaled."
+        "- Processing can be viewed and shared as an HTML page",
+        "- Full flowchart is shown from the start of processing"
   ];
 
 /* Interface version changes:
