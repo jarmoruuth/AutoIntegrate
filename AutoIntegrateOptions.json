@@ -3198,7 +3198,7 @@
    "key": "run_get_flowchart_data",
    "name": "Run get flowchart data",
    "type": "B",
-   "def": false,
+   "def": true,
    "tip": "",
    "applies": "interface",
    "controls": [

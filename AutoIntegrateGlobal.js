@@ -35,7 +35,12 @@ this.autointegrate_version_info = [
         "Changes since the previous version:",
         "- Processing can be viewed and shared as an HTML page.",
         "- Page is saved to AutoProcessed directory after",
-        "  processing,"
+        "  processing.",
+        "- Show HTML and Export HTML buttons for the page.",
+        "- Full flowchart is shown from the start of",
+        "  processing by default.",
+        "- Fixed image weight limit with FWHM scaled and",
+        "  Eccentricity scaled."
   ];
 
 /* Interface version changes:
@@ -322,7 +327,7 @@ this.par = {
       force_file_name_filter: { val: false, def: false, name : "Use file name for filters", type : 'B' },
       unique_file_names: { val: false, def: false, name : "Unique file names", type : 'B', applies : "interface" },
       use_starxterminator: { val: false, def: false, name : "Use StarXTerminator", type : 'B' },
-      run_get_flowchart_data: { val: false, def: false, name : "Run get flowchart data", type : 'B', skip_reset: true, applies : "interface" },
+      run_get_flowchart_data: { val: true, def: true, name : "Run get flowchart data", type : 'B', skip_reset: true, applies : "interface" },
       flowchart_background_image: { val: true, def: true, name : "Flowchart background image", type : 'B', skip_reset: true, applies : "interface" },
       flowchart_time: { val: true, def: true, name : "Flowchart time", type : 'B', skip_reset: true, applies : "interface" },
       flowchart_saveimage: { val: false, def: false, name : "Flowchart save image", type : 'B', skip_reset: true, applies : "interface" },

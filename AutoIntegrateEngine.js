@@ -2568,6 +2568,11 @@ getDefectInfo(fileNames, groupname)
       var LDD_id = this.runImageIntegration(LDD_images, "LDD", false, groupname ? "Group " + groupname : null);
       this.flowchart.flowchartParentEnd("Fix linear defects " + groupname);
 
+      if (this.global.get_flowchart_data) {
+            this.util.closeOneWindowById(LDD_id);
+            return { ccFileNames: fileNames, ccDefects: [] };
+      }
+
       var LDD_win = this.util.findWindow(LDD_id);
       var defects = [];
 
@@ -2593,9 +2598,6 @@ runLinearDefectDetection(fileNames)
       var node = this.flowchart.flowchartOperation("LinearDefectDetection");
       console.writeln("runLinearDefectDetection, fileNames[0]=" + fileNames[0]);
 
-      if (this.global.get_flowchart_data) {
-            return [ { ccFileNames: fileNames, ccDefects: null } ];
-      }
       var ccInfo = [];
 
       // Group images by telescope and resolution
@@ -2620,7 +2622,9 @@ runLinearDefectDetection(fileNames)
             if (!this.par.use_processed_files.val || j == this.global.LDDDefectInfo.length) {
                   // generate new defect info
                   var ccGroupInfo = this.getDefectInfo(LDD_groups[i].groupfiles, LDD_groups.length > 1 ? LDD_groups[i].groupname : null);
-                  this.global.LDDDefectInfo[this.global.LDDDefectInfo.length] = { groupname: LDD_groups[i].groupname, defects: ccGroupInfo.ccDefects }
+                  if (!this.global.get_flowchart_data) {
+                        this.global.LDDDefectInfo[this.global.LDDDefectInfo.length] = { groupname: LDD_groups[i].groupname, defects: ccGroupInfo.ccDefects }
+                  }
             } else {
                   // use existing defect info
                   var ccGroupInfo = { ccFileNames: LDD_groups[i].groupfiles, ccDefects: this.global.LDDDefectInfo[j].defects };

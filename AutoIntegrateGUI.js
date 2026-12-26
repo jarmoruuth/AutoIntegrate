@@ -357,7 +357,9 @@ copyFileNames(fileNames)
       return copy;
 }
 
-generateNewFlowchartData(parent)
+// If before_processing is true then processing is started after this also when
+// getting the flowchart data fails, so a failure is only a warning.
+generateNewFlowchartData(parent, before_processing = false)
 {
       var savedOutputRootDir = this.global.outputRootDir;
 
@@ -402,7 +404,11 @@ generateNewFlowchartData(parent)
       try {
             this.engine.autointegrateProcessingEngine(parent, false, false, "Generate flowchart data");
       } catch (x) {
-            this.util.addCriticalStatus("generateNewFlowchartData failed calling autointegrateProcessingEngine:" + x);
+            if (before_processing) {
+                  this.util.addWarningStatus("Could not get flowchart data before processing, flowchart is generated during processing: " + x);
+            } else {
+                  this.util.addCriticalStatus("generateNewFlowchartData failed calling autointegrateProcessingEngine:" + x);
+            }
             this.global.flowchartData = null;
             this.global.is_processing = this.global.processing_state.none;
             succp = false;
@@ -785,7 +791,7 @@ Autorun(parent)
                         } else if (batch_narrowband_palette_mode || this.par.batch_mode.val) {
                               console.writeln("Do not get flowchart data for batch mode");
                         } else {
-                              let succ = this.generateNewFlowchartData(parent);
+                              this.generateNewFlowchartData(parent, true);
                         }
                   } else {
                         console.writeln("Do not get flowchart data");
@@ -8056,8 +8062,8 @@ AutoIntegrateDialog()
                   "</p>" +
                   "<p>" +
                   "If <i>Flowchart settings</i> option <i>Get flowchart data before processing</i> is selected then flowchart data is collected " +
-                  "before processing. This is useful if you want to see the full flowchart during processing. Note that this option is not " +
-                  "selected by default. Full flowchart is not available with AutoContinue or batch processing. " +
+                  "before processing. This makes it possible to see the full flowchart during processing. It takes a few seconds at start. " +
+                  "This option is selected by default. Full flowchart is not available with AutoContinue or batch processing. " +
                   "</p>" +
                   "<h4>HTML page</h4>" +
                   "<p>" +
@@ -9232,9 +9238,10 @@ getGettingStartedSteps = () => {
         },
         {
             title: "Flowchart settings",
-            description: "<p>By default flowchart is created to the preview window as the processing progresses.</p>" +
-                         "<p>Checking the Get flowchart data before processing option created the full flowchart before processing starts. " + 
-                         "This may take a little extra time but allows you to see the full processing plan in advance.</p>",
+            description: "<p>By default the full flowchart is created before processing starts. It takes a few seconds but allows you " +
+                         "to see the full processing plan in advance.</p>" +
+                         "<p>If the Get flowchart data before processing option is not checked, flowchart is created to the preview window " +
+                         "as the processing progresses.</p>",
             target: this.runGetFlowchartDataCheckBox,
             tooltipPosition: "center",
             switchToTab: this.findPageIndexByName(this.mainTabBox, this.interfacePage.name),    // Switch to Interface tab
