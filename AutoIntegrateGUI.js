@@ -9006,13 +9006,19 @@ AutoIntegrateDialog()
 
       // Show welcome dialog on first run
       if (this.shouldShowWelcome(this.global)) {
-            var timer = new Timer();
-            timer.singleShot = true;
-            timer.interval = 0.5;  // Delay to ensure main dialog is shown
-            timer.onTimeout = () => {
+            // Start the timer only when the main dialog is shown. If the welcome dialog is
+            // opened while PixInsight still fades in the main dialog, the welcome dialog
+            // stays invisible and blocks the main dialog.
+            this.welcomeTimer = new Timer();
+            this.welcomeTimer.singleShot = true;
+            this.welcomeTimer.interval = 1.0;
+            this.welcomeTimer.onTimeout = () => {
                   this.showWelcomeDialog(this.global);
             };
-            timer.start();
+            this.onShow = () => {
+                  this.onShow = null;     // only once
+                  this.welcomeTimer.start();
+            };
       }
 } // End of AutoIntegrateDialog function
 
