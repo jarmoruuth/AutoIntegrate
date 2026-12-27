@@ -1955,7 +1955,7 @@ openDirectoryFiles(filetype, file_filter, lights_only, filetype_is_full_caption,
       var fileNames = [];
       for (var i = 0; i < file_filter_array.length; i++) {
             console.writeln("openDirectoryFiles: file_filter_array[" + i + "]=" + file_filter_array[i]);
-            var filelist = searchDirectory(gdd.directoryPath + "/" + file_filter_array[i], true /*recursive*/ );
+            var filelist = File.searchDirectory(gdd.directoryPath + "/" + file_filter_array[i], true /*recursive*/ );
             fileNames = fileNames.concat(filelist);
       }
       if (fileNames.length < 1) {
