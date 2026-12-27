@@ -6417,6 +6417,9 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
                   if (starnet2_linear_stars) {
                         let stars_node = this.flowchart.flowchartOperation("PixelMath:linear stars");
                         this.engine_end_process(stars_node, new_win, "PixelMath:linear stars", false);
+                  } else if (use_unscreen && !this.par.use_starxterminator.val && !this.par.use_starnet2.val) {
+                        let stars_node = this.flowchart.flowchartOperation("PixelMath:unscreen stars");
+                        this.engine_end_process(stars_node, new_win, "PixelMath:unscreen stars", false);
                   }
                   this.util.setFITSKeyword(new_win, "AutoIntegrateStars", "true", "Stars image created by AutoIntegrate");
                   return new_win;
@@ -6436,7 +6439,7 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
                   console.writeln("removeStars use unscreen to get star image");
                   var id = this.runPixelMathSingleMappingEx(
                               imgWin.mainView.id,
-                              "combine stars+starless",
+                              "unscreen stars",
                               "~((~" + originalwin_copy.mainView.id + ")/(~" + imgWin.mainView.id + "))",
                               true);
                   var star_win = this.util.findWindow(id);
