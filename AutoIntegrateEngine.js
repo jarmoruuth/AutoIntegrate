@@ -132,6 +132,7 @@ constructor(global, util, flowchart) {
       this.ssweight_set = false;
       this.H_in_R_channel = false;
       this.is_luminance_images = false;    // Do we have luminance files from autocontinue or FITS
+      this.autocontinue_error = null;      // reason why AutoContinue was not started, shown to the user
       this.autocontinue_prefix = "";       // prefix used to find base files for autocontinue
 
       this.crop_truncate_amount = null;       // used when cropping channel images
@@ -1088,7 +1089,7 @@ winIsValid(w)
 checkWinFilePathForOutputDir(w)
 {
       if (w.filePath) {
-            this.util.setOutputRootDir(this.util.getOutputDir(w.filePath));
+            this.util.setOutputRootDirFromImage(w.filePath);
       }
 }
 
@@ -13675,8 +13676,17 @@ createChannelImages(parent, auto_continue)
       if (auto_continue) {
             if (this.preprocessed_images == this.global.start_images.NONE) {
                   this.util.addProcessingStep("No preprocessed images found, processing not started!");
+                  var prefix_txt = [ this.ppar.win_prefix, this.ppar.autocontinue_win_prefix ]
+                                    .filter((prefix, i, arr) => arr.indexOf(prefix) == i)
+                                    .map((prefix) => prefix == "" ? "without a prefix" : "with prefix " + prefix)
+                                    .join(" or ");
+                  this.autocontinue_error = "<p>No start images found " + prefix_txt + ".</p>" +
+                                            "<p>If start images have a different prefix, give it in the box next to the AutoContinue button. " +
+                                            "If they do not have a prefix, clear the box.</p>";
                   return this.retval.ERROR;
             } else if (this.util.findWindowFromArray(this.global.intermediate_windows)) {
+                  this.autocontinue_error = "<p>There are already preprocessed images.</p>" +
+                                            "<p>Close or rename old images, or change Window Prefix.</p>";
                   this.util.addProcessingStep("There are already preprocessed images, processing not started!");
                   this.util.addProcessingStep("Close or rename old images before continuing.");
                   return this.retval.ERROR;
@@ -13686,6 +13696,8 @@ createChannelImages(parent, auto_continue)
                   // Final image would get the same name, fail now instead of at the end of processing
                   var final_id = this.global.final_windows.find((id) => this.util.findWindow(id) != null);
                   this.util.addProcessingStep("There is already a final image " + final_id + ", processing not started!");
+                  this.autocontinue_error = "<p>There is already a final image " + final_id + ".</p>" +
+                                            "<p>Close or rename old images, or change Window Prefix.</p>";
                   this.util.addProcessingStep("Close or rename old images before continuing.");
                   return this.retval.ERROR;
             }

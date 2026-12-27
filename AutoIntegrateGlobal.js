@@ -867,6 +867,7 @@ this.is_gc_process = true;          // true if we have GradientCorrection proces
 this.is_mgc_process = true;         // true if we have MultiscaleGradientCorrection process available
 
 this.outputRootDir = "";
+this.saved_outputRootDir = null;   // output directory before it was set from an image file path, null if not set from an image
 this.openedLightsDirectories = []; // we keep track of directories where we have opened lights files
 this.lightFileNames = null;
 this.darkFileNames = null;

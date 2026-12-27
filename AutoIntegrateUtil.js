@@ -1429,6 +1429,7 @@ fixAllWindowArrays(new_prefix)
 
 setOutputRootDir(path)
 {
+      this.global.saved_outputRootDir = null;
       if (this.global.outputRootDir != path) {
             console.noteln("setOutputRootDir, new outputRootDir " + path);
             this.global.outputRootDir = path;
@@ -1445,6 +1446,25 @@ setOutputRootDir(path)
                         this.global.run_results.intermediate_dirs.push(dir);
                   }
             }
+      }
+}
+
+// Set output directory from an image file path. The earlier value is saved so that
+// restoreOutputRootDir can return it before the next processing.
+setOutputRootDirFromImage(filePath)
+{
+      var saved_dir = this.global.saved_outputRootDir;
+      var old_dir = this.global.outputRootDir;
+      this.setOutputRootDir(this.getOutputDir(filePath));
+      this.global.saved_outputRootDir = this.global.outputRootDir != old_dir ? old_dir : saved_dir;
+}
+
+// If output directory was set from an image file path then return the earlier value.
+// Otherwise new output would go to a subdirectory of the directory of that image.
+restoreOutputRootDir()
+{
+      if (this.global.saved_outputRootDir != null) {
+            this.setOutputRootDir(this.global.saved_outputRootDir);
       }
 }
 
@@ -3746,6 +3766,8 @@ this.parseNewOutputDir = parseNewOutputDir;
 this.pathIsRelative = pathIsRelative;
 this.getOutputDir = getOutputDir;
 this.setOutputRootDir = setOutputRootDir;
+this.setOutputRootDirFromImage = setOutputRootDirFromImage;
+this.restoreOutputRootDir = restoreOutputRootDir;
 this.testDirectoryIsWriteable = testDirectoryIsWriteable;
 this.ensureDir = ensureDir;
 this.saveLastDir = saveLastDir;

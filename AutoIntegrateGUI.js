@@ -361,6 +361,7 @@ copyFileNames(fileNames)
 // getting the flowchart data fails, so a failure is only a warning.
 generateNewFlowchartData(parent, before_processing = false)
 {
+      this.util.restoreOutputRootDir();
       var savedOutputRootDir = this.global.outputRootDir;
 
       this.util.beginLog();
@@ -544,12 +545,17 @@ setWindowPrefixHelpTip(default_prefix)
                                      this.windowPrefixHelpTips.toolTip;
 
       this.windowPrefixComboBox.clear();
-      this.autoContinueWindowPrefixComboBox.clear();
       var pa = this.get_win_prefix_combobox_array(default_prefix);
       this.guitools.addArrayToComboBox(this.windowPrefixComboBox, pa);
-      this.guitools.addArrayToComboBox(this.autoContinueWindowPrefixComboBox, pa);
       this.windowPrefixComboBox.editText = this.validateWindowPrefix(this.ppar.win_prefix);
       this.windowPrefixComboBox.currentItem = pa.indexOf(this.validateWindowPrefix(this.ppar.win_prefix));
+
+      // Updating the list changes the text to the first item, keep the prefix given by the user
+      var autocontinue_win_prefix = this.ppar.autocontinue_win_prefix;
+      this.autoContinueWindowPrefixComboBox.clear();
+      this.guitools.addArrayToComboBox(this.autoContinueWindowPrefixComboBox, this.get_win_prefix_combobox_array(""));
+      this.ppar.autocontinue_win_prefix = autocontinue_win_prefix;
+      this.autoContinueWindowPrefixComboBox.editText = autocontinue_win_prefix;
 }
 
 fix_win_prefix_array()
@@ -672,6 +678,7 @@ Autorun(parent)
       var stopped = true;
       var success = true;
       var first_step = true;
+      this.util.restoreOutputRootDir();
       var savedOutputRootDir = this.global.outputRootDir;
       var batch_narrowband_palette_mode = this.isbatchNarrowbandPaletteMode();
       var batch_files = [];
@@ -4322,6 +4329,8 @@ newAutoContinueButton(parent, toolbutton)
             // Do not create subdirectory structure with AutoContinue
 
             this.resetCurrentPreviewImage();
+            this.util.restoreOutputRootDir();
+            this.engine.autocontinue_error = null;
             if (this.global.outputRootDir == "" || this.util.pathIsRelative(this.global.outputRootDir)) {
                   // If we do not have a fixed output directory then do not use subdirectories 
                   this.util.clearDefaultDirs();
@@ -4375,7 +4384,7 @@ newAutoContinueButton(parent, toolbutton)
                         //parent.columnCountControlComboBox.currentItem = this.global.columnCount + 1;
                         this.savePersistentSettings(false);
                   }
-                  this.processingCompletedText(true);
+                  this.processingCompletedText(this.engine.autocontinue_error == null);
             }
             catch(err) {
                   console.criticalln(err);
@@ -4388,6 +4397,10 @@ newAutoContinueButton(parent, toolbutton)
                   this.util.setDefaultDirs();
                   this.fix_win_prefix_array();
                   this.processingCompletedText(false);
+            }
+            if (this.engine.autocontinue_error != null && !this.global.testmode) {
+                  new MessageBox("<p>AutoContinue was not started.</p>" + this.engine.autocontinue_error, 
+                                 "AutoContinue", StdIcon.Warning, StdButton.Ok).execute();
             }
       };
 
