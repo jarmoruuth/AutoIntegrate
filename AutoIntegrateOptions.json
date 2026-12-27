@@ -14822,7 +14822,7 @@
     {
      "kind": "text",
      "label": "",
-     "tooltip": "<p>Text Auto or empty image uses default starless image.</p>",
+     "tooltip": "<p>Stars image that is combined with the starless target image. With text Auto or an empty text the stars image is searched automatically.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -14842,7 +14842,7 @@
    "in_gui": true,
    "kind": "text",
    "label": "",
-   "tooltip": "<p>Text Auto or empty image uses default starless image.</p>",
+   "tooltip": "<p>Stars image that is combined with the starless target image. With text Auto or an empty text the stars image is searched automatically.</p>",
    "values": null,
    "min": null,
    "max": null

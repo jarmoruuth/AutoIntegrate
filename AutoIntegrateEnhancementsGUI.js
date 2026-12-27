@@ -123,7 +123,10 @@ constructor(parent, guitools, util, global, engine, preview) {
       this.enhancements_target_image_window_list = [];
       this.preview_control = null;
       this.live_preview_timer = null;
+      this.live_preview_pending_timer = null;
       this.live_preview_shown = false;            // true when preview shows a live preview image
+      this.live_preview_running = 0;              // > 0 while a live preview is calculated
+      this.live_preview_pending = null;           // button click to run after the live preview
       this.live_preview_cache = { key: null, image: null };
       this.live_preview_mask_cache = { key: null, image: null };
       this.live_preview_downsample_size = 2000;     // longest side of downsampled live preview image
@@ -596,11 +599,33 @@ livePreviewUpdate()
             return;
       }
       if (this.live_preview_timer == null) {
+            // Short delay so that waiting mouse events are handled before isUnderMouse is checked
+            this.live_preview_pending_timer = new Timer();
+            this.live_preview_pending_timer.singleShot = true;
+            this.live_preview_pending_timer.interval = 0.05;
+            this.live_preview_pending_timer.onTimeout = () => {
+                  var pending = this.live_preview_pending;
+                  if (pending == null || this.live_preview_running > 0) {
+                        return;
+                  }
+                  this.live_preview_pending = null;
+                  if (pending.clicked || pending.button.isUnderMouse) {
+                        pending.func();
+                  }
+            };
             this.live_preview_timer = new Timer();
             this.live_preview_timer.singleShot = true;
             this.live_preview_timer.interval = 0.3;
             this.live_preview_timer.onTimeout = () => {
-                  this.livePreviewRunOptions();
+                  this.live_preview_running++;
+                  try {
+                        this.livePreviewRunOptions();
+                  } finally {
+                        this.live_preview_running--;
+                  }
+                  if (this.live_preview_running == 0 && this.live_preview_pending != null) {
+                        this.live_preview_pending_timer.start();
+                  }
             };
       }
       this.live_preview_timer.stop();
@@ -616,6 +641,28 @@ livePreviewSliderChanged(checkbox, user_changed)
             checkbox.checked = true;
       }
       this.livePreviewUpdate();
+}
+
+// Set a click function for a button that changes the target image. PixInsight handles
+// mouse events while a live preview is calculated. Then onClick is either called in the
+// middle of the live preview, or only onRelease is called and the click is lost. So a
+// click during a live preview is saved and run after the live preview is ready.
+// onRelease is called also when the mouse is moved out of the button before releasing it, so
+// without onClick the mouse must still be on the button after the live preview.
+livePreviewSetButtonClick(button, func)
+{
+      button.onClick = () => {
+            if (this.live_preview_running > 0) {
+                  this.live_preview_pending = { button: button, func: func, clicked: true };
+            } else if (!this.engine.enhancementsApply) {
+                  func();
+            }
+      };
+      button.onRelease = () => {
+            if (this.live_preview_running > 0 && button.enabled) {
+                  this.live_preview_pending = { button: button, func: func, clicked: false };
+            }
+      };
 }
 
 livePreviewStop()
@@ -898,6 +945,7 @@ livePreviewShowTarget()
 close_undo_images(at_exit = false)
 {
       if (at_exit) {
+            this.live_preview_pending = null;
             this.livePreviewStop();
       }
       this.livePreviewClearCache();
@@ -1171,7 +1219,7 @@ createEnhancementsControls(parent)
       this.enhancementsCombineStars_Sizer2.toolTip = narrowbandEnhancementsLabeltoolTip;
       this.enhancementsCombineStars_Sizer2.addStretch();
 
-      this.enhancementsStarsImageLabel = this.guitools.newLabel(parent, "Starless image", "Text Auto or empty image uses default starless image.");
+      this.enhancementsStarsImageLabel = this.guitools.newLabel(parent, "Stars image", "<p>Stars image that is combined with the starless target image. With text Auto or an empty text the stars image is searched automatically.</p>");
       this.enhancementsStarsImageEdit = this.guitools.newTextEdit(parent, this.par.enhancements_combine_stars_image, this.enhancementsStarsImageLabel.toolTip);
       var enhancementsStarsImageEdit = this.enhancementsStarsImageEdit;
       this.enhancementsStarsImageSelectButton = new ToolButton(parent);
@@ -2117,20 +2165,14 @@ createTargetImageSizer(parent)
       this.enhancementsApplyButton.toolTip = 
             "<p>Apply enhancements edits on the copy of the selected image. Auto option is used when enhancements are done with Run or AutoContinue option.</p>" +
             notetsaved_note;
-      this.enhancementsApplyButton.onClick = () =>
-      {
-            this.enhancementsApplyButtonOnClick();
-      };   
+      this.livePreviewSetButtonClick(this.enhancementsApplyButton, () => { this.enhancementsApplyButtonOnClick(); });
 
       this.enhancementsUndoButton = new ToolButton( parent );
       this.enhancementsUndoButton.icon = new Bitmap( ":/icons/undo.png" );
       this.enhancementsUndoButton.toolTip = 
             "<p>Undo last enhancements edit operation.</p>" + notetsaved_note;
       this.enhancementsUndoButton.enabled = false;
-      this.enhancementsUndoButton.onClick = () =>
-      {
-            this.apply_undo();
-      };
+      this.livePreviewSetButtonClick(this.enhancementsUndoButton, () => { this.apply_undo(); });
       this.enhancements_gui_info.undo_button = this.enhancementsUndoButton;
 
       this.enhancementsRedoButton = new ToolButton( parent );
@@ -2138,9 +2180,7 @@ createTargetImageSizer(parent)
       this.enhancementsRedoButton.toolTip = 
             "<p>Redo last enhancements edit operation.</p>" + notetsaved_note;
       this.enhancementsRedoButton.enabled = false;
-      this.enhancementsRedoButton.onClick = () => {
-            this.apply_redo();
-      };
+      this.livePreviewSetButtonClick(this.enhancementsRedoButton, () => { this.apply_redo(); });
       this.enhancements_gui_info.redo_button = this.enhancementsRedoButton;
 
       this.enhancementsSaveButton = new ToolButton( parent );

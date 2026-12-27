@@ -1935,10 +1935,12 @@ enhancementsProcessing(parent, id, apply_directly)
 
       this.engine.checkWinFilePathForOutputDir(enhancementsWin);
       this.util.ensureDir(this.global.outputRootDir);
-      this.util.ensureDir(this.util.combinePath(this.global.outputRootDir, this.global.AutoOutputDir));
-      this.util.ensureDir(this.util.combinePath(this.global.outputRootDir, this.global.AutoProcessedDir));
-
       if (!apply_directly) {
+            // Images are saved to disk only here. Apply does not save images, and its output directory
+            // is the directory of the image which often already is AutoProcessed.
+            this.util.ensureDir(this.util.combinePath(this.global.outputRootDir, this.global.AutoOutputDir));
+            this.util.ensureDir(this.util.combinePath(this.global.outputRootDir, this.global.AutoProcessedDir));
+
             enhancements_image_id = this.util.ensure_win_prefix(id + "_enh");
             enhancementsWin = this.util.copyWindow(enhancementsWin, enhancements_image_id);
       }
