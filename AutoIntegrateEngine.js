@@ -17662,11 +17662,12 @@ resolveAutoTools()
             { name: "ABE", param: this.par.use_abe, available: () => false },
             { name: "DBE", param: this.par.use_dbe, available: () => false }
       ]);
+      // MLDenoise keeps GPU memory reserved until PixInsight is closed, so NoiseXTerminator is first
       this.resolveAutoTool("noise removal", [
+            { name: "NoiseXTerminator", ai: true, external: true, param: this.par.use_noisexterminator, available: () => this.isProcessAvailable(() => new NoiseXTerminator) },
             { name: "MLDenoise", ai: true, param: this.par.use_mldenoise,
               available: () => this.isMLModelSet(this.par.mldenoise_model_path, () => new MLDenoise) &&
                                this.isProcessAvailable(() => new MLDenoise) },
-            { name: "NoiseXTerminator", ai: true, external: true, param: this.par.use_noisexterminator, available: () => this.isProcessAvailable(() => new NoiseXTerminator) },
             { name: "DeepSNR", ai: true, external: true, param: this.par.use_deepsnr, available: () => this.isProcessAvailable(() => new DeepSNR) },
             { name: "MultiscaleLinearTransform", param: this.par.use_mlt_noise_reduction, available: () => true }
       ]);

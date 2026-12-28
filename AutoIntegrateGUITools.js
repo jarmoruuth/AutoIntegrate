@@ -863,9 +863,12 @@ createImageToolsControl(parent)
                   { text: "Auto", param: null,
                     toolTip: "<p>Select the best available noise removal tool automatically when processing starts. " +
                              "AI based tools are preferred.</p>" +
-                             "<p>Tools are checked in the order they are listed: MLDenoise, NoiseXTerminator, DeepSNR. " +
+                             "<p>Tools are checked in the order they are listed: NoiseXTerminator, MLDenoise, DeepSNR. " +
                              "MLDenoise is used only if the model file is set in the <i>Tools / MLDenoise</i> section or in the MLDenoise preferences.</p>" +
                              "<p>If no tool is available, noise removal is done using MultiscaleLinearTransform.</p>" },
+                  { text: "NoiseXTerminator", param: this.par.use_noisexterminator,
+                    toolTip: "<p>Use NoiseXTerminator for noise reduction.</p>" +
+                             "<p>You can change noise reduction settings in the <i>Postprocessing / Noise reduction</i> section.</p>" },
                   { text: "MLDenoise", param: this.par.use_mldenoise,
                     toolTip: "<p>Use MLDenoise for noise reduction.</p>" +
                              "<p>MLDenoise is a noise reduction process included in PixInsight. It is available starting from PixInsight version 1.9.5.</p>" +
@@ -881,9 +884,6 @@ createImageToolsControl(parent)
                         }
                         return true;
                     } },
-                  { text: "NoiseXTerminator", param: this.par.use_noisexterminator,
-                    toolTip: "<p>Use NoiseXTerminator for noise reduction.</p>" +
-                             "<p>You can change noise reduction settings in the <i>Postprocessing / Noise reduction</i> section.</p>" },
                   { text: "DeepSNR", param: this.par.use_deepsnr,
                     toolTip: "<p>Use DeepSNR for noise reduction.</p>" +
                              "<p>Note that with DeepSNR increasing the noise reduction strength value will decrease the noise reduction.</p>" },
