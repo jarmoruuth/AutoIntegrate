@@ -4320,6 +4320,7 @@ updateFilesInfo(parent, files, filearr, filter, filename_postfix)
             } else {
                   this.append_image_for_integrate(files.images, filearr[i].name, filearr[i].ssweight);
             }
+            files.ssweights[filearr[i].name] = Number(filearr[i].ssweight);
             files.exptime += filearr[i].exptime;
       }
       if (automatic_reference_image != null && this.gui && !this.global.get_flowchart_data) {
@@ -4330,7 +4331,7 @@ updateFilesInfo(parent, files, filearr, filter, filename_postfix)
 
 init_images()
 {
-      return { images: [], best_image: null, best_ssweight: 0, exptime: 0 };
+      return { images: [], best_image: null, best_ssweight: 0, exptime: 0, ssweights: {} };
 }
 
 getFileKeywords(filePath)
@@ -7486,7 +7487,7 @@ getLocalNormalizationScale(filename, defscale)
       return scale;
 }
 
-runLocalNormalization(imagetable, refImage, filter)
+runLocalNormalization(imagetable, refImage, filter, ssweights)
 {
       if (imagetable.length == 0) {
             // No new files are needed
@@ -7551,9 +7552,25 @@ runLocalNormalization(imagetable, refImage, filter)
             return true;
       }
 
+      if (this.par.localnormalization_integrated_reference.val) {
+            refImage = this.createLocalNormalizationReference(unique_files, refImage, filter, ssweights);
+      }
+
+      var P = this.newLocalNormalization(refImage, targets, this.global.outputRootDir + this.global.AutoOutputDir);
+
+      P.executeGlobal();
+
+      this.printAndSaveProcessValues(P);
+      this.engine_end_process(node);
+      return true;
+}
+
+// targets is [ enabled, image ]
+newLocalNormalization(refImage, targets, outputDirectory)
+{
       var P = new LocalNormalization;
       if (this.par.use_localnormalization_multiscale.val) {
-            console.writeln("runLocalNormalization, use multiscale analysis");
+            console.writeln("newLocalNormalization, use multiscale analysis");
             P.scaleEvaluationMethod = LocalNormalization.ScaleEvaluationMethod_MultiscaleAnalysis;
       } else {
             // use default: P.scaleEvaluationMethod = LocalNormalization.ScaleEvaluationMethod_PSFSignal;
@@ -7567,14 +7584,108 @@ runLocalNormalization(imagetable, refImage, filter)
             P.referenceIsView = false;
       }
       P.targetItems = targets;            // [ enabled, image ]
-      P.outputDirectory = this.global.outputRootDir + this.global.AutoOutputDir;
+      P.outputDirectory = outputDirectory;
       P.overwriteExistingFiles = true;
+      return P;
+}
 
-      P.executeGlobal();
+// Select files that are integrated for a local normalization reference image. Like in
+// WBPP the best third of the files is used, at least 3 and at most 20 files. The best
+// or user selected image is always the first one.
+selectLocalNormalizationReferenceFiles(files, best_image, ssweights)
+{
+      var weight = (name) => (ssweights && ssweights[name] > 0 ? ssweights[name] : 0);
+      var count = Math.max(3, Math.min(20, Math.floor(files.length / 3)));
+      var others = files.filter((name) => name != best_image);
+      others.sort((a, b) => weight(b) - weight(a));
+      return [ best_image ].concat(others).slice(0, count);
+}
 
-      this.printAndSaveProcessValues(P);
-      this.engine_end_process(node);
-      return true;
+// Create a reference image for local normalization by integrating the best images. Done in the
+// same way as in WBPP: the best images are normalized to the best image and integrated.
+// It has the average gradient of the images, which can be bigger than in the best image.
+// Returns the file name of the reference image, or best_image if integration is not possible.
+createLocalNormalizationReference(files, best_image, filter, ssweights)
+{
+      if (files.length < 3 || files.indexOf(best_image) < 0) {
+            this.util.addProcessingStep("Local normalization reference for filter " + filter + " is a single image " + best_image);
+            return best_image;
+      }
+      var ref_files = this.selectLocalNormalizationReferenceFiles(files, best_image, ssweights);
+      console.noteln("Create local normalization reference for filter " + filter + " from " + ref_files.length + " images");
+      for (var i = 0; i < ref_files.length; i++) {
+            console.writeln("  " + ref_files[i] + ", ssweight=" + (ssweights ? ssweights[ref_files[i]] : null));
+      }
+
+      // Normalization files have the same names as the final ones so they need a separate directory
+      var ref_dir = this.util.ensurePathEndSlash(this.global.outputRootDir + this.global.AutoOutputDir) + "LN_reference";
+      var ref_name = ref_dir + "/" + this.ppar.win_prefix + "LN_reference_" + filter + ".xisf";
+      var xnml_files = ref_files.map((name) => this.generateNewFileName(name, ref_dir, "", ".xnml"));
+      var remove_xnml_files = () => xnml_files.forEach((name) => { if (File.exists(name)) { File.remove(name); } });
+      var integration_id = null;
+      var err_txt = null;
+
+      try {
+            this.util.ensureDir(ref_dir);
+            remove_xnml_files();
+
+            var LN = this.newLocalNormalization(best_image, ref_files.map((name) => [ true, name ]), ref_dir);
+            LN.executeGlobal();
+
+            if (!xnml_files.every((name) => File.exists(name))) {
+                  err_txt = "could not normalize all images";
+            } else {
+                  var P = new ImageIntegration;
+                  P.images = ref_files.map((name, i) => [ true, name, "", xnml_files[i] ]); // [ enabled, path, drizzlePath, localNormalizationDataPath ]
+                  P.combination = ImageIntegration.Average;
+                  P.weightMode = ImageIntegration.PSFSignalWeight;
+                  this.setImageIntegrationWeightOvershoot(P);
+                  P.minWeight = 0;
+                  P.normalization = ImageIntegration.AdditiveWithScaling;
+                  // Rejection by the number of images like in WBPP, the user option is for all images
+                  if (ref_files.length <= 6) {
+                        P.rejection = ImageIntegration.PercentileClip;
+                  } else if (ref_files.length <= 14 || ImageIntegration.Rejection_ESD === undefined) {
+                        P.rejection = ImageIntegration.WinsorizedSigmaClip;
+                  } else {
+                        P.rejection = ImageIntegration.Rejection_ESD;
+                  }
+                  P.rejectionNormalization = ImageIntegration.LocalRejectionNormalization;
+                  P.rangeClipLow = true;
+                  P.rangeLow = 0;
+                  P.generateRejectionMaps = false;
+                  P.generateDrizzleData = false;
+                  P.subtractPedestals = false;        // Pedestal is already subtracted in local normalization files
+                  this.setImageIntegrationMemorySizes(P);
+
+                  if (!P.executeGlobal()) {
+                        err_txt = "ImageIntegration failed";
+                  } else {
+                        integration_id = P.integrationImageId;
+                        this.util.closeOneWindowById(P.highRejectionMapImageId);
+                        this.util.closeOneWindowById(P.lowRejectionMapImageId);
+                        this.util.closeOneWindowById(P.slopeMapImageId);
+                        this.printAndSaveProcessValues(P, "LN_reference_" + filter);
+                        if (!ImageWindow.windowById(integration_id).saveAs(ref_name, false, false, false, false)) {
+                              err_txt = "could not save " + ref_name;
+                        }
+                  }
+            }
+      } catch (e) {
+            err_txt = e.toString();
+      }
+      if (integration_id != null) {
+            this.util.closeOneWindowById(integration_id);
+      }
+      remove_xnml_files();
+      this.checkCancel();
+
+      if (err_txt != null) {
+            this.util.addWarningStatus("Integrated reference for local normalization was not created for filter " + filter + ", using a single image as a reference: " + err_txt);
+            return best_image;
+      }
+      this.util.addProcessingStep("Local normalization reference for filter " + filter + " is integrated from " + ref_files.length + " best images");
+      return ref_name;
 }
 
 // Get local normalization data file for an image. It is next to the image, or in the
@@ -8300,7 +8411,7 @@ findLocalNormalizationReference(images, best_image)
       return refImage;
 }
 
-runImageIntegrationNormalized(images, best_image, name)
+runImageIntegrationNormalized(images, best_image, name, ssweights)
 {
       this.util.addProcessingStepAndStatusInfo("ImageIntegration with LocalNormalization");
 
@@ -8310,7 +8421,7 @@ runImageIntegrationNormalized(images, best_image, name)
       } else {
             var localnorm_ref = best_image;
       }
-      var localnorm_result = this.runLocalNormalization(images, localnorm_ref, name);
+      var localnorm_result = this.runLocalNormalization(images, localnorm_ref, name, ssweights);
 
       console.writeln("Using local normalized data in image integration, " + images.length + " files");
       
@@ -8405,7 +8516,7 @@ runImageIntegration(channel_images, name, save_to_file, flowchartname)
             }
 
       } else {
-            var image_id = this.runImageIntegrationNormalized(images, channel_images.best_image, name);
+            var image_id = this.runImageIntegrationNormalized(images, channel_images.best_image, name, channel_images.ssweights);
       }
       if (save_to_file) {
             this.save_id_list.push([image_id, image_id]);

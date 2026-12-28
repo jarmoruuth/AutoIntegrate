@@ -10652,6 +10652,42 @@
    "max": 262144
   },
   {
+   "key": "localnormalization_integrated_reference",
+   "name": "LocalNormalization integrated reference",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Integrated reference",
+     "tooltip": "<p>Integrate the best images into a reference image for local normalization. By default the best single image is the reference.</p><p>For each filter the best third of the images is used, at least 3 and at most 20 images, like in WBPP. If the reference image cannot be created, the best single image is used.</p><p>An integrated reference depends less on one image, but it has the average gradient of the images in it. That can be smaller or bigger than the gradient of the best image, so compare the results.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Integration",
+     "section": "Local normalization and drizzle",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Integration"
+   ],
+   "sections": [
+    "Local normalization and drizzle"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Integrated reference",
+   "tooltip": "<p>Integrate the best images into a reference image for local normalization. By default the best single image is the reference.</p><p>For each filter the best third of the images is used, at least 3 and at most 20 images, like in WBPP. If the reference image cannot be created, the best single image is used.</p><p>An integrated reference depends less on one image, but it has the average gradient of the images in it. That can be smaller or bigger than the gradient of the best image, so compare the results.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
    "key": "use_localnormalization_multiscale",
    "name": "Use LocalNormalization Multiscale",
    "type": "B",

@@ -544,6 +544,7 @@ this.par = {
       imageintegration_buffer_size: { val: 0, def: 0, name : "ImageIntegration buffer size", type : 'I' },
       imageintegration_stack_size: { val: 0, def: 0, name : "ImageIntegration stack size", type : 'I' },
       // ESD_lowrelaxation: { val: 1.50, def: 1.50, name : "ESD low relaxation", type : 'R' }, deprecated, use default for old version
+      localnormalization_integrated_reference: { val: false, def: false, name : "LocalNormalization integrated reference", type : 'B' },
       use_localnormalization_multiscale: { val: false, def: false, name : "Use LocalNormalization Multiscale", type : 'B' },
       fastintegration_iterations: { val: 2, def: 2, name : "FastIntegration iterations", type : 'I' },
       fastintegration_max_flux: { val: 0.5, def: 0.5, name : "FastIntegration max flux", type : 'R' },

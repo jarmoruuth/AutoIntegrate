@@ -7314,10 +7314,16 @@ AutoIntegrateDialog()
             "<p>During local normalization use multiscale analysis instead of PSF flux evaluation.</p>" +
             "<p>Using multiscale analysis may help if you get errors like <i>PSFScaleEstimator::EstimateScale(): Internal error: No reference image has been defined</i>.</p>" );
 
+      this.localNormalizationIntegratedReferenceCheckBox = this.guitools.newCheckBox(this, "Integrated reference", this.par.localnormalization_integrated_reference, 
+            "<p>Integrate the best images into a reference image for local normalization. By default the best single image is the reference.</p>" +
+            "<p>For each filter the best third of the images is used, at least 3 and at most 20 images, like in WBPP. If the reference image cannot be created, the best single image is used.</p>" +
+            "<p>An integrated reference depends less on one image, but it has the average gradient of the images in it. That can be smaller or bigger than the gradient of the best image, so compare the results.</p>" );
+
       this.localNormalizationSizer = new HorizontalSizer;
       this.localNormalizationSizer.margin = 6;
       this.localNormalizationSizer.spacing = 4;
       this.localNormalizationSizer.add( this.localNormalizationMultiscaleCheckBox );
+      this.localNormalizationSizer.add( this.localNormalizationIntegratedReferenceCheckBox );
       this.localNormalizationSizer.addStretch();
       
       this.localNormalizationGroupBoxLabel = this.guitools.newSectionLabel(this, 'Local normalization');
