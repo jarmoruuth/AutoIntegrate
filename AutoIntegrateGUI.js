@@ -7124,11 +7124,10 @@ AutoIntegrateDialog()
             "- Percentile clipping for 1-7 images<br>" +
             "- Sigma clipping otherwise." +
             "</p><p>" +
-            "<b>Auto2</b><br>" + 
-            "- Percentile clipping for 1-7 images<br>" +
-            "- Sigma clipping for 8 - 19 images<br>" +
-            "- Linear fit clipping for 20 - 24 images<br>" +
-            "- ESD clipping for more than 25 images" +
+            "<b>Auto2</b> - Same rules as in WBPP<br>" + 
+            "- Percentile clipping for 1 - 6 images<br>" +
+            "- Winsorised sigma clipping for 7 - 14 images, and always for 7 or more bias and dark images<br>" +
+            "- ESD clipping for 15 or more images" +
             "</p><p>" +
             "<b>Percentile</b> - Percentile clip" +
             "</p><p>" +

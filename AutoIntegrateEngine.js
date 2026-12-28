@@ -7642,14 +7642,8 @@ createLocalNormalizationReference(files, best_image, filter, ssweights)
                   this.setImageIntegrationWeightOvershoot(P);
                   P.minWeight = 0;
                   P.normalization = ImageIntegration.AdditiveWithScaling;
-                  // Rejection by the number of images like in WBPP, the user option is for all images
-                  if (ref_files.length <= 6) {
-                        P.rejection = ImageIntegration.PercentileClip;
-                  } else if (ref_files.length <= 14 || ImageIntegration.Rejection_ESD === undefined) {
-                        P.rejection = ImageIntegration.WinsorizedSigmaClip;
-                  } else {
-                        P.rejection = ImageIntegration.Rejection_ESD;
-                  }
+                  // Automatic rejection by the number of images like in WBPP, the user option is for all images
+                  P.rejection = this.getAutoRejection(ref_files.length, false).algorithm;
                   P.rejectionNormalization = ImageIntegration.LocalRejectionNormalization;
                   P.rangeClipLow = true;
                   P.rangeLow = 0;
@@ -7832,7 +7826,21 @@ setImageIntegrationWeightOvershoot(P)
       }
 }
 
-getRejectionAlgorithm(numimages)
+// Automatic rejection algorithm by the number of images, the same rules as in WBPP. For
+// bias and dark images Winsorised sigma is used also for large sets. Linear fit is not used
+// because the number of rejected good pixels depends a lot on the number of images.
+getAutoRejection(numimages, is_bias_or_dark)
+{
+      if (numimages <= 6) {
+            return { algorithm: ImageIntegration.PercentileClip, name: "Percentile" };
+      } else if (numimages <= 14 || is_bias_or_dark || ImageIntegration.Rejection_ESD === undefined) {
+            return { algorithm: ImageIntegration.WinsorizedSigmaClip, name: "Winsorised sigma" };
+      } else {
+            return { algorithm: ImageIntegration.Rejection_ESD, name: "ESD" };
+      }
+}
+
+getRejectionAlgorithm(numimages, is_bias_or_dark = false)
 {
       if (this.par.use_clipping.val == 'None') {
             this.util.addProcessingStep("Using no rejection");
@@ -7856,22 +7864,9 @@ getRejectionAlgorithm(numimages)
             this.util.addProcessingStep("Using ESD clip for rejection");
             return ImageIntegration.Rejection_ESD;
       } else if (this.par.use_clipping.val == 'Auto2') {
-            /* In theory these should be good choices but sometime give much more uneven
-             * highlights than Sigma.
-             */
-            if (numimages < 8) {
-                  this.util.addProcessingStep("Auto2 using Percentile clip for rejection");
-                  return ImageIntegration.PercentileClip;
-            } else if (numimages < 20) {
-                  this.util.addProcessingStep("Auto2 using Sigma clip for rejection");
-                  return ImageIntegration.SigmaClip;
-            } else if (numimages < 25 || ImageIntegration.Rejection_ESD === undefined) {
-                  this.util.addProcessingStep("Auto2 using Linear fit clip for rejection");
-                  return ImageIntegration.LinearFit;
-            } else {
-                  this.util.addProcessingStep("Auto2 using ESD clip for rejection");
-                  return ImageIntegration.Rejection_ESD;
-            }
+            var auto_rejection = this.getAutoRejection(numimages, is_bias_or_dark);
+            this.util.addProcessingStep("Auto2 using " + auto_rejection.name + " clip for rejection");
+            return auto_rejection.algorithm;
       } else {
             /* this.par.use_clipping.val == 'Auto1' */
             if (numimages < 8) {

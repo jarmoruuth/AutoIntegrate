@@ -55,7 +55,7 @@ runImageIntegrationBiasDarks(images, name, type, exptime)
 
       var P = new ImageIntegration;
       P.images = images; // [ enabled, path, drizzlePath, localNormalizationDataPath ];
-      P.rejection = this.engine.getRejectionAlgorithm(images.length);
+      P.rejection = this.engine.getRejectionAlgorithm(images.length, true);
       P.weightMode = ImageIntegration.DontCare;
       P.normalization = ImageIntegration.NoNormalization;
       P.rangeClipLow = false;
