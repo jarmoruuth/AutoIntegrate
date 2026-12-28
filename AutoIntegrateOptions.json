@@ -15684,6 +15684,186 @@
    "max": null
   },
   {
+   "key": "enhancements_LCT",
+   "name": "Enh LCT",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "LocalContrastTransformation",
+     "tooltip": "<p>Run LocalContrastTransformation on image. It enhances or softens local contrast, and does not create halos around stars and other sharp edges. A mask is not used.</p><p>LocalContrastTransformation is included in PixInsight starting from version 1.9.6 build 1727.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Enhancements",
+     "section": "Generic enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Generic enhancements"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "LocalContrastTransformation",
+   "tooltip": "<p>Run LocalContrastTransformation on image. It enhances or softens local contrast, and does not create halos around stars and other sharp edges. A mask is not used.</p><p>LocalContrastTransformation is included in PixInsight starting from version 1.9.6 build 1727.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "enhancements_LCT_amount",
+   "name": "Enh LCT amount",
+   "type": "R",
+   "def": 0.9,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Amount",
+     "tooltip": "<p>Positive values enhance local contrast and negative values soften it.</p>",
+     "values": null,
+     "min": -1,
+     "max": 1,
+     "tab": "Enhancements",
+     "section": "Generic enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Generic enhancements"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Amount",
+   "tooltip": "<p>Positive values enhance local contrast and negative values soften it.</p>",
+   "values": null,
+   "min": -1,
+   "max": 1
+  },
+  {
+   "key": "enhancements_LCT_edge_threshold",
+   "name": "Enh LCT edge threshold",
+   "type": "R",
+   "def": 0.15,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Edge threshold",
+     "tooltip": "<p>Brightness differences larger than this value are edges and they are not changed.</p><p>If stars or bright objects get fringes, use a smaller value. If the details you want are not enhanced enough, use a larger value.</p>",
+     "values": null,
+     "min": 0.01,
+     "max": 0.5,
+     "tab": "Enhancements",
+     "section": "Generic enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Generic enhancements"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Edge threshold",
+   "tooltip": "<p>Brightness differences larger than this value are edges and they are not changed.</p><p>If stars or bright objects get fringes, use a smaller value. If the details you want are not enhanced enough, use a larger value.</p>",
+   "values": null,
+   "min": 0.01,
+   "max": 0.5
+  },
+  {
+   "key": "enhancements_LCT_max_scale",
+   "name": "Enh LCT maximum scale",
+   "type": "R",
+   "def": 64,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Maximum scale",
+     "tooltip": "<p>Size in pixels of the largest structures that are changed.</p>",
+     "values": null,
+     "min": 2,
+     "max": 512,
+     "tab": "Enhancements",
+     "section": "Generic enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Generic enhancements"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Maximum scale",
+   "tooltip": "<p>Size in pixels of the largest structures that are changed.</p>",
+   "values": null,
+   "min": 2,
+   "max": 512
+  },
+  {
+   "key": "enhancements_LCT_noise_threshold",
+   "name": "Enh LCT noise threshold",
+   "type": "R",
+   "def": 0,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Noise threshold",
+     "tooltip": "<p>Prevents enhancing noise. Zero means that it is not used.</p><p>If noise is enhanced, start with value 3.</p>",
+     "values": null,
+     "min": 0,
+     "max": 10,
+     "tab": "Enhancements",
+     "section": "Generic enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Generic enhancements"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Noise threshold",
+   "tooltip": "<p>Prevents enhancing noise. Zero means that it is not used.</p><p>If noise is enhanced, start with value 3.</p>",
+   "values": null,
+   "min": 0,
+   "max": 10
+  },
+  {
    "key": "enhancements_contrast",
    "name": "Enh contrast",
    "type": "B",

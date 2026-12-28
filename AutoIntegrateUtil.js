@@ -2420,6 +2420,7 @@ getNonStarlessOptions()
             this.par.enhancements_ET,
             this.par.enhancements_HDRMLT,
             this.par.enhancements_LHE,
+            this.par.enhancements_LCT,
             this.par.enhancements_contrast,
             this.par.enhancements_stretch,
             this.par.enhancements_autostf,

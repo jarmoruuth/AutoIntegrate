@@ -17575,6 +17575,12 @@ isProcessAvailable(createProcess)
       }
 }
 
+// LocalContrastTransformation is included in PixInsight starting from version 1.9.6 build 1727
+isLocalContrastTransformationAvailable()
+{
+      return this.isProcessAvailable(() => new LocalContrastTransformation);
+}
+
 // Record a decision made by an Auto option. what is the decided thing, choice is
 // the selected value and reason tells why it was selected. Decisions are printed
 // at the end of processing and saved to the final image history. A later decision
@@ -19099,6 +19105,9 @@ getProcessDefaultValues()
       this.printProcessDefaultValues("new StarMask", new StarMask);
       this.printProcessDefaultValues("new HDRMultiscaleTransform", new HDRMultiscaleTransform);
       this.printProcessDefaultValues("new LocalHistogramEqualization", new LocalHistogramEqualization);
+      if (this.isLocalContrastTransformationAvailable()) {
+            this.printProcessDefaultValues("new LocalContrastTransformation", new LocalContrastTransformation);
+      }
       this.printProcessDefaultValues("new MorphologicalTransformation", new MorphologicalTransformation);
       this.printProcessDefaultValues("new ArcsinhStretch", new ArcsinhStretch);
       try {

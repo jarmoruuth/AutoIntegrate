@@ -697,6 +697,42 @@ enhancementsLocalHistogramEqualization(imgWin, maskWin)
       // this.guiUpdatePreviewWin(imgWin);
 }
 
+enhancementsLocalContrastTransformation(imgWin)
+{
+      this.addEnhancementsStep("LocalContrastTransformation, amount " + this.par.enhancements_LCT_amount.val +
+                               ", edge threshold " + this.par.enhancements_LCT_edge_threshold.val +
+                               ", maximum scale " + this.par.enhancements_LCT_max_scale.val +
+                               ", noise threshold " + this.par.enhancements_LCT_noise_threshold.val);
+      var node = this.flowchart.flowchartOperation("LocalContrastTransformation");
+
+      var P = this.runLocalContrastTransformation(imgWin, 1);
+
+      this.engine.printAndSaveProcessValues(P, "", imgWin.mainView.id);
+      this.engine.engine_end_process(node);
+}
+
+// Run LocalContrastTransformation. Scales are in pixels so they are multiplied by scale
+// for a downsampled preview image. A mask is not needed since edges like stars are not
+// changed. No logging, returns the process.
+runLocalContrastTransformation(imgWin, scale)
+{
+      var P = new LocalContrastTransformation;
+      P.amount = this.par.enhancements_LCT_amount.val;
+      P.edgeThreshold = this.par.enhancements_LCT_edge_threshold.val;
+      P.noiseThreshold = this.par.enhancements_LCT_noise_threshold.val;
+      // Default minimum scale is the smallest scale of the option
+      P.maxScale = Math.max(P.minScale, this.par.enhancements_LCT_max_scale.val * scale);
+
+      imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
+
+      return P;
+}
+
 enhancementsExponentialTransformation(imgWin, maskWin)
 {
       this.addEnhancementsStep("ExponentialTransformation, order " + this.par.enhancements_ET_order.val);
@@ -2112,6 +2148,14 @@ enhancementsProcessing(parent, id, apply_directly)
       if (this.par.enhancements_LHE.val) {
             this.enhancementsLocalHistogramEqualization(enhancementsWin, this.engine.mask_win);
             this.enhancementsOptionCompleted(this.par.enhancements_LHE);
+      }
+      if (this.par.enhancements_LCT.val) {
+            if (this.engine.isLocalContrastTransformationAvailable()) {
+                  this.enhancementsLocalContrastTransformation(enhancementsWin);
+                  this.enhancementsOptionCompleted(this.par.enhancements_LCT);
+            } else {
+                  this.util.addWarningStatus("LocalContrastTransformation is not available, it needs PixInsight 1.9.6 build 1727 or newer");
+            }
       }
       if (this.par.enhancements_contrast.val) {
             this.addEnhancementsStep("Increase contrast, iterations " + this.par.enhancements_contrast_iterations.val);

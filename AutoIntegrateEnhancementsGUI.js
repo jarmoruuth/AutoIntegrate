@@ -860,6 +860,13 @@ livePreviewOptions()
                         this.engine.enhancements.runExponentialTransformation(previewWin, maskWin, this.par.enhancements_ET_order.val, this.livePreviewETAdjustType());
                   }
             },
+            {
+                  name: "LocalContrastTransformation", param: this.par.enhancements_LCT,
+                  enabled: () => this.engine.isLocalContrastTransformationAvailable(),
+                  run: (previewWin, maskWin, scale) => {
+                        this.engine.enhancements.runLocalContrastTransformation(previewWin, scale);
+                  }
+            },
             {     // StdDev is in pixels so it is scaled for a downsampled preview image
                   name: "UnsharpMask", param: this.par.enhancements_unsharpmask,
                   needs_mask: () => true,
@@ -1393,6 +1400,36 @@ createEnhancementsControls(parent)
       this.enhancements_LHE_sizer.toolTip = enhancements_LHE_tooltip;
       this.enhancements_LHE_sizer.addStretch();
 
+      var LCT_tooltip = "<p>Run LocalContrastTransformation on image. It enhances or softens local contrast, and does not create " +
+                        "halos around stars and other sharp edges. A mask is not used.</p>" +
+                        "<p>LocalContrastTransformation is included in PixInsight starting from version 1.9.6 build 1727.</p>";
+      this.enhancements_LCT_CheckBox = this.guitools.newCheckBox(parent, "LocalContrastTransformation", this.par.enhancements_LCT, LCT_tooltip,
+                                                () => { this.livePreviewUpdate(); });
+      var LCTUpdated = (user_changed) => { this.livePreviewSliderChanged(this.enhancements_LCT_CheckBox, user_changed); };
+      this.enhancements_LCT_amount_edit = this.guitools.newNumericControl2(parent, "Amount", this.par.enhancements_LCT_amount, -1, 1,
+            "<p>Positive values enhance local contrast and negative values soften it.</p>", LCTUpdated);
+      this.enhancements_LCT_edge_threshold_edit = this.guitools.newNumericControl2(parent, "Edge threshold", this.par.enhancements_LCT_edge_threshold, 0.01, 0.5,
+            "<p>Brightness differences larger than this value are edges and they are not changed.</p>" +
+            "<p>If stars or bright objects get fringes, use a smaller value. If the details you want are not enhanced enough, use a larger value.</p>", LCTUpdated);
+      this.enhancements_LCT_max_scale_edit = this.guitools.newNumericControlPrecision(parent, "Maximum scale", this.par.enhancements_LCT_max_scale, 2, 512,
+            "<p>Size in pixels of the largest structures that are changed.</p>", 1, LCTUpdated);
+      this.enhancements_LCT_noise_threshold_edit = this.guitools.newNumericControlPrecision(parent, "Noise threshold", this.par.enhancements_LCT_noise_threshold, 0, 10,
+            "<p>Prevents enhancing noise. Zero means that it is not used.</p>" +
+            "<p>If noise is enhanced, start with value 3.</p>", 1, LCTUpdated);
+      this.enhancements_LCT_sizer = new VerticalSizer;
+      this.enhancements_LCT_sizer.spacing = 4;
+      this.enhancements_LCT_sizer.add( this.enhancements_LCT_CheckBox );
+      var LCT_edits = [ this.enhancements_LCT_amount_edit, this.enhancements_LCT_edge_threshold_edit,
+                        this.enhancements_LCT_max_scale_edit, this.enhancements_LCT_noise_threshold_edit ];
+      var LCT_label_width = this.enhancements_LCT_CheckBox.font.width("Noise threshold:M");
+      var LCT_available = this.engine.isLocalContrastTransformationAvailable();
+      this.enhancements_LCT_CheckBox.enabled = LCT_available;
+      LCT_edits.forEach((edit) => {
+            edit.label.setFixedWidth(LCT_label_width);
+            edit.enabled = LCT_available;
+            this.enhancements_LCT_sizer.add( edit );
+      });
+
       this.enhancements_Contrast_CheckBox = this.guitools.newCheckBox(parent, "Add contrast", this.par.enhancements_contrast, 
             "<p>Run slight S shape curves transformation on image to add contrast.</p>" );
       this.contrastIterationsSpinBox = this.guitools.newSpinBox(parent, this.par.enhancements_contrast_iterations, 1, 5, "Number of iterations for contrast enhancement");
@@ -1805,7 +1842,7 @@ createEnhancementsControls(parent)
             "<p>Do not make a copy of the image for Apply.</p>" );
       this.enhancements_live_preview_CheckBox = this.guitools.newCheckBox(parent, "Live preview", this.par.enhancements_live_preview,
             "<p>Update the preview when options with a slider are changed, like curves, gamma, adjust channels, " +
-            "adjust shadows, ExponentialTransform, UnsharpMask and clarity. Moving a slider checks its option.</p>" +
+            "adjust shadows, ExponentialTransform, LocalContrastTransformation, UnsharpMask and clarity. Moving a slider checks its option.</p>" +
             "<p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. " +
             "Other checked options are not included in the live preview. " +
             "The target image is not changed. Use Apply to change the target image.</p>",
@@ -1886,13 +1923,14 @@ createEnhancementsControls(parent)
       this.enhancements1.add( this.enhancementsAdjustChannelsSizer );
       this.enhancements1.add( this.enhancements_ET_Sizer );
       this.enhancements1.add( this.enhancements_HDRMLT_Sizer );
+      this.enhancements1.add( this.enhancements_LHE_sizer );
 
       this.enhancements1.addStretch();
 
       this.enhancements2 = new VerticalSizer;
       this.enhancements2.margin = 6;
       this.enhancements2.spacing = 4;
-      this.enhancements2.add( this.enhancements_LHE_sizer );
+      this.enhancements2.add( this.enhancements_LCT_sizer );
       this.enhancements2.add( this.enhancementsContrastSizer );
       this.enhancements2.add( this.enhancementsAutoContrastSizer );
       this.enhancements2.add( this.enhancementsNoiseReductionStrengthSizer );

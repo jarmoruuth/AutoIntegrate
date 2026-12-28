@@ -699,7 +699,7 @@ getStoryScript()
             "      [/^CurvesTransformation:(saturation|chrominance)|^ColorSaturation/, 'Increased color saturation', ''],",
             "      [/^CurvesTransformation:contrast/, 'Increased contrast', ''],",
             "      [/^HDRMultiscaleTransform/, 'Compressed bright highlights', 'Recovered detail in high-dynamic-range cores.'],",
-            "      [/^LocalHistogramEqualization/, 'Enhanced local contrast', ''],",
+            "      [/^(LocalHistogramEqualization|LocalContrastTransformation)/, 'Enhanced local contrast', ''],",
             "      [/^Adjust shadows/, 'Adjusted shadows', 'Adjusted the black point with HistogramTransformation.'],",
             "      [/^(Auto STF|Masked|MultiscaleAdaptiveStretch|VeraLux|Histogram|Arcsinh|Logarithmic|Asinh|Square root|Shadow stretch|Highlight stretch)/, 'Stretched to non-linear', '']",
             "    ];",

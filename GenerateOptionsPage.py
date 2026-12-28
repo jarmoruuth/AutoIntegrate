@@ -254,7 +254,7 @@ RULES = [
     (r'^(enhancements_remove_stars|enhancements_unscreen_stars|enhancements_fix_star_cores'
      r'|enhancements_combine_stars|enhancements_star_noise_reduction|enhancements_smaller_stars'
      r'|fix_narrowband_star_color|skip_star_fix_mask)', 'enh_stars'),
-    (r'^enhancements_(darker_background|darker_highlights|ET|HDRMLT|LHE|contrast|auto_contrast'
+    (r'^enhancements_(darker_background|darker_highlights|ET|HDRMLT|LHE|LCT|contrast|auto_contrast'
      r'|stretch|autostf|shadowclipping|shadow_enhance|highlight_enhance|gamma|curves)',
      'enh_light'),
     (r'^(enhancements_(selective_color|saturation|less_saturation|normalize_channels'
