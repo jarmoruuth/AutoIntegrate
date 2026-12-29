@@ -128,6 +128,9 @@ Options reference pages `AutoIntegrateOptions.html`, `AutoIntegrateOptionsSimple
 `python GenerateOptionsPage.py --check` checks options and sources; new options in `this.par` need a
 grouping rule in `GenerateOptionsPage.py`.
 
+Links to videos open in a new tab, so that the documentation page stays open: add
+`target="_blank" rel="noopener"` to them. Other links open in the same tab.
+
 ## Release notes
 
 `AutoIntegrateReleaseNotes.html` in the documentation is the master copy of the release notes. The user copies
