@@ -77,7 +77,7 @@ Generic steps for all files
    is used by the CosmeticCorrection.
 3. By default run CosmeticCorrection for each file.
 4. OSC/RAW files are debayered.
-5. SubframeSelector is run on files to measure and generate SSWEIGHT for
+5. ImageAnalysis is run on files to measure and generate SSWEIGHT for
    each file. Output is *_a.xisf files.
 6. Files are scanned and the file with highest SSWEIGHT is selected as a
    reference.
@@ -98,7 +98,7 @@ Steps with LRGB files
    mask named AutoMask. The L image itself stays linear.
 4. Optionally gradient correction in run on L image. <lGC>
 5. With option Channel image or Combined image noise reduction is run on L image.
-6. Optionally BlurXTerminator or GraXpert deconvolution is run on L image.
+6. Optionally BlurXTerminator deconvolution is run on L image.
 7. Noise reduction is run on L image using a mask. With the default option Auto this is
    done here, after deconvolution and while the image is still linear.
 8. HistogramTransform is run on L image. <lHT> With option Non-linear image noise reduction
@@ -113,7 +113,7 @@ Steps with LRGB files
 13. Optionally gradient correction is run on RGB image. <rgbGC>
 14. Color calibration is run on RGB image. Optionally
     BackgroundNeutralization is run before color calibration
-15. Optionally BlurXTerminator or GraXpert deconvolution is run on RGB image.
+15. Optionally BlurXTerminator deconvolution is run on RGB image.
 16. Noise reduction is run on RGB image. With the default option Auto this is done here, 
     after deconvolution and while the image is still linear.
 17. Optionally a slight CurvesTransformation is run on RGB image to increase saturation.
@@ -136,7 +136,7 @@ Steps with color files
 4. Color calibration is run on RGB image. Optionally
    BackgroundNeutralization is run before color calibration
 5. A mask is created from an extracted and stretched luminance channel.
-6. Optionally BlurXTerminator or GraXpert deconvolution is run on RGB image.
+6. Optionally BlurXTerminator deconvolution is run on RGB image.
 7. MultiscaleLinearTransform is run on color RGB image to reduce noise. With the default
    option Auto this is done here, after deconvolution and while the image is still linear.
    Mask is used to target noise reduction more on the background.
@@ -270,6 +270,9 @@ Linear Defect Detection:
 
 #feature-info A script for running basic image processing workflow
 
+// Enable Linear Defect Detection, options Fix column defects and Fix row defects
+#define LDD_IN_V8
+
 #include "AutoIntegrateGlobal.js"
 #include "AutoIntegrateUtil.js"
 
@@ -280,6 +283,7 @@ Linear Defect Detection:
 
 #include "AutoIntegratePreview.js"
 #include "AutoIntegrateGUI.js"
+#include "AutoIntegrateFlowchartReport.js"
 #include "AutoIntegrateFlowchart.js"
 
 class AutoIntegrate extends Object {
@@ -333,20 +337,15 @@ readPersistentSettings()
       if (Settings.lastReadOK) {
             console.writeln("AutoIntegrate: Restored prefixArray '" + tempSetting + "' from settings.");
             this.ppar.prefixArray = JSON.parse(tempSetting);
-            if (this.ppar.prefixArray.length > 0 && this.ppar.prefixArray[0].length == 2) {
-                  // We have old format prefix array without column position
-                  // Add column position as the first array element
-                  console.writeln("AutoIntegrate:converting old format prefix array " + JSON.stringify(this.ppar.prefixArray));
-                  for (var i = 0; i < this.ppar.prefixArray.length; i++) {
-                        if (this.ppar.prefixArray[i] == null) {
-                              this.ppar.prefixArray[i] = [0, '-', 0];
-                        } else if (this.ppar.prefixArray[i][0] == '-') {
-                              // add zero column position
-                              this.ppar.prefixArray[i].unshift(0);
-                        } else {
-                              // Used slot, add i as column position
-                              this.ppar.prefixArray[i].unshift(i);
-                        }
+            // Convert possible old format elements without column position. Some elements
+            // can be null, those are removed in fix_win_prefix_array.
+            for (var i = 0; i < this.ppar.prefixArray.length; i++) {
+                  var elem = this.ppar.prefixArray[i];
+                  if (Array.isArray(elem) && elem.length == 2) {
+                        // Add column position as the first array element, used slot has
+                        // the index as the column position
+                        console.writeln("AutoIntegrate:converting old format prefix array element " + JSON.stringify(elem));
+                        elem.unshift(elem[0] == '-' ? 0 : i);
                   }
             }
             this.gui.fix_win_prefix_array();
@@ -421,7 +420,7 @@ readPersistentSettings()
             console.writeln("AutoIntegrate: Restored useSingleColumn '" + tempSetting + "' from settings.");
             this.ppar.use_single_column = tempSetting;
       }
-      var tempSetting = Settings.read("AutoIntegrate" + "/useMoreTabs ", DataType.Boolean);
+      var tempSetting = Settings.read("AutoIntegrate" + "/useMoreTabs", DataType.Boolean);
       if (Settings.lastReadOK) {
             console.writeln("AutoIntegrate: Restored useMoreTabs '" + tempSetting + "' from settings.");
             this.ppar.use_more_tabs = tempSetting;
@@ -431,7 +430,7 @@ readPersistentSettings()
             console.writeln("AutoIntegrate: Restored filesInTab '" + tempSetting + "' from settings.");
             this.ppar.files_in_tab = tempSetting;
       }
-      var tempSetting = Settings.read("AutoIntegrate" + "/showStartupImage ", DataType.Boolean);
+      var tempSetting = Settings.read("AutoIntegrate" + "/showStartupImage", DataType.Boolean);
       if (Settings.lastReadOK) {
             console.writeln("AutoIntegrate: Restored showStartupImage '" + tempSetting + "' from settings.");
             this.ppar.show_startup_image = tempSetting;
@@ -489,8 +488,9 @@ readParametersFromProcessIcon()
       for (let x in this.par) {
             var param = this.par[x];
             var val = this.readOneParameterFromProcessIcon(param.name, param.type);
-            if (val == null && param.oldname != undefined) {
-                  val = this.readOneParameterFromProcessIcon(param.oldname, param.type);
+            var oldnames = this.util.paramOldNames(param);
+            for (var i = 0; val == null && i < oldnames.length; i++) {
+                  val = this.readOneParameterFromProcessIcon(oldnames[i], param.type);
             }
             if (val != null) {
                   this.global.setParameterValue(param, val);

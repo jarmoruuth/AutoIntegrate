@@ -222,7 +222,7 @@ constructor(global, util) {
         this.docsButton.text = "📖 Online Documentation";
         this.docsButton.toolTip = "Open AutoIntegrate documentation in browser";
         this.docsButton.onClick = () => {
-            Console.writeln("Documentation: " + global.autointegrateinfo_link);
+            console.writeln("Documentation: " + global.autointegrateinfo_link);
             Dialog.openBrowser(global.autointegrateinfo_link);
         };
         
@@ -231,7 +231,7 @@ constructor(global, util) {
         this.forumButton.text = "💬 Support Forum";
         this.forumButton.toolTip = "Visit the AutoIntegrate forum for help and discussion";
         this.forumButton.onClick = () => {
-            Console.writeln("Forum: https://forums.ruuth.xyz/");
+            console.writeln("Forum: https://forums.ruuth.xyz/");
             Dialog.openBrowser("https://forums.ruuth.xyz/");
         };
         
@@ -240,8 +240,8 @@ constructor(global, util) {
         this.videoButton.text = "🎥 Video Tutorials";
         this.videoButton.toolTip = "Watch video guides on YouTube";
         this.videoButton.onClick = () => {
-            Console.writeln("Videos: https://www.youtube.com/watch?v=so8T765h-Kc");
-            Dialog.openBrowser("https://www.youtube.com/watch?v=so8T765h-Kc");
+            console.writeln("Videos: https://youtu.be/DUAv-icPKFA");
+            Dialog.openBrowser("https://youtu.be/DUAv-icPKFA");
         };
         
         // Credits button
@@ -538,11 +538,11 @@ populateTutorials() {
             node.setToolTip(0, 
                   tutorial.name + "\n\n" +
                   tutorial.description + 
-                  this.useAdvancedOptions 
+                  (this.useAdvancedOptions 
                         ? "\n\n" +
                           "Difficulty: " + tutorial.difficulty + "\n" +
                           "Duration: " + tutorial.duration
-                        : ""
+                        : "")
             );
       }
       
@@ -554,21 +554,23 @@ populateTutorials() {
 
 // Check if tutorial is completed
 isTutorialCompleted(tutorialId) {
-      if (this.useAdvancedOptions === false || !global.do_not_read_settings) {
+      if (this.global.do_not_read_settings) {
             return false;
       }
       var key = "Tutorial_" + tutorialId + "_Completed";
-      if (global.debug) console.writeln("Read setting: " + key);
-      return Settings.read("AutoIntegrate" + '/' + key, DataType.Boolean);
+      if (this.global.debug) console.writeln("Read setting: " + key);
+      var completed = Settings.read("AutoIntegrate" + '/' + key, DataType.Boolean);
+      return Settings.lastReadOK && completed;
 };
 
 // Mark tutorial as completed
 markTutorialCompleted(tutorialId) {
-      if (this.useAdvancedOptions === false || !global.do_not_write_settings) {
+      if (this.global.do_not_write_settings) {
             return;
       }
       var key = "Tutorial_" + tutorialId + "_Completed";
-      if (global.debug) console.writeln("Write setting: " + key);
+      if (this.global.debug) console.writeln("Write setting: " + key);
+      Settings.write("AutoIntegrate" + '/' + key, DataType.Boolean, true);
 };
 
 // Mark selected tutorial as completed
@@ -581,7 +583,7 @@ markSelectedAsCompleted() {
       this.markTutorialCompleted(node.tutorialId);
       this.populateTutorials();
       
-      Console.noteln("Tutorial marked as completed: " + node.tutorialData.name);
+      console.noteln("Tutorial marked as completed: " + node.tutorialData.name);
 };
 
 // Reset all tutorials
@@ -986,7 +988,7 @@ nextStep() {
       if (this.currentStep < this.steps.length - 1) {
             this.showStep(this.currentStep + 1);
       } else {
-            this.endTutorial();
+            this.endTutorial(true);
       }
 };
 
@@ -998,8 +1000,8 @@ previousStep() {
       }
 };
 
-// End tutorial
-endTutorial() {
+// End tutorial, completed is true if the tutorial was finished and not skipped
+endTutorial(completed = false) {
     this.isActive = false;
     this.blinkTimer.stop();
     this.overlay.visible = false;
@@ -1007,10 +1009,10 @@ endTutorial() {
     this.highlightFrame.visible = false;
     
     // Mark tutorial as completed
-    if (this.currentTutorialId &&  !this.global.do_not_write_settings) {
-        var key = "AutoIntegrate_Tutorial_" + this.currentTutorialId + "_Completed";
+    if (completed && this.currentTutorialId && !this.global.do_not_write_settings) {
+        var key = "Tutorial_" + this.currentTutorialId + "_Completed";
         Settings.write("AutoIntegrate" + '/' + key, DataType.Boolean, true);
-        Console.noteln("Tutorial completed: " + this.currentTutorialId);
+        console.noteln("Tutorial completed: " + this.currentTutorialId);
     }
     
     this.util.updateLayout(this.dialog);

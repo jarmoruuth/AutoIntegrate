@@ -33,11 +33,9 @@ https://ruuth.xyz/autointegrate/
 
 Alternatively the script can be run from the PixInsight Script Editor.
 
-Note that starting from AutoIntegrate version 1.56 there is a dependency to ImageSolver script
-in PixInsight distribution. This means that ImageSolver files must be in the ../AdP
-directory relative to AutoIntegrate directory. You can do this by creating a ../AdP
-directory and copying the contents of Pixinsight-install-directory/src/scripts/AdP
-there.
+Note that starting from AutoIntegrate version 1.90 the script needs PixInsight 1.9.6
+build 1723 or newer. It includes the ImageSolver engine from the PixInsight library, so
+no ImageSolver files need to be copied next to the AutoIntegrate directory.
 
 1. Download source code zip from GitHub and unzip the contents.
 2. Open Script Editor in PixInsight

@@ -87,7 +87,6 @@ by Pleiades Astrophoto and its contributors (https://pixinsight.com/).
 
 #include "AutoIntegrateVeraLuxHMS.js"
 #include "AutoIntegrateImageSolver.js"
-#include "AutoIntegrateAnnotateImage.js"
 #include "AutoIntegrateEnhancementsEngine.js"
 #include "AutoIntegrateSPCCFilters.js"
 
@@ -133,6 +132,7 @@ constructor(global, util, flowchart) {
       this.ssweight_set = false;
       this.H_in_R_channel = false;
       this.is_luminance_images = false;    // Do we have luminance files from autocontinue or FITS
+      this.autocontinue_error = null;      // reason why AutoContinue was not started, shown to the user
       this.autocontinue_prefix = "";       // prefix used to find base files for autocontinue
 
       this.crop_truncate_amount = null;       // used when cropping channel images
@@ -149,6 +149,7 @@ constructor(global, util, flowchart) {
       this.lastDateFileInfo = null;
 
       this.medianFWHM = null;
+      this.image_quality = null;    // Last ImageAnalysis results, see recordImageQuality
 
       // Decisions made by Auto options during processing, see addAutoDecision.
       // Printed at the end of processing and saved to the final image history.
@@ -215,6 +216,7 @@ constructor(global, util, flowchart) {
       this.is_color_files = false;    // Are we processing color/OSC files
       this.is_rgb_files = false;
       this.is_narrowband_files = false;
+      this.channels_extracted = false;          // true if channel files are extracted from color/OSC files
       this.preprocessed_images = null;
 
       this.save_id_list = []; // list of images to save to disk
@@ -298,13 +300,6 @@ constructor(global, util, flowchart) {
             S: 5,
             O: 6,
             C: 7
-      };
-
-      this.GraXpertCmd = {
-            background: 0,
-            denoise: 1,
-            deconvolution_stars: 2,
-            deconvolution_object: 3,
       };
 
 } // constructor
@@ -556,7 +551,11 @@ flowchartFilterFiles(fileNames, filetype)
       return newFileNames;
 }
 
-flowchartNewIntegrationImage(fileName, targetImageName)
+// Open a file as the integrated image for the flowchart run. A light file can be plate
+// solved but an integrated image is not, so the astrometric solution is removed. Otherwise
+// steps that run only on an unsolved image, like ImageSolver before MultiscaleGradientCorrection,
+// would be missing from the flowchart. Keep it when the file itself is used without integration.
+flowchartNewIntegrationImage(fileName, targetImageName, keepAstrometricSolution = false)
 {
       targetImageName = this.util.mapBadWindowNameChars(targetImageName);
       console.writeln("flowchartNewIntegrationImage: " + fileName + ", " + targetImageName);
@@ -582,6 +581,11 @@ flowchartNewIntegrationImage(fileName, targetImageName)
       }
       /* Keep track of the window so that it is closed after the flowchart run. */
       this.global.flowchartWindows[this.global.flowchartWindows.length] = targetImageName;
+
+      if (!keepAstrometricSolution && imgWin.astrometricSolutionSummary().length > 0) {
+            console.writeln("flowchartNewIntegrationImage, clear astrometric solution from " + targetImageName);
+            imgWin.clearAstrometricSolution();
+      }
 
       // Do binning to ensure we work on small images
       console.writeln("flowchartNewIntegrationImage, binning " + targetImageName);
@@ -1085,7 +1089,7 @@ winIsValid(w)
 checkWinFilePathForOutputDir(w)
 {
       if (w.filePath) {
-            this.util.setOutputRootDir(this.util.getOutputDir(w.filePath));
+            this.util.setOutputRootDirFromImage(w.filePath);
       }
 }
 
@@ -1240,6 +1244,65 @@ checkOptions()
       if (this.par.local_normalization.val && this.par.use_fastintegration.val) {
             this.util.throwFatalError("Local normalization and fast integration cannot be used together.");
       }
+      if (this.isSPCCPossible()) {
+            // SPCC may be used, check the value here so we do not fail after a long processing
+            this.getSPCCLimitMagnitude();
+      }
+      if (this.isSPCCPossible() || this.par.solve_image.val || this.par.use_multiscalegradientcorrection.val) {
+            // Image may be solved, check also these values here
+            this.imageSolver.getUserFocalLength();
+            this.imageSolver.getUserPixelSize();
+      }
+}
+
+// Return true if SPCC is selected or it may be selected by Auto SPCC
+isSPCCPossible()
+{
+      return !this.par.skip_color_calibration.val && !this.par.monochrome_image.val
+             && (this.par.use_spcc.val || (this.par.auto_spcc.val && !this.autoOptionsDisabledInTestMode()));
+}
+
+// Warn if SPCC filter set does not match light files: mono RGB files with a filter set for
+// color/OSC cameras, or color/OSC files with a mono filter set. Filter set may be left
+// from earlier processing. Filter curves are used by SPCC, and by SpectrophotometricFluxCalibration
+// that is run with MultiscaleGradientCorrection.
+checkSPCCFilterSet(filtered_lights)
+{
+      if (this.global.get_flowchart_data || !(filtered_lights.rgb || filtered_lights.color_files)) {
+            return;
+      }
+      if (!this.isSPCCPossible() && !this.par.use_multiscalegradientcorrection.val) {
+            return;
+      }
+      // Filter set is null with Auto
+      var filterSet = this.spccFilters.findByName(this.spccFilters.filterSets, this.par.spcc_filter_set.val);
+      if (filterSet == null) {
+            return;
+      }
+      if (filtered_lights.color_files && filterSet.mono) {
+            this.util.addWarningStatus("SPCC filter set " + filterSet.name + " is for mono cameras but light files are color files. " +
+                                       "Colors may be wrong. Set SPCC filter set to Auto or to an OSC filter set.");
+      } else if (!filtered_lights.color_files && !filterSet.mono) {
+            this.util.addWarningStatus("SPCC filter set " + filterSet.name + " is for color cameras but light files are mono RGB files. " +
+                                       "Colors may be wrong. Set SPCC filter set to Auto or to a mono filter set.");
+      }
+}
+
+// Get SPCC limit magnitude as a number, or null if it is Auto.
+// An invalid value is a fatal error.
+getSPCCLimitMagnitude()
+{
+      var txt = String(this.par.spcc_limit_magnitude.val).trim();
+      if (txt.toUpperCase() == 'AUTO') {
+            return null;
+      }
+      // Number does not accept extra characters like parseFloat, for example decimal comma in 12,5
+      var limit_magnitude = txt == '' ? NaN : Number(txt);
+      if (!isFinite(limit_magnitude)) {
+            this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
+            this.util.throwFatalError("Invalid SPCC limit magnitude '" + txt + "', it must be Auto or a number like 12.5");
+      }
+      return limit_magnitude;
 }
 
 setMaskChecked(imgWin, maskWin)
@@ -1315,6 +1378,13 @@ engine_end_process(node, imgWin = null, process_name = null, copy_image = true)
       if (imgWin && this.global.is_processing == this.global.processing_state.processing) {
             if (this.global.testmode) {
                   this.global.testmode_log += process_name + "\n";
+            }
+            if (node && this.util.step_recorder != null) {
+                  this.util.step_recorder.recordImage(node, imgWin.mainView.id);
+                  if (/^(AutomaticBackgroundExtractor|DBE|GradientCorrection|MultiscaleGradientCorrection|LRGBCombination|ChannelCombination|PixelMath:combine RGB)/.test(node.txt)) {
+                        // Milestones, integrated and stretched images are recorded separately
+                        this.util.step_recorder.recordThumbnail(node, imgWin.mainView.id, false);
+                  }
             }
             this.saveProcessingStepToImage(imgWin, "Step " + this.stepno + ": " + process_name);
             this.stepno++;
@@ -1685,7 +1755,9 @@ setNewMaskWindow(maskWin)
       if (this.mask_win == maskWin) {
             return;
       }
-      if (this.mask_win != null && !this.mask_win.isClosed && this.mask_win.mainView != null) {
+      if (this.mask_win != null && !this.mask_win.isClosed && this.mask_win.mainView != null
+          && this.mask_win.mainView.id != 'range_mask')      // range_mask is created by the user, do not close it
+      {
             if (this.global.debug) console.writeln("setNewMaskWindow: close old mask");
             this.util.closeOneWindow(this.mask_win);
       }
@@ -1744,7 +1816,8 @@ fileDialogDisabledInTestMode(filetype)
       return true;
 }
 
-openImageFiles(filetype, lights_only, json_only, filetype_is_full_caption)
+// If images_only is true then a Json file is not accepted.
+openImageFiles(filetype, lights_only, json_only, filetype_is_full_caption, images_only = false)
 {
       if (this.fileDialogDisabledInTestMode(filetype)) {
             return null;
@@ -1789,12 +1862,23 @@ openImageFiles(filetype, lights_only, json_only, filetype_is_full_caption)
                   ["Image files", image_files]
             ];
       }
+      if (images_only) {
+            ofd.filters = ofd.filters.filter((f) => f[1] != "*.json");
+      }
       if (!ofd.execute()) {
             return null;
       }
 
       if (ofd.filePaths.length < 1) {
             return null;
+      }
+      if (images_only) {
+            for (var i = 0; i < ofd.filePaths.length; i++) {
+                  if (File.extractExtension(ofd.filePaths[i]).toLowerCase() == ".json") {
+                        console.criticalln("Json file cannot be loaded here, select image files");
+                        return null;
+                  }
+            }
       }
       this.util.saveLastDir(File.extractDrive(ofd.filePaths[0]) + File.extractDirectory(ofd.filePaths[0]));
       if (json_only) {
@@ -1820,7 +1904,7 @@ openImageFiles(filetype, lights_only, json_only, filetype_is_full_caption)
                   if (pagearray[this.global.pages.LIGHTS] == null) {
                         return null;
                   } else {
-                        return this.treeboxfilesToFilenames(pagearray[this.global.pages.LIGHTS].files);
+                        return this.treeboxfilesToFilenames(pagearray[this.global.pages.LIGHTS]);
                   }
             } else {
                   return pagearray;
@@ -1871,7 +1955,7 @@ openDirectoryFiles(filetype, file_filter, lights_only, filetype_is_full_caption,
       var fileNames = [];
       for (var i = 0; i < file_filter_array.length; i++) {
             console.writeln("openDirectoryFiles: file_filter_array[" + i + "]=" + file_filter_array[i]);
-            var filelist = searchDirectory(gdd.directoryPath + "/" + file_filter_array[i], true /*recursive*/ );
+            var filelist = File.searchDirectory(gdd.directoryPath + "/" + file_filter_array[i], true /*recursive*/ );
             fileNames = fileNames.concat(filelist);
       }
       if (fileNames.length < 1) {
@@ -2020,6 +2104,13 @@ setSSWEIGHTkeyword(imageWindow, SSWEIGHT)
 setFinalImageKeyword(imageWindow)
 {
       console.writeln("setFinalImageKeyword to " + imageWindow.mainView.id);
+      var run_id = [];
+      if (this.global.is_processing == this.global.processing_state.processing && !this.global.get_flowchart_data) {
+            // Used to find the flowchart of the image when enhancements are applied later
+            run_id.push({ name: "AutoIntegrateRunId",
+                          value: this.script_start_time.toString(),
+                          comment: "AutoIntegrate processing run" });
+      }
       // Update version and final image keywords in a single operation,
       // reading and writing keywords is expensive.
       this.util.updateFITSKeywords(
@@ -2027,7 +2118,7 @@ setFinalImageKeyword(imageWindow)
             null,
             [ { name: "AutoIntegrate",
                 value: "finalimage",
-                comment: "AutoIntegrate processed final image" } ],
+                comment: "AutoIntegrate processed final image" } ].concat(run_id),
             [ this.autoIntegrateVersionKeyword() ]);
 }
 
@@ -2140,6 +2231,42 @@ getProcessingInfo()
       }
       if (this.global.debug) console.writeln("getProcessingInfo:end");
       return { header : header, options : options };
+}
+
+// Run image integration for a channel and record a small image of the result
+runChannelIntegration(channel_images, name)
+{
+      var id = this.runImageIntegration(channel_images, name, true);
+      if (this.util.step_recorder != null) {
+            this.util.step_recorder.recordIntegrationThumbnail(id);
+      }
+      return id;
+}
+
+// Information of the whole run that is saved with the flowchart
+getFlowchartRunInfo()
+{
+      const channels = [ [ "L", this.L_images ], [ "R", this.R_images ], [ "G", this.G_images ], [ "B", this.B_images ],
+                         [ "H", this.H_images ], [ "S", this.S_images ], [ "O", this.O_images ], [ "Color", this.C_images ] ];
+      var run = {
+            format_version: 1,      // Increase if the format is changed so that old data is not compatible
+            autointegrate_version: this.global.autointegrate_version,
+            pixinsight_version: this.global.pixinsight_version_str,
+            run_id: String(this.script_start_time),       // same as AutoIntegrateRunId keyword in images
+            date: (new Date()).toISOString(),
+            target: this.par.target_name.val,
+            options: this.getChangedProcessingOptions().map((option) => [ option[0], String(option[1]) ]),
+            decisions: this.auto_decisions.slice(),
+            channels_extracted: this.channels_extracted,  // true if all channels are from the same color images
+            channels: []
+      };
+      for (var i = 0; i < channels.length; i++) {
+            var images = channels[i][1];
+            if (images && images.images && images.images.length > 0) {
+                  run.channels.push({ name: channels[i][0], count: images.images.length, exptime: images.exptime });
+            }
+      }
+      return run;
 }
 
 saveProcessingStepToImage(imageWindow, step)
@@ -2321,7 +2448,7 @@ fileNamesToEnabledPathSubframes(fileNames)
 {
       var images = [];
       for (var i = 0; i < fileNames.length; i++) {
-            images[images.length] = [ true, fileNames[i], null, null ]; // subframeEnabled, subframePath, localNormalizationDataPath, drizzlePath
+            images[images.length] = [ true, fileNames[i], "", "" ]; // frameEnabled, framePath, frameLocalNormalizationDataPath, frameDrizzleDataPath
       }
       return images;
 }
@@ -2439,9 +2566,16 @@ getDefectInfo(fileNames, groupname)
       // Run image integration as-is to make line defects more visible
       console.writeln("getDefectInfo, runImageIntegration");
 
-      this.flowchart.flowchartParentBegin("Fix linear defects " + groupname);
+      // groupname is null when there is only one group
+      var flowchart_name = groupname ? "Fix linear defects " + groupname : "Fix linear defects";
+      this.flowchart.flowchartParentBegin(flowchart_name);
       var LDD_id = this.runImageIntegration(LDD_images, "LDD", false, groupname ? "Group " + groupname : null);
-      this.flowchart.flowchartParentEnd("Fix linear defects " + groupname);
+      this.flowchart.flowchartParentEnd(flowchart_name);
+
+      if (this.global.get_flowchart_data) {
+            this.util.closeOneWindowById(LDD_id);
+            return { ccFileNames: fileNames, ccDefects: [] };
+      }
 
       var LDD_win = this.util.findWindow(LDD_id);
       var defects = [];
@@ -2468,9 +2602,6 @@ runLinearDefectDetection(fileNames)
       var node = this.flowchart.flowchartOperation("LinearDefectDetection");
       console.writeln("runLinearDefectDetection, fileNames[0]=" + fileNames[0]);
 
-      if (this.global.get_flowchart_data) {
-            return [ { ccFileNames: fileNames, ccDefects: null } ];
-      }
       var ccInfo = [];
 
       // Group images by telescope and resolution
@@ -2495,7 +2626,9 @@ runLinearDefectDetection(fileNames)
             if (!this.par.use_processed_files.val || j == this.global.LDDDefectInfo.length) {
                   // generate new defect info
                   var ccGroupInfo = this.getDefectInfo(LDD_groups[i].groupfiles, LDD_groups.length > 1 ? LDD_groups[i].groupname : null);
-                  this.global.LDDDefectInfo[this.global.LDDDefectInfo.length] = { groupname: LDD_groups[i].groupname, defects: ccGroupInfo.ccDefects }
+                  if (!this.global.get_flowchart_data) {
+                        this.global.LDDDefectInfo[this.global.LDDDefectInfo.length] = { groupname: LDD_groups[i].groupname, defects: ccGroupInfo.ccDefects }
+                  }
             } else {
                   // use existing defect info
                   var ccGroupInfo = { ccFileNames: LDD_groups[i].groupfiles, ccDefects: this.global.LDDDefectInfo[j].defects };
@@ -2895,12 +3028,14 @@ filterOutliers(measurements, name, index, do_filtering, fileindex, filtered_file
                   measurements[i][index] = 0;
             }
             if ((type == 'min' || this.par.outliers_minmax.val) && measurements[i][index] < minmax.minValue) {
-                  console.writeln(name + " below limit " + minmax.maxValue + ", ignoring file " + measurements[i][fileindex]);
+                  console.writeln(name + " below limit " + minmax.minValue + ", ignoring file " + measurements[i][fileindex]);
+                  measurements[i].left_out = name + " outlier";
                   filtered_files[filtered_files.length] = measurements[i];
                   measurements[i][1] = false; // measurementEnabled
                   measurements[i][2] = 2;  // measurementLocked for metrics visualizer
             } else if ((type == 'max' || this.par.outliers_minmax.val) && measurements[i][index] > minmax.maxValue) {
                   console.writeln(name + " above limit " + minmax.maxValue + ", ignoring file " + measurements[i][fileindex]);
+                  measurements[i].left_out = name + " outlier";
                   filtered_files[filtered_files.length] = measurements[i];
                   measurements[i][1] = false; // measurementEnabled
                   measurements[i][2] = 2;  // measurementLocked for metrics visualizer
@@ -2936,10 +3071,11 @@ filterLimit(measurements, name, index_info, limit_val, fileindex, filtered_files
             }
             if (filter_out) {
                   console.writeln(name + " outside limit " + limit_val + ", ignoring file " + measurements[i][fileindex]);
+                  measurements[i].left_out = name + " limit";
                   filtered_files[filtered_files.length] = measurements[i];
                   measurements[i][1] = false; // measurementEnabled
                   if (ssweight_limit) {
-                        // If this is a SubframeSelector weight limit, then measurementLocked is 1
+                        // If this is a SSWEIGHT limit, then measurementLocked is 1
                         measurements[i][2] = 1;  // measurementLocked for metrics visualizer
                   }
             } else {
@@ -3007,7 +3143,7 @@ getMetricsFilteredOut(measurements, ssweight_limit = false)
 }
 
 // Returns true if the filter is high limit, false if low limit
-// name is the filter name, e.g. 'FWHM', 'Eccentricity', 'PSFSignal', 'PSFPower', 'SNR', 'Stars'
+// name is the filter name, e.g. 'FWHM', 'Eccentricity', 'PSFSignal', 'SNR', 'Stars'
 getFilterHigh(name)
 {
       console.writeln("getFilterHigh " + name);
@@ -3038,63 +3174,74 @@ getScaledValPos(val, min, max)
       }
 }
 
-getSubframeSelectorMeasurements(fileNames, flowchart_name)
+// Column indices of the ImageAnalysis measurements table.
+// Columns 1 and 2 (measurementApproved, measurementLocked) are used directly
+// as [1] and [2]: [1] is the enabled flag and [2] is the reason a measurement
+// is filtered out (0 = not filtered, 1 = SSWEIGHT limit, 2 = outliers).
+// FWHM is measurementFWHMpx, in pixels. Undefined values are stored as zeros.
+measurementColumns()
 {
-      console.writeln("run SubframeSelector on " + fileNames.length + " files");
+      const C = ImageAnalysis;
+      return {
+            path: C.measurements_measurementPath,
+            weight: C.measurements_measurementWeight,
+            FWHM: C.measurements_measurementFWHMpx,
+            eccentricity: C.measurements_measurementEccentricity,
+            PSFSignal: C.measurements_measurementPSFSignalWeight,
+            SNR: C.measurements_measurementSNR,
+            median: C.measurements_measurementMedian,
+            stars: C.measurements_measurementStars,
+            scale: C.measurements_measurementScale
+      };
+}
+
+getImageAnalysisMeasurements(fileNames, flowchart_name)
+{
+      console.writeln("run ImageAnalysis on " + fileNames.length + " files");
       if (flowchart_name) {
             var node = this.flowchart.flowchartOperation(flowchart_name);
       }
 
-      var P = new SubframeSelector;
-      P.nonInteractive = true;
-      P.subframes = this.fileNamesToEnabledPathSubframes(fileNames);     // [ subframeEnabled, subframePath, localNormalizationDataPath, drizzlePath ]
+      var P = new ImageAnalysis;
+      P.task = ImageAnalysis.Task_Measure;
+      P.frames = this.fileNamesToEnabledPathSubframes(fileNames);     // [ frameEnabled, framePath, frameLocalNormalizationDataPath, frameDrizzleDataPath ]
       P.noiseLayers = 2;
-      P.outputDirectory = this.global.outputRootDir + this.global.AutoOutputDir;
-      P.overwriteExistingFiles = true;
       P.maxPSFFits = 8000;
-      /*
-      ** PI 1.8.8-10
-      P.measurements = [ 
-            measurementIndex, measurementEnabled, measurementLocked, measurementPath, measurementWeight,                             0-4
-            measurementFWHM, measurementEccentricity, measurementPSFSignalWeight, measurementPSFPowerWeight, measurementSNRWeight,   5-9
-            measurementMedian, measurementMedianMeanDev, measurementNoise, measurementNoiseRatio, measurementStars,                  10-14
-            measurementStarResidual, measurementFWHMMeanDev, measurementEccentricityMeanDev, measurementStarResidualMeanDev,         15-18
-            measurementAzimuth, measurementAltitude                                                                                  19-20
-            *** New in PI 1.8.9-1
-            measurementPSFFlux, measurementPSFFluxPower, measurementPSFTotalMeanFlux, measurementPSFTotalMeanPowerFlux,              21-24
-            measurementPSFCount, measurementMStar, measurementNStar, measurementPSFSNR, measurementPSFScale,                         25-29
-            measurementPSFScaleSNR                                                                                                   30
-      ];
-     */
-      
+      P.fileCache = false;                  // always measure, cached values could hide measurement changes
+      P.extendedMeasurements = false;       // gradient, banding and trails are not used
+      P.onError = ImageAnalysis.OnError_Continue;
+
       P.executeGlobal();
 
-      console.writeln("SubframeSelector completed");
+      console.writeln("ImageAnalysis completed");
 
       this.printAndSaveProcessValues(P);
       if (flowchart_name) {
             this.engine_end_process(node);
       }
-      this.global.subframeselector_call_count++;
+      this.global.imageanalysis_call_count++;
+
+      // Every read of a table parameter builds a new array, so read it once
+      var measurements = P.measurements;
 
       // Set measurementEnabled to true for all measurements
-      for (var i = 0; i < P.measurements.length; i++) {
-            P.measurements[i][1] = true; // measurementEnabled
-            P.measurements[i][2] = false; // measurementLocked
+      for (var i = 0; i < measurements.length; i++) {
+            measurements[i][1] = true; // measurementEnabled
+            measurements[i][2] = 0; // measurementLocked
       }
 
-      return P.measurements;
+      return measurements;
 }
 
 filterBadPSFImages(fileNames)
 {
       var newFileNames = [];
-      var indexPSFSignal = 7;
+      var indexPSFSignal = this.measurementColumns().PSFSignal;
 
       this.util.addProcessingStep("Filter bad PSF images");
       console.writeln("fileNames[0]=" + fileNames[0]);
 
-      var measurements = this.getSubframeSelectorMeasurements(fileNames, "Filter bad PSF");
+      var measurements = this.getImageAnalysisMeasurements(fileNames, "Filter bad PSF");
 
       for (var i = 0; i < measurements.length; i++) {
             if (measurements[i][indexPSFSignal] >= this.par.ssweight_limit.val && !isNaN(measurements[i][indexPSFSignal])) {
@@ -3111,7 +3258,7 @@ filterBadPSFImages(fileNames)
 
 getImagePSF(imgWin)
 {
-      var indexFWHM = 5;
+      var indexFWHM = this.measurementColumns().FWHM;
 
       console.writeln("Calculate PSF from image " + imgWin.mainView.id);
 
@@ -3128,9 +3275,32 @@ getImagePSF(imgWin)
 
       console.writeln("Using saved image " + fname);
 
-      var measurements = this.getSubframeSelectorMeasurements([ fname ], "Get PSF");
+      var measurements = this.getImageAnalysisMeasurements([ fname ], "Get PSF");
 
       return measurements[0][indexFWHM];
+}
+
+// PSFPower was a SubframeSelector measurement, ImageAnalysis does not have it.
+// Old settings may still have it as a filter limit or sort order type.
+removeObsoleteFilterTypes()
+{
+      var filter_limits = [ this.par.filter_limit1_type, this.par.filter_limit2_type, this.par.filter_limit3_type, this.par.filter_limit4_type ];
+      for (var i = 0; i < filter_limits.length; i++) {
+            if (filter_limits[i].val == 'PSFPower') {
+                  console.warningln("Filter limit PSFPower is no longer supported, filter not used");
+                  filter_limits[i].val = 'None';
+                  if (filter_limits[i].reset != undefined) {
+                        filter_limits[i].reset();
+                  }
+            }
+      }
+      if (this.par.sort_order_type.val == 'PSFPower') {
+            console.warningln("Sort order PSFPower is no longer supported, using SSWEIGHT");
+            this.par.sort_order_type.val = 'SSWEIGHT';
+            if (this.par.sort_order_type.reset != undefined) {
+                  this.par.sort_order_type.reset();
+            }
+      }
 }
 
 // returns [ index, filter_high ]
@@ -3138,21 +3308,20 @@ getImagePSF(imgWin)
 // filter_high is true if the filter is high limit, false if low limit
 findFilterIndex(name)
 {
+      var col = this.measurementColumns();
       switch (name) {
             case 'SSWEIGHT':
-                  return [ 4, false ];
+                  return [ col.weight, false ];
             case 'FWHM':
-                  return [ 5, true ];
+                  return [ col.FWHM, true ];
             case 'Eccentricity':
-                  return [ 6, true ];
+                  return [ col.eccentricity, true ];
             case 'PSFSignal':
-                  return [ 7, false ];
-            case 'PSFPower':
-                  return [ 8, false ];
+                  return [ col.PSFSignal, false ];
             case 'SNR':
-                  return [ 9, false ];
+                  return [ col.SNR, false ];
             case 'Stars':
-                  return [ 14, false ];
+                  return [ col.stars, false ];
             default:
                   this.util.throwFatalError("Unknown measure filtering name " + name);
                   return [ 0, false ];
@@ -3234,19 +3403,14 @@ measurementToTextWithLimit(measurement_name, val)
 
 measurementToText(measurement)
 {
-      var indexWeight = 4;
-      var indexFWHM = 5;
-      var indexEccentricity = 6;
-      var indexPSFSignal = 7;
-      var indexPSFPower = 8;
-      var indexStars = 14;
+      var col = this.measurementColumns();
       var text = "";
-      text += this.measurementToTextWithLimit("SSWEIGHT", measurement[indexWeight]);
-      text += this.measurementToTextWithLimit("FWHM", measurement[indexFWHM]);
-      text += this.measurementToTextWithLimit("Eccentricity", measurement[indexEccentricity]);
-      text += this.measurementToTextWithLimit("PSF Signal", measurement[indexPSFSignal]);
-      text += this.measurementToTextWithLimit("PSF Power", measurement[indexPSFPower]);
-      text += this.measurementToTextWithLimit("Stars", measurement[indexStars]);
+      text += this.measurementToTextWithLimit("SSWEIGHT", measurement[col.weight]);
+      text += this.measurementToTextWithLimit("FWHM", measurement[col.FWHM]);
+      text += this.measurementToTextWithLimit("Eccentricity", measurement[col.eccentricity]);
+      text += this.measurementToTextWithLimit("PSFSignal", measurement[col.PSFSignal]);
+      text += this.measurementToTextWithLimit("SNR", measurement[col.SNR]);
+      text += this.measurementToTextWithLimit("Stars", measurement[col.stars]);
       return text;
 }
 
@@ -3258,13 +3422,14 @@ measurementTextForFilename(filename)
       if (this.global.saved_measurements == null) {
             return "";
       }
+      var indexPath = this.measurementColumns().path;
       if (this.global.saved_measurements_sorted == null) {
             // Make a sorted copy of this.global.saved_measurements
             // console.writeln("measurementTextForFilenameBinary, sorting this.global.saved_measurements");
             this.global.saved_measurements_sorted = this.global.saved_measurements.concat();
             this.global.saved_measurements_sorted.sort( function(a, b) {
-                  let a0 = File.extractName(a[3]);
-                  let b0 = File.extractName(b[3]);
+                  let a0 = File.extractName(a[indexPath]);
+                  let b0 = File.extractName(b[indexPath]);
                   if (a0 < b0) {
                         return -1;
                   } else if (a0 > b0) {
@@ -3274,7 +3439,6 @@ measurementTextForFilename(filename)
                   }
             });
       }
-      var indexPath = 3;
       var low = 0;
       var high = this.global.saved_measurements.length - 1;
       var new_name = File.extractName(filename);
@@ -3303,14 +3467,14 @@ measurementTextForFilename(filename)
 
 sortMeasurements(measurements, filtered_files, sort_order)
 {
-      var indexWeight = 4;
-      var indexFWHM = 5;
-      var indexPSFSignal = 7;
+      var col = this.measurementColumns();
+      var indexWeight = col.weight;
+      var indexPSFSignal = col.PSFSignal;
       var ascending_order = false;
 
       if (sort_order == 'File name') {
             // Sort by File name
-            var sortIndex = 3; // File name is the fourth column
+            var sortIndex = col.path;
             measurements.sort( function(a, b) {
                   let a0 = a[sortIndex];
                   let b0 = b[sortIndex];
@@ -3350,17 +3514,10 @@ sortMeasurements(measurements, filtered_files, sort_order)
 
             // Sorting for files that are filtered out
             if (sortIndex == indexWeight) {
-                  // We have not calculated SSWEIGHT for filtered files so 
-                  // we use FWHM or PSFSignal
-                  if (this.global.pixinsight_version_num < 1080810) {
-                        // Use FWHM for old versions
-                        console.writeln("sortMeasurements, sort filtered files by FWHM");
-                        var filteredSortIndex = indexFWHM;
-                  } else {
-                        // Use PSFSignal for new versions
-                        console.writeln("sortMeasurements, sort filtered files by PSFSignal");
-                        var filteredSortIndex = indexPSFSignal;
-                  }
+                  // We have not calculated SSWEIGHT for filtered files so
+                  // we use PSFSignal
+                  console.writeln("sortMeasurements, sort filtered files by PSFSignal");
+                  var filteredSortIndex = indexPSFSignal;
             } else {
                   // Use filterIndex for sorting
                   var filteredSortIndex = sortIndex;
@@ -3394,24 +3551,30 @@ sortMeasurements(measurements, filtered_files, sort_order)
 //    returns array of [ filename, checked, weight ]
 // else
 //    returns array of [ filename, weight ]
-subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurementFileNames, sort_order = null)
+imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurementFileNames, sort_order = null)
 {
-      console.writeln("subframeSelectorMeasure, input[0] " + fileNames[0]);
+      console.writeln("imageAnalysisMeasure, input[0] " + fileNames[0]);
 
-      var indexPath = 3;
-      var indexWeight = 4;
-      var indexFWHM = 5;
-      var indexEccentricity = 6;
-      var indexPSFSignal = 7;
-      var indexPSFPower = 8;
-      var indexStars = 14;
+      var col = this.measurementColumns();
+      var indexPath = col.path;
+      var indexWeight = col.weight;
+      var indexFWHM = col.FWHM;
+      var indexEccentricity = col.eccentricity;
+      var indexPSFSignal = col.PSFSignal;
+      var indexSNRWeight = col.SNR;
+      var indexStars = col.stars;
       var fast_mode = false;
 
+      this.removeObsoleteFilterTypes();
+      if (sort_order == 'PSFPower') {
+            sort_order = this.par.sort_order_type.val;
+      }
+
       if (this.global.get_flowchart_data) {
-            if (this.par.use_fastintegration.val && this.par.fastintegration_fast_subframeselector.val) {
-                  var node = this.flowchart.flowchartOperation("Fast SubframeSelector");
+            if (this.par.use_fastintegration.val && this.par.fastintegration_fast_imageanalysis.val) {
+                  var node = this.flowchart.flowchartOperation("Fast ImageAnalysis");
             } else {
-                  var node =  this.flowchart.flowchartOperation("SubframeSelector");
+                  var node =  this.flowchart.flowchartOperation("ImageAnalysis");
             }
             var ssFiles = [];
             for (var i = 0; i < fileNames.length; i++) {
@@ -3420,92 +3583,89 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
             return ssFiles;
       }
 
-      /* Index for indexSNRWeight has changed at some point.
-       * I assume it is in old position before version 1.8.8.10.
-       */
-      if (this.global.pixinsight_version_num < 1080810) {
-            var indexSNRWeight = 7;
-      } else {
-            var indexSNRWeight = 9;
-      }
-
-      if (this.par.use_fastintegration.val && this.par.fastintegration_fast_subframeselector.val) {
-            var node = this.flowchart.flowchartOperation("Fast SubframeSelector");
+      if (this.par.use_fastintegration.val && this.par.fastintegration_fast_imageanalysis.val) {
+            var node = this.flowchart.flowchartOperation("Fast ImageAnalysis");
             fast_mode = true;
       } else {
-            var node = this.flowchart.flowchartOperation("SubframeSelector");
+            var node = this.flowchart.flowchartOperation("ImageAnalysis");
       }
 
       if (this.global.saved_measurements == null) {
             // collect new measurements
-            console.writeln("subframeSelectorMeasure, collect measurements");
-            this.global.saved_measurements = this.getSubframeSelectorMeasurements(measurementFileNames, null);
+            console.writeln("imageAnalysisMeasure, collect measurements");
+            this.global.saved_measurements = this.getImageAnalysisMeasurements(measurementFileNames, null);
             this.global.saved_measurements_sorted = null;
       }
 
       // Find measurements from this.global.saved_measurements
       // We may have collected more measurements using measurementFileNames than we
       // have in files in fileNames so we create a new array
-      console.writeln("subframeSelectorMeasure, use saved measurements");
+      console.writeln("imageAnalysisMeasure, use saved measurements");
       var measurements = null;
       for (var retrycount = 0; retrycount < 2; retrycount++) {
             measurements = [];
+            var missing_files = [];
             // Loop through all fileNames and find matching measurements
             for (var i = 0; i < fileNames.length; i++) {
+                  var found = false;
                   for (var j = 0; j < this.global.saved_measurements.length; j++) {
                         var saved_name = File.extractName(this.global.saved_measurements[j][indexPath]);
                         var new_name = File.extractName(fileNames[i]);
                         if (saved_name.startsWith(new_name)) {
                               measurements[measurements.length] = this.global.saved_measurements[j];
                               measurements[measurements.length-1][indexPath] = fileNames[i];
+                              found = true;
                               break;
                         }
                   }
+                  if (!found) {
+                        missing_files[missing_files.length] = fileNames[i];
+                  }
             }
-            if (fast_mode && measurements.length == this.global.saved_measurements.length) {
+            if (fast_mode && measurements.length > 0 && measurements.length == this.global.saved_measurements.length) {
                   // Fast mode, we have less measurements than files, found all measurements
-                  console.writeln("subframeSelectorMeasure, fast mode, found all " + measurements.length + " measurements");
+                  console.writeln("imageAnalysisMeasure, fast mode, found all " + measurements.length + " measurements");
                   break;
             } else if (measurements.length == fileNames.length) {
                   // We have found all measurements for the files
-                  console.writeln("subframeSelectorMeasure, found all measurements for " + fileNames.length + " files");
+                  console.writeln("imageAnalysisMeasure, found all measurements for " + fileNames.length + " files");
                   break;
             } else {
                   // We have found some measurements, but not all
                   // something went wrong, list are not compatible, generate new ones
-                  console.writeln("subframeSelectorMeasure, found " + measurements.length + " measurements for " + fileNames.length + " files");
-                  console.writeln("subframeSelectorMeasure, saved_measurements[0][indexPath] " + this.global.saved_measurements[0][indexPath]);
-                  console.writeln("subframeSelectorMeasure, saved measurements not found for " + fileNames[i]);
-                  console.writeln("subframeSelectorMeasure, retry measurements");
+                  console.writeln("imageAnalysisMeasure, found " + measurements.length + " measurements for " + fileNames.length + " files");
+                  if (this.global.saved_measurements.length > 0) {
+                        console.writeln("imageAnalysisMeasure, saved_measurements[0][indexPath] " + this.global.saved_measurements[0][indexPath]);
+                  }
+                  console.writeln("imageAnalysisMeasure, saved measurements not found for " + missing_files.length + " files, first " + missing_files[0]);
+                  console.writeln("imageAnalysisMeasure, retry measurements");
                   measurements = null;
-                  console.writeln("subframeSelectorMeasure, collect new measurements");
-                  this.global.saved_measurements = this.getSubframeSelectorMeasurements(measurementFileNames, null);
+                  console.writeln("imageAnalysisMeasure, collect new measurements");
+                  this.global.saved_measurements = this.getImageAnalysisMeasurements(measurementFileNames, null);
                   this.global.saved_measurements_sorted = null;
                   continue; // Retry to find measurements
             }
       }
 
       if (this.global.testmode) {
-            if (this.global.subframeselector_call_count > 1) {
-                  // We should call subframe selector only once in normal processing
-                  this.util.throwFatalError("subframeSelectorMeasure, subframe selector called multiple times, this is not allowed in test mode.");
+            if (this.global.imageanalysis_call_count > 1) {
+                  // We should call ImageAnalysis only once in normal processing
+                  this.util.throwFatalError("imageAnalysisMeasure, ImageAnalysis called multiple times, this is not allowed in test mode.");
             }
       }
 
       if (measurements == null) {
-            this.util.throwFatalError("subframeSelectorMeasure, could not find measurements for all files. Please check that all files are available and that the measurement files are not corrupted.");
+            this.util.throwFatalError("imageAnalysisMeasure, could not find measurements for all files. Please check that all files are available and that the measurement files are not corrupted.");
       }
 
       this.engine_end_process(node);     // Update procesing time
-
-      // Close measurements and expressions windows
-      this.util.closeAllWindowsSubstr("SubframeSelector");
 
       // Reset measurementEnabled and measurementLocked
       // measurementEnabled is true for all measurements, measurementLocked is 0
       for (var i = 0; i < measurements.length; i++) {
             measurements[i][1] = true; // measurementEnabled
             measurements[i][2] = 0; // measurementLocked
+            measurements[i].left_out = null; // reason if filtered out, for recordImageQuality
             // measurementLocked is used for metrics visualizer to show measurements that are filtered out
             // measurementLocked is 0 for measurements that are not filtered out,
             // 1 for measurements that are filtered out by SSWEIGHT limit and 2 for measurements that are filtered out by outliers
@@ -3520,14 +3680,11 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
             measurements = this.filterOutliers(measurements, "FWHM", indexFWHM, this.par.outliers_fwhm.val, indexPath, filtered_files);
             measurements = this.filterOutliers(measurements, "Eccentricity", indexEccentricity, this.par.outliers_ecc.val, indexPath, filtered_files);
             measurements = this.filterOutliers(measurements, "SNR", indexSNRWeight, this.par.outliers_snr.val, indexPath, filtered_files);
-            if (this.global.pixinsight_version_num >= 1080810) {
-                  measurements = this.filterOutliers(measurements, "PSF Signal", indexPSFSignal, this.par.outliers_psfsignal.val, indexPath, filtered_files);
-                  measurements = this.filterOutliers(measurements, "PSF Power", indexPSFPower, this.par.outliers_psfpower.val, indexPath, filtered_files);
-            }
+            measurements = this.filterOutliers(measurements, "PSFSignal", indexPSFSignal, this.par.outliers_psfsignal.val, indexPath, filtered_files);
             measurements = this.filterOutliers(measurements, "Stars", indexStars, this.par.outliers_stars.val, indexPath, filtered_files);
       }
 
-      console.writeln("subframeSelectorMeasure:calculate weight");
+      console.writeln("imageAnalysisMeasure:calculate weight");
 
       /* Calculate weight */
       var FWHMMin = this.findMin(measurements, indexFWHM);
@@ -3536,24 +3693,14 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
       var EccentricityMax = this.findMax(measurements, indexEccentricity);
       var SNRWeightMin = this.findMin(measurements, indexSNRWeight);
       var SNRWeightMax = this.findMax(measurements, indexSNRWeight);
-      if (this.global.pixinsight_version_num >= 1080810) {
-            var PSFSignalMin = this.findMin(measurements, indexPSFSignal);
-            var PSFSignalMax = this.findMax(measurements, indexPSFSignal);
-            var PSFPowerMin = this.findMin(measurements, indexPSFPower);
-            var PSFPowerMax = this.findMax(measurements, indexPSFPower);
-      } else {
-            var PSFSignalMin = 0;
-            var PSFSignalMax = 0;
-            var PSFPowerMin = 0;
-            var PSFPowerMax = 0;
-      }
+      var PSFSignalMin = this.findMin(measurements, indexPSFSignal);
+      var PSFSignalMax = this.findMax(measurements, indexPSFSignal);
       var StarsMin = this.findMin(measurements, indexStars);
       var StarsMax = this.findMax(measurements, indexStars);
 
-      console.writeln("FWHMMin " + FWHMMin + ", EccMin " + EccentricityMin + ", SNRMin " + SNRWeightMin + ", PSFSignalMin " + PSFSignalMin + ", PSFPowerMin " + PSFPowerMin + ", StarsMin " + StarsMin);
-      console.writeln("FWHMMax " + FWHMMax + ", EccMax " + EccentricityMax + ", SNRMax " + SNRWeightMax + ", PSFSignalMax " + PSFSignalMax + ", PSFPowerMax " + PSFPowerMax + ", StarsMax " + StarsMax);
+      console.writeln("FWHMMin " + FWHMMin + ", EccMin " + EccentricityMin + ", SNRMin " + SNRWeightMin + ", PSFSignalMin " + PSFSignalMin + ", StarsMin " + StarsMin);
+      console.writeln("FWHMMax " + FWHMMax + ", EccMax " + EccentricityMax + ", SNRMax " + SNRWeightMax + ", PSFSignalMax " + PSFSignalMax + ", StarsMax " + StarsMax);
 
-      var filter_high = false;
       for (var i = 0; i < measurements.length; i++) {
             var FWHM = measurements[i][indexFWHM];
             if (isNaN(FWHM)) {
@@ -3600,9 +3747,6 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
                               10;
                         break;
                   case 'PSF Signal':
-                        if (this.global.pixinsight_version_num < 1080810) {
-                              this.util.throwFatalError("Option " + this.par.use_weight.val + " is not supported in this version of PixInsight");
-                        }
                         SSWEIGHT = measurements[i][indexPSFSignal];
                         if (isNaN(SSWEIGHT)) {
                               SSWEIGHT = 0;
@@ -3610,18 +3754,13 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
                         }
                         break;
                   case 'PSF Signal scaled':
-                        if (this.global.pixinsight_version_num < 1080810) {
-                              this.util.throwFatalError("Option " + this.par.use_weight.val + " is not supported in this version of PixInsight");
-                        }
                         SSWEIGHT = 99 * this.getScaledValPos(measurements[i][indexPSFSignal], PSFSignalMin, PSFSignalMax) + 1;
                         break;
                   case 'FWHM scaled':
                         SSWEIGHT = 99 * this.getScaledValNeg(measurements[i][indexFWHM], FWHMMin, FWHMMax) + 1;
-                        filter_high = true;
                         break;
                   case 'Eccentricity scaled':
                         SSWEIGHT = 99 * this.getScaledValNeg(measurements[i][indexEccentricity], EccentricityMin, EccentricityMax) + 1;
-                        filter_high = true;
                         break;
                   case 'SNR scaled':
                         SSWEIGHT = 99 * this.getScaledValPos(measurements[i][indexSNRWeight], SNRWeightMin, SNRWeightMax) + 1;
@@ -3636,14 +3775,15 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
                   SSWEIGHT = 0;
             }
             console.writeln("SSWEIGHT " + SSWEIGHT + ", FWHM " + FWHM + ", Ecc " + Eccentricity + ", SNR " + SNRWeight + 
-                              ", Stars " + measurements[i][indexStars] + ", PSFSignal " + measurements[i][indexPSFSignal] + ", PSFPower " + measurements[i][indexPSFPower] +
+                              ", Stars " + measurements[i][indexStars] + ", PSFSignal " + measurements[i][indexPSFSignal] +
                               ", " + measurements[i][indexPath]);
             // set SSWEIGHT to indexWeight column
             measurements[i][indexWeight] = SSWEIGHT;
       }
       console.writeln("SSWEIGHTMin " + this.findMin(measurements, indexWeight) + " SSWEIGHTMax " + this.findMax(measurements, indexWeight));
       measurements = this.filterOutliers(measurements, "SSWEIGHT", indexWeight, this.par.outliers_ssweight.val, indexPath, filtered_files);
-      measurements = this.filterLimit(measurements, "SSWEIGHT", [ indexWeight, filter_high ], this.par.ssweight_limit.val, indexPath, filtered_files, true);
+      // A bigger weight is always better, also with FWHM and Eccentricity scaled, so the limit is a minimum value
+      measurements = this.filterLimit(measurements, "SSWEIGHT", [ indexWeight, false ], this.par.ssweight_limit.val, indexPath, filtered_files, true);
       if (this.par.filter_limit1_type.val != 'None' && this.par.filter_limit1_val.val != 0) {
             measurements = this.filterLimit(measurements, this.par.filter_limit1_type.val, this.findFilterIndex(this.par.filter_limit1_type.val), this.par.filter_limit1_val.val, indexPath, filtered_files);
       }
@@ -3656,6 +3796,8 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
       if (this.par.filter_limit4_type.val != 'None' && this.par.filter_limit4_val.val != 0) {
             measurements = this.filterLimit(measurements, this.par.filter_limit4_type.val, this.findFilterIndex(this.par.filter_limit4_type.val), this.par.filter_limit4_val.val, indexPath, filtered_files);
       }
+
+      this.image_quality = { node: node, measurements: measurements.concat(filtered_files) };
 
       /* Collect FWHM values to a separate array to find median FWHM.*/
       var FWHMValues = [];
@@ -3693,13 +3835,13 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
 
       if (weight_filtering) {
             this.sortMeasurements(measurements, filtered_files, sort_order);
-            console.writeln("subframeSelectorMeasure, " + filtered_files.length + " discarded files");
+            console.writeln("imageAnalysisMeasure, " + filtered_files.length + " discarded files");
             if (this.par.debug.val) {
                   for (var i = 0; i < filtered_files.length; i++) {
                         console.writeln(filtered_files[i][indexPath]);
                   }
             }
-            console.writeln("subframeSelectorMeasure, " + measurements.length + " accepted files");
+            console.writeln("imageAnalysisMeasure, " + measurements.length + " accepted files");
             if (this.par.debug.val) {
                   for (var i = 0; i < measurements.length; i++) {
                         console.writeln(measurements[i][indexPath]);
@@ -3733,6 +3875,7 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
                         // save to a file
                         let weightsFile = this.util.ensure_win_prefix("AutoWeights.json");
                         let outputDir = this.util.getOutputDir(treeboxfiles[0][0]);
+                        this.util.ensureDir(outputDir);
                         let outputFile = outputDir + weightsFile;
                         console.noteln("Write weights to " + outputFile);
                         var file = new File();
@@ -3743,15 +3886,57 @@ subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurem
                   return ssFiles;
             }
       } else {
-            console.writeln("subframeSelectorMeasure, output[0] " + ssFiles[0][0]);
+            console.writeln("imageAnalysisMeasure, output[0] " + ssFiles[0][0]);
             return ssFiles;
       }
 }
 
-runSubframeSelector(fileNames)
+// Record measured quality of each image to the flowchart. Must be called after the best image is selected.
+// filtered_lights has the original files, names of the measured files start with the original name.
+recordImageQuality(filtered_lights, total)
 {
-      if (this.par.use_fastintegration.val && this.par.fastintegration_fast_subframeselector.val) {
-            this.util.addProcessingStepAndStatusInfo("Run SubframeSelector on subset of files");
+      var quality = this.image_quality;
+      this.image_quality = null;
+      if (quality == null || this.util.step_recorder == null) {
+            return;
+      }
+      const col = this.measurementColumns();
+      const round = (val, digits) => isFinite(val) ? Number(Number(val).toFixed(digits)) : 0;
+
+      var lights = [];
+      for (var channel in this.channels) {
+            var info = filtered_lights ? filtered_lights.allfilesarr[this.channels[channel]] : null;
+            if (info && info.files) {
+                  info.files.forEach((file) => lights.push({ name: File.extractName(file.name), channel: channel }));
+            }
+      }
+      // Longest name first so that image_10 is not found as image_1
+      lights.sort((a, b) => b.name.length - a.name.length);
+
+      var best_name = this.global.best_image ? File.extractName(this.global.best_image) : null;
+      var images = quality.measurements.map((m) => {
+            var name = File.extractName(m[col.path]);
+            var light = lights.find((x) => name.startsWith(x.name));
+            var image = { name: light ? light.name : name, filter: light ? light.channel : "",
+                          fwhm: round(m[col.FWHM], 2), eccentricity: round(m[col.eccentricity], 2),
+                          stars: round(m[col.stars], 0), snr: round(m[col.SNR], 2), scale: round(m[col.scale], 3) };
+            if (m.left_out) {
+                  image.left_out = m.left_out;
+            } else {
+                  image.weight = Number(Number(m[col.weight]).toPrecision(4));
+            }
+            if (name == best_name) {
+                  image.reference = true;
+            }
+            return image;
+      });
+      this.util.step_recorder.recordQuality(quality.node, { total: total, weight: this.par.use_weight.val, images: images });
+}
+
+runImageAnalysis(fileNames)
+{
+      if (this.par.use_fastintegration.val && this.par.fastintegration_fast_imageanalysis.val) {
+            this.util.addProcessingStepAndStatusInfo("Run ImageAnalysis on subset of files");
             var fast_measure = true;
             // Measure only 32 images, picked evenly from the whole list so that
             // the reference image can come from any part of the session
@@ -3760,16 +3945,15 @@ runSubframeSelector(fileNames)
             for (var i = 0; i < cnt; i++) {
                   measured_files.push(fileNames[Math.floor(i * fileNames.length / cnt)]);
             }
-            this.util.addProcessingStep("Fast SubframeSelector, measure " + cnt + " of " + fileNames.length + " files");
+            this.util.addProcessingStep("Fast ImageAnalysis, measure " + cnt + " of " + fileNames.length + " files");
       } else {
-            this.util.addProcessingStepAndStatusInfo("Run SubframeSelector");
+            this.util.addProcessingStepAndStatusInfo("Run ImageAnalysis");
             var fast_measure = false;
             var measured_files = fileNames;
       }
       console.writeln("input[0] " + fileNames[0]);
 
-      var ssWeights = this.subframeSelectorMeasure(measured_files, this.par.image_weight_testing.val, false, measured_files);
-      // SubframeSelectorOutput(P.measurements); Does not write weight keyword
+      var ssWeights = this.imageAnalysisMeasure(measured_files, this.par.image_weight_testing.val, false, measured_files);
 
       if (this.global.get_flowchart_data) {
             var names_and_weights = { filenames: fileNames, ssweights: ssWeights, postfix: "" /* "_a" */ };
@@ -3839,7 +4023,7 @@ runSubframeSelector(fileNames)
                   newFileNames[newFileNames.length] = newFilePath;
             }
       }
-      this.util.addProcessingStep("runSubframeSelector, input " + fileNames.length + " files, output " + newFileNames.length + " files");
+      this.util.addProcessingStep("runImageAnalysis, input " + fileNames.length + " files, output " + newFileNames.length + " files");
       console.writeln("output[0] " + newFileNames[0]);
 
       var names_and_weights = { filenames: newFileNames, ssweights: ssWeights, postfix: postfix };
@@ -3857,7 +4041,7 @@ findBestSSWEIGHT(parent, names_and_weights, filename_postfix)
             this.util.throwFatalError("Inconsistent lengths, filenames.length=" + names_and_weights.filenames.length + ", ssweights.length=" + names_and_weights.ssweights.length);
       }
 
-      if (this.par.use_fastintegration.val && this.par.fastintegration_fast_subframeselector.val) {
+      if (this.par.use_fastintegration.val && this.par.fastintegration_fast_imageanalysis.val) {
             var ssweight_limit = 0;
       } else {
             var ssweight_limit = this.par.ssweight_limit.val;
@@ -4137,6 +4321,7 @@ updateFilesInfo(parent, files, filearr, filter, filename_postfix)
             } else {
                   this.append_image_for_integrate(files.images, filearr[i].name, filearr[i].ssweight);
             }
+            files.ssweights[filearr[i].name] = Number(filearr[i].ssweight);
             files.exptime += filearr[i].exptime;
       }
       if (automatic_reference_image != null && this.gui && !this.global.get_flowchart_data) {
@@ -4147,7 +4332,7 @@ updateFilesInfo(parent, files, filearr, filter, filename_postfix)
 
 init_images()
 {
-      return { images: [], best_image: null, best_ssweight: 0, exptime: 0 };
+      return { images: [], best_image: null, best_ssweight: 0, exptime: 0, ssweights: {} };
 }
 
 getFileKeywords(filePath)
@@ -5586,7 +5771,7 @@ processChannelImage(image_id, is_luminance)
       }
       if (this.par.GC_before_channel_combination.val) {
             if (this.par.smoothbackground.val > 0) {
-                  this.smoothBackgroundBeforeGC(image_id, this.par.smoothbackground.val, true);
+                  this.smoothBackgroundBeforeGC(this.util.findWindow(image_id), this.par.smoothbackground.val, true);
             }
             // Optionally do GC on channel images
             this.runGradientCorrectionBeforeChannelCombination(image_id);
@@ -5900,7 +6085,7 @@ mapRGBchannel(images, refimage, mapping, is_luminance, name)
  - 'channel':     noise reduction for individual RGB channels when using mono cameras
  - 'combined':    noise reduction for combined RGB image
  - 'processed':   noise reduction for processed RGB image, some processing is done 
-                  for the image, like BlurXTerminator or GraXpert deconvolution
+                  for the image, like BlurXTerminator deconvolution
  - 'nonlinear':   noise reduction for nonlinear, or stretched, image
 
 */
@@ -6050,7 +6235,7 @@ luminanceNoiseReduction(imgWin, maskWin)
 
       this.util.addProcessingStepAndStatusInfo("Reduce noise on luminance image " + imgWin.mainView.id);
 
-      if (maskWin == null && !(this.par.use_noisexterminator.val || this.par.use_graxpert_denoise.val || this.par.use_deepsnr.val || this.par.use_mldenoise.val)) {
+      if (maskWin == null && !(this.par.use_noisexterminator.val || this.par.use_deepsnr.val || this.par.use_mldenoise.val)) {
             /* Create a temporary mask. */
             var temp_mask_win = this.createNewTempMaskFromLinearWin(imgWin, false);
             maskWin = temp_mask_win;
@@ -6072,7 +6257,7 @@ channelNoiseReduction(image_id)
 
       var image_win = this.util.findWindow(image_id);
 
-      if (!(this.par.use_noisexterminator.val || this.par.use_graxpert_denoise.val || this.par.use_deepsnr.val || this.par.use_mldenoise.val)) {
+      if (!(this.par.use_noisexterminator.val || this.par.use_deepsnr.val || this.par.use_mldenoise.val)) {
             /* Create a temporary mask. */
             var temp_mask_win = this.createNewTempMaskFromLinearWin(image_win, false);
       } else {
@@ -6098,13 +6283,8 @@ createNewStarXTerminator(star_mask, linear_data, from_lights, use_unscreen)
             console.writeln("createNewStarXTerminator, linear_data " + linear_data + ", star_mask "+ star_mask + ", use_unscreen " + use_unscreen);
             var P = new StarXTerminator;
             // P.linear = linear_data;    Not needed in v2.0.0
-            P.stars = star_mask;
-            if (this.par.starxterminator_ai_model.val != "") {
-                  console.writeln("createNewStarXTerminator, AI model " + this.par.starxterminator_ai_model.val);
-                  P.ai_file = this.par.starxterminator_ai_model.val;
-            } else {
-                  console.writeln("createNewStarXTerminator, using default AI model");
-            }
+            P.output_stars = star_mask;
+            // AI model is selected by StarXTerminator
             if (this.par.starxterminator_large_overlap.val) {
                   console.writeln("createNewStarXTerminator, large overlap");
                   P.overlap = 0.50;
@@ -6153,15 +6333,139 @@ createNewStarNet2(star_mask, from_lights, use_unscreen)
       return P;
 }
 
+// Model path for built-in ML processes like MLDenoise and MLStarExtraction. Returns
+// an empty string if the path is ignored for debugging, then the process default is used.
+getMLModelPath(process_name, param)
+{
+      if (this.global.debug_ml_ignore_model_path) {
+            console.warningln("Debug: " + process_name + " model path is ignored, modelPath is not set");
+            return "";
+      }
+      if (param.val != "" && !File.exists(param.val)) {
+            this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
+            this.util.throwFatalError(process_name + " model file does not exist: " + param.val);
+      }
+      return param.val;
+}
+
+// Number of concurrent GPU inference sessions for a built-in ML process.
+// Fewer sessions use less GPU memory.
+setMLGPUSessions(P, process_name, sessions)
+{
+      if (P.gpuSessions !== undefined) {
+            console.writeln(process_name + " using " + sessions + " GPU sessions");
+            P.gpuSessions = sessions;
+      } else {
+            console.writeln(process_name + " has no GPU sessions parameter");
+      }
+}
+
+// Do not keep the inference session cached after a built-in ML process. A cached
+// session keeps GPU memory reserved, and on GPUs with little memory the next ML
+// process, BlurXTerminator or ImageSolver then fails or falls back to CPU.
+disableMLInferenceCache(P, process_name)
+{
+      if (P.useCache !== undefined) {
+            console.writeln(process_name + " inference cache disabled to free GPU memory after processing");
+            P.useCache = false;
+      } else {
+            console.writeln(process_name + " has no inference cache parameter");
+      }
+}
+
+// Model file from the process preferences. Starting from PixInsight 1.9.6 build 1725 (MachineLearning module 1.1.1)
+// a new instance of MLDenoise or MLStarExtraction has the model file of the preferences
+// in modelPath. Returns an empty string with older versions or if no model is selected.
+getMLPreferencesModelPath(newProcess)
+{
+      try {
+            var P = newProcess();
+            return (P.modelPath == undefined || P.modelPath == null) ? "" : String(P.modelPath);
+      } catch (e) {
+            return "";
+      }
+}
+
+// Returns true if model file is set for a built-in ML process, either in the script
+// or in the process preferences, or model path is ignored for debugging
+isMLModelSet(param, newProcess)
+{
+      if (this.global.debug_ml_ignore_model_path) {
+            return true;
+      }
+      if (param.val != "") {
+            return File.exists(param.val);
+      }
+      return this.getMLPreferencesModelPath(newProcess).length > 0;
+}
+
+// Check that a new ML process instance P has a model file. If model path is empty
+// in the script, the model file of the process preferences is used.
+checkMLModelPath(P, process_name, modelPath)
+{
+      if (modelPath != "" || this.global.debug_ml_ignore_model_path) {
+            return;
+      }
+      if (P.modelPath.length > 0) {
+            console.writeln(process_name + " using model file from " + process_name + " preferences: " + P.modelPath);
+            return;
+      }
+      this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
+      this.util.throwFatalError(process_name + " model file is not set. Set the model file in the Tools / " + process_name +
+                                " section, or select it in the " + process_name + " preferences (wrench icon). " +
+                                "Using the preferences needs PixInsight 1.9.6 build 1725 or newer.");
+}
+
+createNewMLStarExtraction(star_mask, linear_data)
+{
+      if (this.global.get_flowchart_data) {
+            return {};
+      }
+      var modelPath = this.getMLModelPath("MLStarExtraction", this.par.mlstarextraction_model_path);
+      try {
+            console.writeln("createNewMLStarExtraction, linear_data " + linear_data + ", star_mask " + star_mask +
+                            ", noise " + this.par.mlstarextraction_noise.val + ", model " + (modelPath == "" ? "default" : modelPath));
+            var P = new MLStarExtraction;
+            if (modelPath != "") {
+                  P.modelPath = modelPath;
+            }
+            P.noise = this.par.mlstarextraction_noise.val;
+            P.stars = star_mask;
+            if (this.par.mlstarextraction_high_precision.val) {
+                  if (MLStarExtraction.Precision_High === undefined) {
+                        this.util.addWarningStatus("MLStarExtraction high precision inference is not available in this PixInsight version");
+                  } else {
+                        console.writeln("MLStarExtraction using high precision inference");
+                        P.precision = MLStarExtraction.Precision_High;
+                  }
+            }
+            this.setMLGPUSessions(P, "MLStarExtraction", this.par.mlstarextraction_gpu_sessions.val);
+            this.disableMLInferenceCache(P, "MLStarExtraction");
+            // Other settings use the MLStarExtraction default values.
+      } catch(err) {
+            this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
+            console.criticalln("MLStarExtraction failed");
+            console.criticalln(err);
+            console.criticalln("Maybe MLStarExtraction is not available in this PixInsight version, MLStarExtraction model path is incorrect, AI is missing or platform is not supported");
+            if (modelPath == "") {
+                  console.criticalln("MLStarExtraction model path is empty");
+            }
+            this.util.throwFatalError("MLStarExtraction failed");
+      }
+      this.checkMLModelPath(P, "MLStarExtraction", modelPath);
+      return P;
+}
+
 getStarMaskWin(imgWin, name)
 {
-      if (this.par.use_starxterminator.val) {
+      if (this.par.use_starxterminator.val || this.par.use_mlstarextraction.val) {
             var win_id = imgWin.mainView.id + "_stars";
             var win = this.util.findWindow(win_id);
             console.writeln("getStarMaskWin win_id " + win_id);
             if (win == null) {
                   this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-                  this.util.throwFatalError("Could not find StarXTerminator stars window " + win_id);
+                  this.util.throwFatalError("Could not find " + (this.par.use_starxterminator.val ? "StarXTerminator" : "MLStarExtraction") +
+                                            " stars window " + win_id);
             }
             this.util.windowRename(win_id, name);
       } else {
@@ -6186,9 +6490,11 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
             var process_name = "StarXTerminator";
       } else if (this.par.use_starnet2.val) {
             var process_name = "StarNet2";
+      } else if (this.par.use_mlstarextraction.val) {
+            var process_name = "MLStarExtraction";
       } else {
             this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
-            this.util.throwFatalError("StarNet2 or StarXTerminator must be selected to remove stars.");
+            this.util.throwFatalError("StarXTerminator, StarNet2 or MLStarExtraction must be selected to remove stars.");
       }
 
       if (!from_lights) {
@@ -6199,10 +6505,19 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
 
       if (linear_data && use_unscreen) {
             console.writeln("Not using unscreen for linear data");
+            use_unscreen = false;
       }
 
       var create_star_mask = save_stars;
+      // MLStarExtraction does not have an unscreen option, unscreen is done using PixelMath
       if (save_stars && use_unscreen && !this.par.use_starxterminator.val && !this.par.use_starnet2.val) {
+            var originalwin_copy = this.util.copyWindow(imgWin, this.util.ensure_win_prefix(imgWin.mainView.id + "_tmp_original"));
+            create_star_mask = false;
+      }
+      // StarNet2 is run on a delinearized image so also stars image from StarNet2 would be
+      // delinearized. With linear data get stars as a difference of linear images.
+      var starnet2_linear_stars = save_stars && linear_data && this.par.use_starnet2.val && !this.par.use_starxterminator.val;
+      if (starnet2_linear_stars && !this.global.get_flowchart_data) {
             var originalwin_copy = this.util.copyWindow(imgWin, this.util.ensure_win_prefix(imgWin.mainView.id + "_tmp_original"));
             create_star_mask = false;
       }
@@ -6213,9 +6528,12 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
       } else if (this.par.use_starnet2.val) {
             this.util.addProcessingStep("Run StarNet2 on " + imgWin.mainView.id);
             var P = this.createNewStarNet2(create_star_mask, from_lights, use_unscreen);
+      } else if (this.par.use_mlstarextraction.val) {
+            this.util.addProcessingStep("Run MLStarExtraction on " + imgWin.mainView.id);
+            var P = this.createNewMLStarExtraction(create_star_mask, linear_data);
       } else {
             this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
-            this.util.throwFatalError("StarNet2 or StarXTerminator must be selected to remove stars.");
+            this.util.throwFatalError("StarXTerminator, StarNet2 or MLStarExtraction must be selected to remove stars.");
       }
 
       if (this.par.use_starnet2.val && linear_data) {
@@ -6246,9 +6564,7 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
             this.util.throwFatalError("Failed to remove stars!");
       }
 
-      if (this.par.use_starxterminator.val) {
-            console.writeln("StarXTerminator completed");
-      }
+      console.writeln(process_name + " completed");
 
       this.util.setFITSKeyword(imgWin, "AutoIntegrateStarless", "true", "Starless image created by AutoIntegrate");
 
@@ -6256,6 +6572,13 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
             if (save_stars) {
                   let new_id = this.flowchartNewImage(imgWin, imgWin.mainView.id + "_stars");
                   let new_win = this.util.findWindow(new_id);
+                  if (starnet2_linear_stars) {
+                        let stars_node = this.flowchart.flowchartOperation("PixelMath:linear stars");
+                        this.engine_end_process(stars_node, new_win, "PixelMath:linear stars", false);
+                  } else if (use_unscreen && !this.par.use_starxterminator.val && !this.par.use_starnet2.val) {
+                        let stars_node = this.flowchart.flowchartOperation("PixelMath:unscreen stars");
+                        this.engine_end_process(stars_node, new_win, "PixelMath:unscreen stars", false);
+                  }
                   this.util.setFITSKeyword(new_win, "AutoIntegrateStars", "true", "Stars image created by AutoIntegrate");
                   return new_win;
             } else {
@@ -6274,10 +6597,23 @@ removeStars(imgWin, linear_data, save_stars, save_array, stars_image_name, use_u
                   console.writeln("removeStars use unscreen to get star image");
                   var id = this.runPixelMathSingleMappingEx(
                               imgWin.mainView.id,
-                              "combine stars+starless",
+                              "unscreen stars",
                               "~((~" + originalwin_copy.mainView.id + ")/(~" + imgWin.mainView.id + "))",
                               true);
                   var star_win = this.util.findWindow(id);
+                  console.writeln("removeStars, rename " + id + " to " + stars_image_name);
+                  this.util.windowRename(id, stars_image_name);
+                  this.util.closeOneWindow(originalwin_copy);
+            } else if (starnet2_linear_stars) {
+                  console.writeln("removeStars get linear star image as original - starless");
+                  var id = this.runPixelMathSingleMappingEx(
+                              imgWin.mainView.id,
+                              "linear stars",
+                              originalwin_copy.mainView.id + " - " + imgWin.mainView.id,
+                              true);
+                  var star_win = this.util.findWindow(id);
+                  // Keywords are copied from the starless image
+                  star_win.keywords = this.util.filterKeywords(star_win, "AutoIntegrateStarless");
                   console.writeln("removeStars, rename " + id + " to " + stars_image_name);
                   this.util.windowRename(id, stars_image_name);
                   this.util.closeOneWindow(originalwin_copy);
@@ -6675,12 +7011,21 @@ customMapping(RGBmapping, filtered_lights)
 
             if (this.par.debug.val) console.writeln('customMapping: flowchartParentBegin("Channels")');
             this.flowchart.flowchartParentBegin("Channels");
+            if (this.luminance_id != null 
+                && images.indexOf(this.luminance_id) == -1
+                && (this.par.GC_before_channel_combination.val || this.par.remove_stars_channel.val))
+            {
+                  // Luminance image is not used in mapping so it is not processed in the loop below
+                  this.flowchart.flowchartChildBegin("L");
+                  this.processChannelImage(this.luminance_id, true);
+                  this.flowchart.flowchartChildEnd("L");
+            }
             for (var i = 0; i < images.length; i++) {
                   if (this.par.debug.val) console.writeln('customMapping: flowchartChildBegin(findChannelFromName(images[i]))');
                   this.flowchart.flowchartChildBegin(this.findChannelFromName(images[i]));
 
                   this.cropImageIf(images[i]);
-                  this.processChannelImage(images[i], false);
+                  this.processChannelImage(images[i], images[i] == this.luminance_id);
                   
                   if (this.par.debug.val) console.writeln('customMapping: flowchartChildEnd(findChannelFromName(images[i]))');
                   this.flowchart.flowchartChildEnd(this.findChannelFromName(images[i]));
@@ -6794,11 +7139,14 @@ customMapping(RGBmapping, filtered_lights)
                                      */
                                     this.runBlurXTerminator(ImageWindow.windowById(images[i]), false);
                                     bxt_run = true;
-                               } else if (this.par.use_graxpert_deconvolution.val) {
-                                    this.runGraXpertDeconvolution(ImageWindow.windowById(images[i]));
                               }
                         }
                         this.runHistogramTransform(this.util.findWindow(images[i]), false, this.findChannelFromName(images[i]));
+                        if (images[i] == this.luminance_id) {
+                              // Luminance image is used in mapping so it is now stretched. Otherwise
+                              // luminance image is still linear and it is stretched in processLimage.
+                              RGBmapping.luminance_stretched = true;
+                        }
                         this.flowchart.flowchartChildEnd(this.findChannelFromName(images[i]));
                   }
                   this.flowchart.flowchartParentEnd("Stretch channels");
@@ -7055,9 +7403,9 @@ append_image_for_integrate(images, new_image, ssweight)
       images[len][1] = new_image;
 }
 
-/* After SubframeSelector run StarAlignment on *.xisf files.
+/* After ImageAnalysis run StarAlignment on *.xisf files.
    The output will be *_r.xisf files.
-   old: After SubframeSelector run StarAlignment on *_a.xisf files.
+   old: After ImageAnalysis run StarAlignment on *_a.xisf files.
    old: The output will be *_a_r.xisf files.
 */
 runStarAlignment(imagetable, refImage)
@@ -7134,7 +7482,7 @@ runCometAlignment(filenames, filename_postfix)
 
       /* Sort the list by date. 
        */
-      file_info_list.sort(function(a, b) {
+      file_info_list.sort((a, b) => {
             if (a.date_obs < b.date_obs) {
                   return -1;
             } else if (a.date_obs > b.date_obs) {
@@ -7203,7 +7551,7 @@ runCometAlignment(filenames, filename_postfix)
                   x,                                                                            // 4 x
                   y,                                                                            // 5 y
                   false,                                                                        // 6 fixed
-                  this.par.use_drizzle.val ? file_info_list[i].name.replace(".xisf", ".xdrz") : ""   // 7 drizzlePath
+                  this.par.use_drizzle.val ? File.changeExtension(file_info_list[i].name, ".xdrz") : ""   // 7 drizzlePath
             ];
       }
       targetFrames[0][6] = true;
@@ -7306,7 +7654,7 @@ getLocalNormalizationScale(filename, defscale)
       return scale;
 }
 
-runLocalNormalization(imagetable, refImage, filter)
+runLocalNormalization(imagetable, refImage, filter, ssweights)
 {
       if (imagetable.length == 0) {
             // No new files are needed
@@ -7315,7 +7663,7 @@ runLocalNormalization(imagetable, refImage, filter)
       }
 
       this.util.addProcessingStepAndStatusInfo("Local normalization, filter " + filter + ", reference image " + refImage);
-      var node = this.flowchart.flowchartOperation("LocalNormalization");
+      var node = this.flowchart.flowchartOperation("LocalNormalization", !this.par.local_normalization.val);
 
       if (this.global.get_flowchart_data) {
             console.writeln("runLocalNormalization, flowchart run");
@@ -7348,7 +7696,7 @@ runLocalNormalization(imagetable, refImage, filter)
             if (this.par.start_from_imageintegration.val) {
                   // If we are starting from image integration then we
                   // use existing .xnml files.
-                  var xnml_file = imagetable[i][1].replace(".xisf", ".xnml");
+                  var xnml_file = this.getLocalNormalizationFile(imagetable[i][1]);
                   if (File.exists(xnml_file)) {
                         console.writeln("runLocalNormalization, use existing " + xnml_file);
                         continue;
@@ -7371,9 +7719,25 @@ runLocalNormalization(imagetable, refImage, filter)
             return true;
       }
 
+      if (this.par.localnormalization_integrated_reference.val) {
+            refImage = this.createLocalNormalizationReference(unique_files, refImage, filter, ssweights);
+      }
+
+      var P = this.newLocalNormalization(refImage, targets, this.global.outputRootDir + this.global.AutoOutputDir);
+
+      P.executeGlobal();
+
+      this.printAndSaveProcessValues(P);
+      this.engine_end_process(node);
+      return true;
+}
+
+// targets is [ enabled, image ]
+newLocalNormalization(refImage, targets, outputDirectory)
+{
       var P = new LocalNormalization;
       if (this.par.use_localnormalization_multiscale.val) {
-            console.writeln("runLocalNormalization, use multiscale analysis");
+            console.writeln("newLocalNormalization, use multiscale analysis");
             P.scaleEvaluationMethod = LocalNormalization.ScaleEvaluationMethod_MultiscaleAnalysis;
       } else {
             // use default: P.scaleEvaluationMethod = LocalNormalization.ScaleEvaluationMethod_PSFSignal;
@@ -7387,14 +7751,113 @@ runLocalNormalization(imagetable, refImage, filter)
             P.referenceIsView = false;
       }
       P.targetItems = targets;            // [ enabled, image ]
-      P.outputDirectory = this.global.outputRootDir + this.global.AutoOutputDir;
+      P.outputDirectory = outputDirectory;
       P.overwriteExistingFiles = true;
+      return P;
+}
 
-      P.executeGlobal();
+// Select files that are integrated for a local normalization reference image. Like in
+// WBPP the best third of the files is used, at least 3 and at most 20 files. The best
+// or user selected image is always the first one.
+selectLocalNormalizationReferenceFiles(files, best_image, ssweights)
+{
+      var weight = (name) => (ssweights && ssweights[name] > 0 ? ssweights[name] : 0);
+      var count = Math.max(3, Math.min(20, Math.floor(files.length / 3)));
+      var others = files.filter((name) => name != best_image);
+      others.sort((a, b) => weight(b) - weight(a));
+      return [ best_image ].concat(others).slice(0, count);
+}
 
-      this.printAndSaveProcessValues(P);
-      this.engine_end_process(node);
-      return true;
+// Create a reference image for local normalization by integrating the best images. Done in the
+// same way as in WBPP: the best images are normalized to the best image and integrated.
+// It has the average gradient of the images, which can be bigger than in the best image.
+// Returns the file name of the reference image, or best_image if integration is not possible.
+createLocalNormalizationReference(files, best_image, filter, ssweights)
+{
+      if (files.length < 3 || files.indexOf(best_image) < 0) {
+            this.util.addProcessingStep("Local normalization reference for filter " + filter + " is a single image " + best_image);
+            return best_image;
+      }
+      var ref_files = this.selectLocalNormalizationReferenceFiles(files, best_image, ssweights);
+      console.noteln("Create local normalization reference for filter " + filter + " from " + ref_files.length + " images");
+      for (var i = 0; i < ref_files.length; i++) {
+            console.writeln("  " + ref_files[i] + ", ssweight=" + (ssweights ? ssweights[ref_files[i]] : null));
+      }
+
+      // Normalization files have the same names as the final ones so they need a separate directory
+      var ref_dir = this.util.ensurePathEndSlash(this.global.outputRootDir + this.global.AutoOutputDir) + "LN_reference";
+      var ref_name = ref_dir + "/" + this.ppar.win_prefix + "LN_reference_" + filter + ".xisf";
+      var xnml_files = ref_files.map((name) => this.generateNewFileName(name, ref_dir, "", ".xnml"));
+      var remove_xnml_files = () => xnml_files.forEach((name) => { if (File.exists(name)) { File.remove(name); } });
+      var integration_id = null;
+      var err_txt = null;
+
+      try {
+            this.util.ensureDir(ref_dir);
+            remove_xnml_files();
+
+            var LN = this.newLocalNormalization(best_image, ref_files.map((name) => [ true, name ]), ref_dir);
+            LN.executeGlobal();
+
+            if (!xnml_files.every((name) => File.exists(name))) {
+                  err_txt = "could not normalize all images";
+            } else {
+                  var P = new ImageIntegration;
+                  P.images = ref_files.map((name, i) => [ true, name, "", xnml_files[i] ]); // [ enabled, path, drizzlePath, localNormalizationDataPath ]
+                  P.combination = ImageIntegration.Average;
+                  P.weightMode = ImageIntegration.PSFSignalWeight;
+                  this.setImageIntegrationWeightOvershoot(P);
+                  P.minWeight = 0;
+                  P.normalization = ImageIntegration.AdditiveWithScaling;
+                  // Automatic rejection by the number of images like in WBPP, the user option is for all images
+                  P.rejection = this.getAutoRejection(ref_files.length, false).algorithm;
+                  P.rejectionNormalization = ImageIntegration.LocalRejectionNormalization;
+                  P.rangeClipLow = true;
+                  P.rangeLow = 0;
+                  P.generateRejectionMaps = false;
+                  P.generateDrizzleData = false;
+                  P.subtractPedestals = false;        // Pedestal is already subtracted in local normalization files
+                  this.setImageIntegrationMemorySizes(P);
+
+                  if (!P.executeGlobal()) {
+                        err_txt = "ImageIntegration failed";
+                  } else {
+                        integration_id = P.integrationImageId;
+                        this.util.closeOneWindowById(P.highRejectionMapImageId);
+                        this.util.closeOneWindowById(P.lowRejectionMapImageId);
+                        this.util.closeOneWindowById(P.slopeMapImageId);
+                        this.printAndSaveProcessValues(P, "LN_reference_" + filter);
+                        if (!ImageWindow.windowById(integration_id).saveAs(ref_name, false, false, false, false)) {
+                              err_txt = "could not save " + ref_name;
+                        }
+                  }
+            }
+      } catch (e) {
+            err_txt = e.toString();
+      }
+      if (integration_id != null) {
+            this.util.closeOneWindowById(integration_id);
+      }
+      remove_xnml_files();
+      this.checkCancel();
+
+      if (err_txt != null) {
+            this.util.addWarningStatus("Integrated reference for local normalization was not created for filter " + filter + ", using a single image as a reference: " + err_txt);
+            return best_image;
+      }
+      this.util.addProcessingStep("Local normalization reference for filter " + filter + " is integrated from " + ref_files.length + " best images");
+      return ref_name;
+}
+
+// Get local normalization data file for an image. It is next to the image, or in the
+// output directory where LocalNormalization writes it.
+getLocalNormalizationFile(imagePath)
+{
+      var xnml_file = File.changeExtension(imagePath, ".xnml");
+      if (File.exists(xnml_file)) {
+            return xnml_file;
+      }
+      return this.generateNewFileName(imagePath, this.global.outputRootDir + this.global.AutoOutputDir, "", ".xnml");
 }
 
 linearFitImage(refViewId, targetId, add_to_flowchart = false)
@@ -7435,10 +7898,11 @@ linearFitImage(refViewId, targetId, add_to_flowchart = false)
       this.engine_end_process(node, targetWin, "LinearFit", false);
 }
 
-runDrizzleIntegration(integrationImageId, images, name, local_normalization, drizzle_extension)
+// Drizzle files are images with file extension changed to .xdrz.
+runDrizzleIntegration(integrationImageId, images, name, local_normalization)
 {
       this.util.addProcessingStepAndStatusInfo("Run DrizzleIntegration");
-      var node = this.flowchart.flowchartOperation("DrizzleIntegration");
+      var node = this.flowchart.flowchartOperation("DrizzleIntegration", this.par.use_drizzle.auto_selected);
 
       if (this.global.get_flowchart_data) {
             return this.flowchartNewIntegrationImage(images[0][1], this.ppar.win_prefix + "Integration_" + name);
@@ -7448,9 +7912,9 @@ runDrizzleIntegration(integrationImageId, images, name, local_normalization, dri
       for (var i = 0; i < images.length; i++) {
             drizzleImages[i] = [];
             drizzleImages[i][0] = images[i][0];                                 // enabled
-            drizzleImages[i][1] = images[i][1].replace(".xisf", drizzle_extension);       // drizzlePath
+            drizzleImages[i][1] = File.changeExtension(images[i][1], ".xdrz");      // drizzlePath
             if (local_normalization) {
-                  drizzleImages[i][2] = images[i][1].replace(".xisf", ".xnml"); // localNormalizationDataPath
+                  drizzleImages[i][2] = this.getLocalNormalizationFile(images[i][1]); // localNormalizationDataPath
             } else {
                   drizzleImages[i][2] = "";                                     // localNormalizationDataPath
             }
@@ -7504,7 +7968,46 @@ runDrizzleIntegration(integrationImageId, images, name, local_normalization, dri
       return new_name;
 }
 
-getRejectionAlgorithm(numimages)
+// Protection against abnormally high weights, like in WBPP: Per image method,
+// used only with weights computed from image metadata, not with SSWEIGHT keyword.
+// Call after P.weightMode is set.
+setImageIntegrationWeightOvershoot(P)
+{
+      if (ImageIntegration.WeightOvershoot_PerImage === undefined) {
+            // Older ImageIntegration, no Per image method
+            return;
+      }
+      var protectedWeightModes = [
+            ImageIntegration.PSFSignalWeight,
+            ImageIntegration.PSFSNR,
+            ImageIntegration.PSFScaleSNR,
+            ImageIntegration.SNREstimate
+      ];
+      P.weightOvershootProtection = this.par.imageintegration_weight_overshoot.val && protectedWeightModes.indexOf(P.weightMode) >= 0;
+      if (P.weightOvershootProtection) {
+            P.weightOvershootMethod = ImageIntegration.WeightOvershoot_PerImage;
+            P.weightOvershootThreshold = 0.1;
+            P.weightOvershootRemove = this.par.imageintegration_weight_overshoot_reject.val;
+            this.util.addProcessingStep("Using ImageIntegration weight overshoot protection" +
+                                        (P.weightOvershootRemove ? ", reject abnormally weighted images" : ""));
+      }
+}
+
+// Automatic rejection algorithm by the number of images, the same rules as in WBPP. For
+// bias and dark images Winsorised sigma is used also for large sets. Linear fit is not used
+// because the number of rejected good pixels depends a lot on the number of images.
+getAutoRejection(numimages, is_bias_or_dark)
+{
+      if (numimages <= 6) {
+            return { algorithm: ImageIntegration.PercentileClip, name: "Percentile" };
+      } else if (numimages <= 14 || is_bias_or_dark || ImageIntegration.Rejection_ESD === undefined) {
+            return { algorithm: ImageIntegration.WinsorizedSigmaClip, name: "Winsorised sigma" };
+      } else {
+            return { algorithm: ImageIntegration.Rejection_ESD, name: "ESD" };
+      }
+}
+
+getRejectionAlgorithm(numimages, is_bias_or_dark = false)
 {
       if (this.par.use_clipping.val == 'None') {
             this.util.addProcessingStep("Using no rejection");
@@ -7528,22 +8031,9 @@ getRejectionAlgorithm(numimages)
             this.util.addProcessingStep("Using ESD clip for rejection");
             return ImageIntegration.Rejection_ESD;
       } else if (this.par.use_clipping.val == 'Auto2') {
-            /* In theory these should be good choices but sometime give much more uneven
-             * highlights than Sigma.
-             */
-            if (numimages < 8) {
-                  this.util.addProcessingStep("Auto2 using Percentile clip for rejection");
-                  return ImageIntegration.PercentileClip;
-            } else if (numimages < 20) {
-                  this.util.addProcessingStep("Auto2 using Sigma clip for rejection");
-                  return ImageIntegration.SigmaClip;
-            } else if (numimages < 25 || ImageIntegration.Rejection_ESD === undefined) {
-                  this.util.addProcessingStep("Auto2 using Linear fit clip for rejection");
-                  return ImageIntegration.LinearFit;
-            } else {
-                  this.util.addProcessingStep("Auto2 using ESD clip for rejection");
-                  return ImageIntegration.Rejection_ESD;
-            }
+            var auto_rejection = this.getAutoRejection(numimages, is_bias_or_dark);
+            this.util.addProcessingStep("Auto2 using " + auto_rejection.name + " clip for rejection");
+            return auto_rejection.algorithm;
       } else {
             /* this.par.use_clipping.val == 'Auto1' */
             if (numimages < 8) {
@@ -7736,13 +8226,36 @@ runFastIntegration(integration_images, name, refImage)
       return new_name;
 }
 
+// Get drizzle files written by FastIntegration. They are in the output directory with
+// postfix _r. Images that FastIntegration could not align have no drizzle file.
+getFastIntegrationDrizzleImages(integration_images, name)
+{
+      if (this.global.get_flowchart_data) {
+            return integration_images;
+      }
+      var drizzle_images = [];
+      for (var i = 0; i < integration_images.length; i++) {
+            var xdrz_file = this.generateNewFileName(integration_images[i][1], this.global.outputRootDir + this.global.AutoOutputDir, "_r", ".xdrz");
+            if (File.exists(xdrz_file)) {
+                  drizzle_images[drizzle_images.length] = [ true, xdrz_file ];
+            } else {
+                  this.util.addWarningStatus("DrizzleIntegration skipping image " + integration_images[i][1] + ", no drizzle file " + xdrz_file);
+            }
+      }
+      if (drizzle_images.length == 0) {
+            this.util.throwFatalError("DrizzleIntegration failed, no drizzle files from FastIntegration for " + name);
+      }
+      return drizzle_images;
+}
+
 runFastIntegrationEx(integration_images, name, refImage)
 {
       var id = this.runFastIntegration(integration_images, name, refImage)
       if (this.par.use_drizzle.val && name != 'LDD') {
             this.guiUpdatePreviewId(id);
             id = this.util.windowRename(id, id + "_tmp");
-            var new_id = this.runDrizzleIntegration(id, integration_images, name, false, "_r.xdrz");
+            var drizzle_images = this.getFastIntegrationDrizzleImages(integration_images, name);
+            var new_id = this.runDrizzleIntegration(id, drizzle_images, name, false);
             this.util.closeOneWindowById(id);
             id = new_id;
       }
@@ -7800,10 +8313,22 @@ runBasicIntegration(images, name, local_normalization)
             case 'Maximum':
                   P.combination = ImageIntegration.Maximum;
                   break;
+            case 'Biweight location':
+                  if (ImageIntegration.BiweightLocation !== undefined) {
+                        // Biweight location parameters use ImageIntegration defaults
+                        P.combination = ImageIntegration.BiweightLocation;
+                        P.generateBiweightRejectionMaps = false;
+                  } else {
+                        console.warningln("Biweight location combination needs ImageIntegration 1.8.0 or newer, using Average");
+                        P.combination = ImageIntegration.Average;
+                  }
+                  break;
             default:
                   P.combination = ImageIntegration.Average;
                   break;
       }
+
+      this.setImageIntegrationWeightOvershoot(P);
 
       P.minWeight = this.par.ssweight_limit.val;     /* Default: 0.005, we use the value from the script parameter */
       if (local_normalization) {
@@ -7980,7 +8505,7 @@ runImageIntegrationEx(images, name, local_normalization)
       if (this.par.use_drizzle.val && name != 'LDD') {
             this.guiUpdatePreviewId(integrationImageId);
             integrationImageId = this.util.windowRename(integrationImageId, integrationImageId + "_tmp");
-            var new_id = this.runDrizzleIntegration(integrationImageId, images, name, local_normalization, ".xdrz");
+            var new_id = this.runDrizzleIntegration(integrationImageId, images, name, local_normalization);
             console.writeln("runImageIntegrationEx completed, new name " + new_id);
             this.util.closeOneWindowById(integrationImageId);
             return new_id;
@@ -8005,21 +8530,22 @@ checkFilesExist(imagearray)
       return succp;
 }
 
-// Find the image whose background (SubframeSelector measurementMedian) is closest
+// Find the image whose background (ImageAnalysis measurementMedian) is closest
 // to the median background of the set. This minimizes average normalization
 // corrections in LocalNormalization. Falls back to best_image if measurements
-// are not available (SubframeSelector was not run).
+// are not available (ImageAnalysis was not run).
 findLocalNormalizationReference(images, best_image)
 {
-      var indexPath = 3;
-      var indexMedian = 10;
+      var col = this.measurementColumns();
+      var indexPath = col.path;
+      var indexMedian = col.median;
 
       if (this.global.saved_measurements == null || this.global.saved_measurements.length == 0) {
             console.writeln("findLocalNormalizationReference, no saved measurements, using best_image");
             return best_image;
       }
 
-      // Match each image to its SubframeSelector median value by base filename
+      // Match each image to its ImageAnalysis median value by base filename
       var medians = [];
       for (var i = 0; i < images.length; i++) {
             var imgName = File.extractName(images[i][1]);
@@ -8047,7 +8573,7 @@ findLocalNormalizationReference(images, best_image)
       return refImage;
 }
 
-runImageIntegrationNormalized(images, best_image, name)
+runImageIntegrationNormalized(images, best_image, name, ssweights)
 {
       this.util.addProcessingStepAndStatusInfo("ImageIntegration with LocalNormalization");
 
@@ -8057,7 +8583,7 @@ runImageIntegrationNormalized(images, best_image, name)
       } else {
             var localnorm_ref = best_image;
       }
-      var localnorm_result = this.runLocalNormalization(images, localnorm_ref, name);
+      var localnorm_result = this.runLocalNormalization(images, localnorm_ref, name, ssweights);
 
       console.writeln("Using local normalized data in image integration, " + images.length + " files");
       
@@ -8069,13 +8595,13 @@ runImageIntegrationNormalized(images, best_image, name)
             oneimage[1] = images[i][1];                           // path
             imagearray[imagearray.length] = oneimage[1];
             if (this.par.use_drizzle.val) {
-                  oneimage[2] = images[i][1].replace(".xisf", ".xdrz"); // drizzlePath
+                  oneimage[2] = File.changeExtension(images[i][1], ".xdrz"); // drizzlePath
                   imagearray[imagearray.length] = oneimage[2];
             } else {
                   oneimage[2] = "";                                     // drizzlePath
             }
             if (localnorm_result) {
-                  oneimage[3] = images[i][1].replace(".xisf", ".xnml");    // localNormalizationDataPath
+                  oneimage[3] = this.getLocalNormalizationFile(images[i][1]);    // localNormalizationDataPath
                   imagearray[imagearray.length] = oneimage[3];
             } else {
                   oneimage[3] = null;
@@ -8085,6 +8611,9 @@ runImageIntegrationNormalized(images, best_image, name)
             } else {
                   this.util.addWarningStatus("ImageIntegration with LocalNormalization skipping image " + imagearray[0]);
             }
+      }
+      if (norm_images.length == 0) {
+            this.util.throwFatalError("ImageIntegration with LocalNormalization failed for " + name + ", drizzle or local normalization files are missing for all images");
       }
       console.writeln("runImageIntegrationNormalized, " + norm_images[0][1] + ", " + norm_images[0][3]);
 
@@ -8113,7 +8642,8 @@ runImageIntegration(channel_images, name, save_to_file, flowchartname)
             var master_image = this.isMasterImageFile(images[0][1]);
             var node = this.flowchart.flowchartOperation(master_image ? "ImageIntegration:master" : "ImageIntegration:skipped");
             if (this.global.get_flowchart_data) {
-                  var image_id = this.flowchartNewIntegrationImage(images[0][1], this.ppar.win_prefix + "Integration_" + name);
+                  // Single image is used as is, so it keeps its astrometric solution
+                  var image_id = this.flowchartNewIntegrationImage(images[0][1], this.ppar.win_prefix + "Integration_" + name, true);
             } else {
                   var image_id = this.useSingleImageAsIntegration(images[0][1], name);
                   this.engine_end_process(node, null, null, false);
@@ -8126,7 +8656,7 @@ runImageIntegration(channel_images, name, save_to_file, flowchartname)
                         drizzleImages[i] = [];
                         drizzleImages[i][0] = images[i][0];      // enabled
                         drizzleImages[i][1] = images[i][1];      // path
-                        drizzleImages[i][2] = images[i][1].replace(".xisf", ".xdrz"); // drizzlePath
+                        drizzleImages[i][2] = File.changeExtension(images[i][1], ".xdrz"); // drizzlePath
                         drizzleImages[i][3] = null;                                   // localNormalizationDataPath
                   }
                   var integration_images = drizzleImages;
@@ -8148,7 +8678,7 @@ runImageIntegration(channel_images, name, save_to_file, flowchartname)
             }
 
       } else {
-            var image_id = this.runImageIntegrationNormalized(images, channel_images.best_image, name);
+            var image_id = this.runImageIntegrationNormalized(images, channel_images.best_image, name, channel_images.ssweights);
       }
       if (save_to_file) {
             this.save_id_list.push([image_id, image_id]);
@@ -8169,6 +8699,16 @@ runImageIntegration(channel_images, name, save_to_file, flowchartname)
       return image_id;
 }
 
+// Get total exposure time from exposure times of each channel. If channels are extracted from
+// color files then all channels have the same exposures and they are counted only once.
+getTotalExptime(channel_exptimes)
+{
+      if (this.channels_extracted) {
+            return Math.max(0, ...channel_exptimes);
+      }
+      return channel_exptimes.reduce((sum, exptime) => sum + exptime, 0);
+}
+
 // Calculate exptime and numimages from keywords in integrated images
 setIntegrationInfoKeywords(imageId)
 {
@@ -8177,7 +8717,7 @@ setIntegrationInfoKeywords(imageId)
             console.criticalln("Error, could not find image window for " + imageId);
             return;
       }
-      var exptime = 0;
+      var channel_exptimes = [];
       var numImages = 0;
       var image_ids = [ this.L_id, this.R_id, this.G_id, this.B_id, this.H_id, this.S_id, this.O_id, this.RGB_color_id ];
 
@@ -8198,7 +8738,7 @@ setIntegrationInfoKeywords(imageId)
                   }
                   continue;
             }
-            exptime += parseInt(exp);
+            channel_exptimes.push(parseInt(exp));
             var num = this.util.getKeywordValue(win, "AutoIntegrateNumImages");
             if (num == null) {
                   if (!this.global.get_flowchart_data) {
@@ -8209,7 +8749,7 @@ setIntegrationInfoKeywords(imageId)
             numImages += parseInt(num);
       }
       this.util.setFITSKeywords(targetWin, [
-            { name: "AutoIntegrateExposure", value: exptime.toString(), comment: "Exposure time in seconds" },
+            { name: "AutoIntegrateExposure", value: this.getTotalExptime(channel_exptimes).toString(), comment: "Exposure time in seconds" },
             { name: "AutoIntegrateNumImages", value: numImages.toString(), comment: "Number of images used for integration" } ]);
 }
 
@@ -8388,7 +8928,7 @@ runImageIntegrationForCrop(images)
 }
 
 /* Do not run gradient correction so just make copy of the source window as
- * is done by AutomaticBackgroundExtractor or GraXpert.
+ * is done by AutomaticBackgroundExtractor.
  */
 noGradientCorrectionCopyWin(win)
 {
@@ -8402,222 +8942,6 @@ noGradientCorrectionCopyWin(win)
       this.util.addScriptWindow(noGC_id);
       this.util.copyWindow(win, noGC_id);
       return noGC_id;
-}
-
-// Run GraXpert deconvolution
-runGraXpertDeconvolution(win)
-{
-      var node = this.flowchart.flowchartOperation("GraXpert deconvolution");
-      if (this.global.get_flowchart_data) {
-            return;
-      }
-
-      if (this.par.graxpert_median_psf.val || this.par.graxpert_deconvolution_stellar_psf.val > 0) {
-            console.writeln("GraXpert deconvolution stars");
-            this.runGraXpertExternal(win, this.GraXpertCmd.deconvolution_stars);
-      }
-      if (this.par.graxpert_median_psf.val || this.par.graxpert_deconvolution_nonstellar_psf.val > 0) {
-            console.writeln("GraXpert deconvolution object");
-            this.runGraXpertExternal(win, this.GraXpertCmd.deconvolution_object);
-      }
-      this.engine_end_process(node, win, "GraXpert deconvolution");
-}
-
-
-// Run GraXpert as an external process.
-// With option this.GraXpertCmd.background we return a new image.
-// Other options update the input image directly.
-// With option this.GraXpertCmd.denoise we do flowchart operations here.
-runGraXpertExternal(win, cmd)
-{
-      switch (cmd) {
-            case this.GraXpertCmd.background:
-            case this.GraXpertCmd.deconvolution_stars:
-            case this.GraXpertCmd.deconvolution_object:
-                  // Flowchart is handled in upper levels
-                  var node = null;
-                  break;
-            case this.GraXpertCmd.denoise:
-                  var node = this.flowchart.flowchartOperation("GraXpert denoise");
-                  break;
-            default:
-                  this.util.throwFatalError("Unknown GraXpert command " + cmd);
-      }
-
-      if (this.par.graxpert_path.val == "") {
-            this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-            this.util.throwFatalError("GraXpert path is empty, please add path to GraXpert binary in Gradient correction section");
-      }
-      if (!File.exists(this.par.graxpert_path.val)) {
-            console.noteln("GraXpert path does not exist: " + this.par.graxpert_path.val);
-      }
-
-      var copy_win = this.util.copyWindowEx(win, "AutoIntegrateTemp", true);
-
-      var image_id_name = "AutoIntegrateImageId";
-      var image_id = Date.now().toString();
-
-      this.util.setFITSKeyword(copy_win, image_id_name, image_id, "Image processing id.");
-
-      var fname = File.systemTempDirectory + "/AutoIntegrateTemp.xisf";
-      console.writeln("GraXpert input file " + fname);
-      if (!copy_win.saveAs(fname, false, false, false, false)) {
-            this.util.closeOneWindowById(copy_win.mainView.id);
-            this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-            this.util.throwFatalError("Failed to save image for GraXpert: " + fname);
-      }
-
-      this.util.closeOneWindowById(copy_win.mainView.id);
-
-      if (cmd == this.GraXpertCmd.deconvolution_stars || cmd == this.GraXpertCmd.deconvolution_object) {
-            if (this.par.graxpert_median_psf.val) {
-                  var psf = this.medianFWHM;
-                  if (psf == null) {
-                        // Get psf from image header
-                        psf = this.util.getKeywordValue(win, "AutoIntegrateMEDFWHM");
-                        if (psf != null) {
-                              // Convert to number
-                              psf = parseFloat(psf);
-                        }
-                  }
-                  if (psf == null) {
-                        this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
-                        this.util.throwFatalError("Cannot run GraXpert deconvolution, AutoIntegrateMEDFWHM is not calculated. Maybe subframe selector was not run, or not using XISF/FITS image with proper header values.");
-                  }
-                  console.writeln("Using PSF " + psf + " from AutoIntegrateMEDFWHM value");
-            } else if (cmd == this.GraXpertCmd.deconvolution_stars) {
-                  var psf = this.par.graxpert_deconvolution_stellar_psf.val;
-            } else {
-                  var psf = this.par.graxpert_deconvolution_nonstellar_psf.val;
-            }
-      } 
-
-      switch (cmd) {
-            case this.GraXpertCmd.background:
-                  var command = '"' + this.par.graxpert_path.val + '"' + " -cli -cmd background-extraction " + '"' + fname + '"' + 
-                                " -correction " + this.par.graxpert_correction.val + " -smoothing " + this.par.graxpert_smoothing.val;
-                  break;
-            case this.GraXpertCmd.denoise:
-                  var command = '"' + this.par.graxpert_path.val + '"' + " -cli -cmd denoising -strength " + this.par.graxpert_denoise_strength.val + 
-                                " -batch_size " + this.par.graxpert_denoise_batch_size.val + ' "' + fname + '"';
-                  break;
-            case this.GraXpertCmd.deconvolution_stars:
-                  var command = '"' + this.par.graxpert_path.val + '"' + " -cli -cmd deconv-stellar -strength " + this.par.graxpert_deconvolution_stellar_strength.val + 
-                                " -psfsize " + psf + ' "' + fname + '"';
-                  break;
-            case this.GraXpertCmd.deconvolution_object:
-                  var command = '"' + this.par.graxpert_path.val + '"' + " -cli -cmd deconv-obj -strength " + this.par.graxpert_deconvolution_nonstellar_strength.val + 
-                                 " -psfsize " + psf + ' "' + fname + '"';
-                  break;
-            default:
-                  this.util.throwFatalError("Unknown GraXpert command " + cmd);
-      }
-
-      console.writeln("GraXpert command " + command);
-
-      var P = new ExternalProcess();
-      console.writeln("GraXpert processing...");
-      P.start(command);
-      while (P.isStarting) {
-            CoreApplication.processEvents();
-      }
-      while (P.isRunning) {
-            CoreApplication.processEvents();
-      }
-      console.writeln("GraXpert finished");
-
-      var graxpert_fname = fname.replace(".xisf", "_GraXpert.xisf");
-      console.writeln("GraXpert output file " + graxpert_fname);
-
-      var imgWin = this.util.openImageWindowFromFile(graxpert_fname, true);
-
-      if (imgWin != null) {
-            imgWin.show();
-            var processed_image_id = this.util.getKeywordValue(imgWin, image_id_name);
-      }
-      if (imgWin == null || processed_image_id != image_id) {
-            if (imgWin != null) {
-                  this.util.closeOneWindowById(imgWin.mainView.id);
-            }
-            console.criticalln("GraXpert failed to run, possible reasons could be");
-            console.criticalln("- GraXpert path is incorrect.");
-            console.criticalln("- GraXpert version is not compatible with selected options.");
-            console.criticalln("- GraXpert AI model is not loaded. To load the AI model, run GraXpert manually once and close it. AutoIntegrate uses the default model.");
-            this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-            if (imgWin == null) {
-                  this.util.throwFatalError("GraXpert did not run, failed to open processed image: " + graxpert_fname);
-            } else {
-                  this.util.throwFatalError("GraXpert did not run, processed image id mismatch: " + processed_image_id + " != " + image_id);
-            }
-      }
-
-      if (cmd == this.GraXpertCmd.background) {
-            console.writeln("GraXpert output window " + imgWin.mainView.id);
-            imgWin.copyAstrometricSolution(win);
-      } else {
-            win.mainView.beginProcess(UndoFlag.NoSwapFile);
-            win.mainView.image.assign(imgWin.mainView.image);
-            win.mainView.endProcess();
-            imgWin.forceClose();
-            imgWin = win;
-      }
-      if (cmd == this.GraXpertCmd.denoise) {
-            this.engine_end_process(node, imgWin, "GraXpert denoise");
-      }
-
-      return imgWin;
-}
-
-// Run GraXpert on an image
-runGraXpert(win, replaceTarget, postfix, from_lights)
-{
-      if (from_lights) {
-            var node = null;
-      } else {
-            var node = this.flowchart.flowchartOperation("GraXpert");
-      }
-      if (replaceTarget) {
-            if (!this.global.get_flowchart_data || this.par.debug.val) {
-                  this.util.addProcessingStepAndStatusInfo("Run GraXpert on image " + win.mainView.id);
-            }
-            var GC_id = win.mainView.id;
-      } else {
-            var GC_id = this.util.ensure_win_prefix(this.util.replacePostfixOrAppend(win.mainView.id, ["_map", "_combined"], postfix));
-            if (!this.global.get_flowchart_data || this.par.debug.val) {
-                  this.util.addProcessingStepAndStatusInfo("Run GraXpert from image " + win.mainView.id + ", target image " + GC_id);
-            }
-      }
-      if (!this.global.get_flowchart_data) {
-            console.writeln("GraXpert using correction " + this.par.graxpert_correction.val + ' and smoothing ' + this.par.graxpert_smoothing.val);
-      }
-
-      if (this.global.get_flowchart_data) {
-            var imgWin = this.util.copyWindowEx(win, "AutoIntegrateTemp", true);
-      } else {
-            var imgWin = this.runGraXpertExternal(win, this.GraXpertCmd.background);
-      }
-
-      if (replaceTarget) {
-            if (!this.global.get_flowchart_data || this.par.debug.val) {
-                  console.writeln("GraXpert replace target " + GC_id);
-            }
-            this.util.closeOneWindowById(win.mainView.id);
-            var copyWin = this.util.copyWindowEx(imgWin, GC_id, true);
-      } else {
-            if (!this.global.get_flowchart_data || this.par.debug.val) {
-                  console.writeln("GraXpert create target " + GC_id);
-            }
-            var copyWin = this.util.copyWindowEx(imgWin, GC_id, true);
-      }
-      this.util.closeOneWindowById(imgWin.mainView.id);
-      copyWin.show();
-
-      if (!this.global.get_flowchart_data || this.par.debug.val) {
-            console.writeln("GraXpert output window " + copyWin.mainView.id);
-      }
-      this.engine_end_process(node, this.util.findWindow(GC_id), "GraXpert");
-
-      return GC_id;
 }
 
 runABEex(win, replaceTarget, postfix, skip_flowchart, degree = null, normalize = null, correction = null)
@@ -8797,7 +9121,107 @@ setSpectrophotometricFilterCurves(P, win)
       P.deviceQECurveName = qecurve.name;
 }
 
-runSpectrophotometricFluxCalibration(win)
+// Check if a color image is combined from mono filter files so that it is not dual narrowband
+// data. The SPCC filter set may be left to a dual narrowband filter from earlier processing.
+// Channels extracted from color/OSC files are still dual narrowband data if the red channel
+// has H-alpha and the green and blue channels have [O III].
+isCombinedFromMonoFilters(win)
+{
+      if (this.is_color_files) {
+            return false;
+      }
+      var narrowband = this.is_narrowband_files || this.util.getKeywordValue(win, "AutoIntegrateNarrowband") == "true";
+      if (!narrowband && !this.is_rgb_files) {
+            // File type is not known, for example when started from a color image
+            return false;
+      }
+      if (this.channels_extracted) {
+            var mapping = [ this.local_R_mapping, this.local_G_mapping, this.local_B_mapping ].map((m) => String(m).trim()).join(",");
+            return narrowband && mapping != "H,O,O";
+      }
+      return true;
+}
+
+// Check if MultiscaleGradientCorrection dual narrowband mode is used for a color image.
+// With Auto it is used when the SPCC filter set, or the Seestar LP filter with Auto
+// filter set, is a dual narrowband filter that passes the H-alpha and [O III] lines and
+// the image is not combined from mono filter files.
+useMGCDualNarrowband(win)
+{
+      var mode = this.par.mgc_dual_narrowband.val;
+      if (mode == 'Off') {
+            return false;
+      }
+      if (mode == 'Auto') {
+            var filterSet = this.spccFilters.resolveFilterSet(this.par.spcc_filter_set.val, false, this.getSeestarFilter(win));
+            if (!filterSet.dual_narrowband) {
+                  return false;
+            }
+            if (this.isCombinedFromMonoFilters(win)) {
+                  console.writeln("MultiscaleGradientCorrection dual narrowband, Auto not using filter set " + filterSet.name + " with mono filter files");
+                  return false;
+            }
+            console.writeln("MultiscaleGradientCorrection dual narrowband, Auto using filter set " + filterSet.name);
+      }
+      if ((new MultiscaleGradientCorrection).dualNarrowbandMode === undefined) {
+            this.util.addWarningStatus("MultiscaleGradientCorrection has no dual narrowband mode, update PixInsight to use it");
+            return false;
+      }
+      return true;
+}
+
+// MultiscaleGradientCorrection and SpectrophotometricFluxCalibration setup for the image.
+// Returns { dual_narrowband, narrowband, marsFilters, wavelengths } where marsFilters and
+// wavelengths have one value for mono images and three values for color images.
+// - Color images use R, G and B MARS filters, or with dual narrowband mode Ha, OIII and OIII.
+// - Color images mapped from narrowband channels, where each channel is a single emission
+//   line like in SHO or HOO, use the MARS filter and wavelength of each line.
+// - Mono narrowband channel images use the MARS filter and wavelength of their emission line,
+//   other mono images use the L MARS filter.
+getMGCSetup(win)
+{
+      var lines = { H: { marsFilter: "Ha", wavelength: 656.3 },
+                    O: { marsFilter: "OIII", wavelength: 500.7 },
+                    S: { marsFilter: "SII", wavelength: 671.6 } };
+      var narrowband_files = this.is_narrowband_files && !this.is_rgb_files && !this.is_color_files;
+      if (win.mainView.image.isColor) {
+            if (this.useMGCDualNarrowband(win)) {
+                  return { dual_narrowband: true, narrowband: true, marsFilters: [ "Ha", "OIII", "OIII" ], wavelengths: [ 656.3, 500.7, 500.7 ] };
+            }
+            if (narrowband_files) {
+                  var mappings = [ this.local_R_mapping, this.local_G_mapping, this.local_B_mapping ];
+                  var channel_lines = mappings.map((m) => (m == null ? null : lines[String(m).trim()]));
+                  if (channel_lines.every((l) => l != null)) {
+                        return { dual_narrowband: false, narrowband: true,
+                                 marsFilters: channel_lines.map((l) => l.marsFilter),
+                                 wavelengths: channel_lines.map((l) => l.wavelength) };
+                  }
+            }
+            return { dual_narrowband: false, narrowband: narrowband_files, marsFilters: [ "R", "G", "B" ], wavelengths: [ 656.3, 500.7, 500.7 ] };
+      }
+      var line = lines[this.findChannelFromNameIf(win.mainView.id)];
+      if (line) {
+            return { dual_narrowband: false, narrowband: true, marsFilters: [ line.marsFilter ], wavelengths: [ line.wavelength ] };
+      }
+      return { dual_narrowband: false, narrowband: narrowband_files, marsFilters: [ "L" ], wavelengths: [ 656.3 ] };
+}
+
+// Set MARS filters from setup to MultiscaleGradientCorrection.
+setMGCMARSFilters(P, mgcSetup)
+{
+      if (mgcSetup.marsFilters.length == 1) {
+            P.grayMARSFilter = mgcSetup.marsFilters[0];
+      } else {
+            P.grayMARSFilter = "L";
+            P.redMARSFilter = mgcSetup.marsFilters[0];
+            P.greenMARSFilter = mgcSetup.marsFilters[1];
+            P.blueMARSFilter = mgcSetup.marsFilters[2];
+      }
+      this.util.addProcessingStep("MultiscaleGradientCorrection MARS filter" + (mgcSetup.marsFilters.length == 1 ? " " : "s ") +
+                                  mgcSetup.marsFilters.join(", ") + (mgcSetup.dual_narrowband ? ", dual narrowband mode" : ""));
+}
+
+runSpectrophotometricFluxCalibration(win, mgcSetup = null)
 {
       var node = this.flowchart.flowchartOperation("SpectrophotometricFluxCalibration");
 
@@ -8805,23 +9229,28 @@ runSpectrophotometricFluxCalibration(win)
             return;
       }
 
+      if (mgcSetup == null) {
+            mgcSetup = this.getMGCSetup(win);
+      }
+
       var P = new SpectrophotometricFluxCalibration;
-      P.narrowbandMode = this.is_narrowband_files && !this.is_rgb_files && !this.is_color_files;
+      P.narrowbandMode = mgcSetup.narrowband;
       P.grayFilterTrCurve = "300,0,380,0,400,1,500,1,675,1,710,0,800,0";
       P.grayFilterName = "Astronomik UV-IR Block L-2";
       this.setSpectrophotometricFilterCurves(P, win);
-      P.grayFilterWavelength = 656.3;
+      var wl = mgcSetup.wavelengths;
+      P.grayFilterWavelength = wl[0];
       P.grayFilterBandwidth = 3.0;
-      P.redFilterWavelength = 656.3;
+      P.redFilterWavelength = wl.length == 3 ? wl[0] : 656.3;
       P.redFilterBandwidth = 3.0;
-      P.greenFilterWavelength = 500.7;
+      P.greenFilterWavelength = wl.length == 3 ? wl[1] : 500.7;
       P.greenFilterBandwidth = 3.0;
-      P.blueFilterWavelength = 500.7;
+      P.blueFilterWavelength = wl.length == 3 ? wl[2] : 500.7;
       P.blueFilterBandwidth = 3.0;
       P.broadbandIntegrationStepSize = 0.50;
       P.narrowbandIntegrationSteps = 10;
       P.rejectionLimit = 0.30;
-      P.catalogId = "GaiaDR3SP";
+      // catalogId not set: the process default uses the most recent installed Gaia /SP release (DR4/SP, else DR3/SP)
       P.minMagnitude = 0.00;
       P.limitMagnitude = 12.00;
       P.autoLimitMagnitude = true;
@@ -8845,7 +9274,8 @@ runSpectrophotometricFluxCalibration(win)
       P.generateTextFiles = false;
       P.outputDirectory = "";
 
-      console.writeln("SpectrophotometricFluxCalibration on " + win.mainView.id);
+      console.writeln("SpectrophotometricFluxCalibration on " + win.mainView.id +
+                      (P.narrowbandMode ? ", narrowband mode, wavelength" + (wl.length == 1 ? " " : "s ") + wl.join(", ") : ""));
       
       try {
             var succp = P.executeOn(win.mainView, false);
@@ -8865,7 +9295,54 @@ runSpectrophotometricFluxCalibration(win)
       this.engine_end_process(node, win, "SpectrophotometricFluxCalibration");
 }
 
-runMultiscaleGradientCorrectionProcess(win)
+// Print the scale factors MultiscaleGradientCorrection used for each channel.
+// channelData is a read-only table with columns filterId, referenceFluxScaleFactor,
+// targetFluxScaleFactor, referenceFWHM, coefficient, scaleFactor, correlation, automatic.
+printMultiscaleGradientCorrectionChannelData(P)
+{
+      try {
+            // Every read of a table parameter builds a new array, so read it once
+            var channelData = P.channelData;
+            if (channelData == undefined || channelData == null) {
+                  return;
+            }
+            var fmt = (v) => (typeof v == "number" ? v.toFixed(4) : String(v));
+            for (var i = 0; i < channelData.length; i++) {
+                  var row = channelData[i];
+                  if (row.length < 8) {
+                        console.writeln("MultiscaleGradientCorrection channel data: " + row.join(", "));
+                        continue;
+                  }
+                  // Correlation is computed only for automatic scale factors
+                  this.util.addProcessingStep("MultiscaleGradientCorrection channel " + row[0] +
+                        ": scale factor " + fmt(row[5]) +
+                        (row[7] ? " (automatic, correlation " + fmt(row[6]) + ")" : "") +
+                        ", coefficient " + fmt(row[4]));
+            }
+      } catch (e) {
+            // channelData is not available in older versions
+            console.writeln("MultiscaleGradientCorrection channel data not available: " + e);
+      }
+}
+
+// Execute MultiscaleGradientCorrection, retry with manual scale factors if automatic ones fail
+// and retry_manual is true.
+executeMultiscaleGradientCorrection(P, win, retry_manual = true)
+{
+      var succp = P.executeOn(win.mainView, false);
+
+      if (!succp && P.autoScaleFactors && retry_manual) {
+            // Automatic scale factors fail if a channel factor is outside [0.1,10],
+            // for example with narrowband data and broadband MARS reference.
+            // Retry with manual scale factors before giving up.
+            this.util.addProcessingStep("MultiscaleGradientCorrection failed with automatic scale factors, retrying with scale factor " + this.par.mgc_scale_factor.val);
+            P.autoScaleFactors = false;
+            succp = P.executeOn(win.mainView, false);
+      }
+      return succp;
+}
+
+runMultiscaleGradientCorrectionProcess(win, mgcSetup = null)
 {
       console.writeln("MultiscaleGradientCorrection using scale " + this.par.mgc_scale.val);
 
@@ -8883,10 +9360,14 @@ runMultiscaleGradientCorrectionProcess(win)
       // Set other parameters
       P.command = "";
       P.useMARSDatabase = true;
-      P.grayMARSFilter = "L";
-      P.redMARSFilter = "R";
-      P.greenMARSFilter = "G";
-      P.blueMARSFilter = "B";
+      if (mgcSetup == null) {
+            mgcSetup = this.getMGCSetup(win);
+      }
+      this.setMGCMARSFilters(P, mgcSetup);
+      if (mgcSetup.dual_narrowband) {
+            // Gradient models are computed on channels cleaned of the other emission line
+            P.dualNarrowbandMode = true;
+      }
       P.referenceImageId = "";
       P.gradientScale = parseInt(this.par.mgc_scale.val);
       P.structureSeparation = this.par.mgc_structure_separation.val;
@@ -8897,17 +9378,34 @@ runMultiscaleGradientCorrectionProcess(win)
       P.scaleFactorRK = this.par.mgc_scale_factor.val;
       P.scaleFactorG = this.par.mgc_scale_factor.val;
       P.scaleFactorB = this.par.mgc_scale_factor.val;
+      P.autoScaleFactors = this.par.mgc_auto_scale_factors.val;
+      P.edgeCorrection = this.par.mgc_edge_correction.val;
+      P.edgeAggressiveness = this.par.mgc_edge_aggressiveness.val;
+      P.allowMARSMosaics = this.par.mgc_allow_mars_mosaics.val;
       P.showGradientModel = this.par.GC_output_background_model.val;
 
       if (this.par.debug.val) {
             this.util.copyWindowEx(win, win.mainView.id + "_MGC_before", true);
       }
 
-      var succp = P.executeOn(win.mainView, false);
+      // With SII the likely reason for a failure is missing SII MARS data, so the
+      // retry with manual scale factors is done only after the retry with Ha
+      var has_sii = mgcSetup.marsFilters.indexOf("SII") != -1;
+      var succp = this.executeMultiscaleGradientCorrection(P, win, !has_sii);
+
+      if (!succp && has_sii) {
+            // MARS databases may have no SII data, retry using the nearest line Ha
+            mgcSetup.marsFilters = mgcSetup.marsFilters.map((f) => (f == "SII" ? "Ha" : f));
+            this.util.addProcessingStep("MultiscaleGradientCorrection failed with SII MARS filter, retrying with Ha");
+            this.setMGCMARSFilters(P, mgcSetup);
+            P.autoScaleFactors = this.par.mgc_auto_scale_factors.val;
+            succp = this.executeMultiscaleGradientCorrection(P, win);
+      }
 
       if (!succp) {
             console.criticalln("MultiscaleGradientCorrection failed");
       } else {
+            this.printMultiscaleGradientCorrectionChannelData(P);
             if (this.par.debug.val) {
                   this.util.copyWindowEx(win, win.mainView.id + "_MGC_after", true);
             }
@@ -8934,6 +9432,11 @@ runMultiscaleGradientCorrection(win, replaceTarget, postfix, from_lights)
 
 
       if (!this.imageSolver.imageIsAlreadySolved(win)) {
+            // Copy solution from an already solved image, then BlurXTerminator
+            // and ImageSolver below are not needed
+            this.imageSolver.copySolutionFromSolvedImage(win);
+      }
+      if (!this.imageSolver.imageIsAlreadySolved(win)) {
 #ifdef AUTOINTEGRATE_STANDALONE
             this.util.throwFatalError("Image " + win.mainView.id + " is not plate solved. Please run PlateSolveProcess first.");
 #endif
@@ -8946,8 +9449,10 @@ runMultiscaleGradientCorrection(win, replaceTarget, postfix, from_lights)
             }
             this.imageSolver.runImageSolver(win.mainView.id);
       }
-      this.runSpectrophotometricFluxCalibration(win);
-      if (this.runMultiscaleGradientCorrectionProcess(win)) {
+      // Flux calibration and gradient correction must use the same filters
+      var mgcSetup = this.global.get_flowchart_data ? null : this.getMGCSetup(win);
+      this.runSpectrophotometricFluxCalibration(win, mgcSetup);
+      if (this.runMultiscaleGradientCorrectionProcess(win, mgcSetup)) {
             return GC_id;
       } else {
             if (!replaceTarget) {
@@ -8964,9 +9469,7 @@ runMultiscaleGradientCorrection(win, replaceTarget, postfix, from_lights)
 
 getGradientCorrectionName()
 {
-      if (this.par.use_graxpert.val) {
-            return "GraXpert";
-      } else if (this.par.use_abe.val) {
+      if (this.par.use_abe.val) {
             return "AutomaticBackgroundExtractor";
       } else if (this.par.use_dbe.val) {
             return "DynamicBackgroundExtraction";
@@ -8988,8 +9491,6 @@ getDefaultGradientCorrectionMethod(skip_mgc = false)
 {
       if (this.par.use_multiscalegradientcorrection.val && !skip_mgc) {
             return "MultiscaleGradientCorrection";
-      } else if (this.par.use_graxpert.val) {
-            return "GraXpert";
       } else if (this.par.use_abe.val) {
             return "ABE";
       } else if (this.par.use_dbe.val) {
@@ -9004,9 +9505,7 @@ runGradientCorrectionEx(win, replaceTarget, postfix, from_lights, gc_method = 'A
       if (gc_method == 'Auto') {
             gc_method = this.getDefaultGradientCorrectionMethod();
       }
-      if (gc_method == 'GraXpert') {
-            var GC_id = this.runGraXpert(win, replaceTarget, postfix, from_lights);
-      } else if (gc_method == 'ABE') {
+      if (gc_method == 'ABE') {
             var GC_id = this.runABEex(win, replaceTarget, postfix, from_lights);
       } else if (gc_method == 'DBE') {
             var GC_id = this.runDBE(win, replaceTarget, postfix, from_lights);
@@ -9405,6 +9904,8 @@ runHistogramTransformVeraLuxHMS(GC_win, image_stretching)
       // Set parameters
       if (this.par.veralux_sensor_profile.val != 'Default') {
             this.veralux.parameters.sensorProfile = this.par.veralux_sensor_profile.val;
+      } else {
+            this.veralux.parameters.sensorProfile = this.veralux.parameters.DEFAULT_PROFILE;
       }
       this.veralux.parameters.processingMode = this.par.veralux_processing_mode.val;
       this.veralux.parameters.targetBg = this.par.veralux_target_bg.val;
@@ -10260,7 +10761,7 @@ runHistogramTransform(GC_win, iscolor, type)
             // Stretching method is selected by sky analysis during processing
             var node = this.flowchart.flowchartOperation(this.autoStretchingName + flowchart_name);
       } else {
-            var node = this.flowchart.flowchartOperation(image_stretching + flowchart_name);
+            var node = this.flowchart.flowchartOperation(image_stretching + flowchart_name, this.image_stretching_auto && type != 'stars' && type != 'mask');
       }
       if (this.global.get_flowchart_data) {
             return GC_win;
@@ -10273,7 +10774,7 @@ runHistogramTransform(GC_win, iscolor, type)
                   case 'Masked+Histogram Stretch':
                   case 'Histogram stretch':
                   case 'Logarithmic stretch':
-                  case 'Asinh+Histogram':
+                  case 'Asinh+Histogram stretch':
                   case 'Square root stretch':
                   case 'Shadow stretch':
                   case 'Highlight stretch':
@@ -10345,6 +10846,9 @@ runHistogramTransform(GC_win, iscolor, type)
       this.global.skip_process_value_save = false;
       this.util.setFITSKeyword(GC_win, "AutoIntegrateNonLinear", image_stretching, "");
       this.engine_end_process(node, GC_win, image_stretching);
+      if (type != 'mask' && this.util.step_recorder != null) {
+            this.util.step_recorder.recordThumbnail(node, GC_win.mainView.id, true);
+      }
 
       if (run_adjust_shadows_if && (this.par.stretch_adjust_shadows.val == "after" || this.par.stretch_adjust_shadows.val == "both")) {
             console.writeln("runHistogramTransform adjust shadows");
@@ -10360,14 +10864,13 @@ runACDNRReduceNoise(imgWin, maskWin)
       if (!this.par.use_ACDNR_noise_reduction.val 
           || this.par.ACDNR_noise_reduction.val == 0.0 
           || this.par.use_noisexterminator.val
-          || this.par.use_graxpert_denoise.val
           || this.par.use_deepsnr.val
           || this.par.use_mldenoise.val)
       {
             // Skip if not configured or using AI based noise reduction
             return;
       }
-      this.util.addProcessingStepAndStatusInfo("ACDNR noise reduction on " + imgWin.mainView.id + " using mask " + maskWin.mainView.id);
+      this.util.addProcessingStepAndStatusInfo("ACDNR noise reduction on " + imgWin.mainView.id + (maskWin != null ? " using mask " + maskWin.mainView.id : " without mask"));
       var node = this.flowchart.flowchartOperation("ACDNR");
       if (this.global.get_flowchart_data) {
             return;
@@ -10576,7 +11079,7 @@ runBlurXTerminator(imgWin, correct_only)
             }
             if (psf == null) {
                   this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
-                  this.util.throwFatalError("Cannot run BlurXTerminator, AutoIntegrateMEDFWHM is not calculated. Maybe subframe selector was not run, or not using XISF/FITS image with proper header values.");
+                  this.util.throwFatalError("Cannot run BlurXTerminator, AutoIntegrateMEDFWHM is not calculated. Maybe ImageAnalysis was not run, or not using XISF/FITS image with proper header values.");
             }
             console.writeln("Using PSF " + psf + " from AutoIntegrateMEDFWHM value");
       } else if (this.par.bxt_image_psf.val) {
@@ -10591,10 +11094,10 @@ runBlurXTerminator(imgWin, correct_only)
 
       try {
             var P = new BlurXTerminator;
-            P.nonstellar_then_stellar = false;
+            P.correct_only = correct_only;
             P.sharpen_stars = this.par.bxt_sharpen_stars.val;
-            P.adjust_halos = this.par.bxt_adjust_halo.val;
-            P.nonstellar_psf_diameter = psf;
+            P.adjust_star_halos = this.par.bxt_adjust_halo.val;
+            P.nonstellar_diameter = psf;
             P.auto_nonstellar_psf = auto_psf;
             P.sharpen_nonstellar = this.par.bxt_sharpen_nonstellar.val;
       } catch(err) {
@@ -10640,7 +11143,7 @@ runNoiseXTerminator(imgWin)
             P.overlap = this.par.nxt_tile_overlap.val;
 
             /*
-            2026-09-08: Default settings for NoiseXTerminator
+            2026-12-10: Default settings for NoiseXTerminator in RC Astro Suite 2.7
             var P = new NoiseXTerminator;
             P.ml_version = 0;
             P.denoise = 0.90;
@@ -10654,23 +11157,10 @@ runNoiseXTerminator(imgWin)
             P.denoise_intensity_low_freq = 0.90;
             P.denoise_color_high_freq = 0.90;
             P.denoise_color_low_freq = 0.90;
-            P.frequency_scale = 5.0;
+            P.frequency_scale = 25.0;
             P.iterations = 2;
             P.detail = 0.15;
             P.overlap = 0.20;
-
-            All new settings:
-            var P = new NoiseXTerminator;
-            P.ai_file = "NoiseXTerminator.3.pb";
-            P.enable_color_separation = false;
-            P.enable_frequency_separation = false;
-            P.denoise = 0.90;             // Both: Denoise HF Intensity, Freq: Denoise HF, Color: Denoise Intensity, Default: Denoise     this.par.nxt_denoise.val
-            P.denoise_color = 0.90;       // Both: Denoise HF color                        Color: Denoise Color                           this.par.nxt_denoise_color.val
-            P.denoise_lf = 0.9;           // Both: Denoise LF Intensity  Freq: Denoise LF                                                 this.par.nxt_denoise_lf.val
-            P.denoise_lf_color = 0.9;     // Both: Denoise LF color                                                                       this.par.nxt_denoise_lf_color.val
-            P.frequency_scale = 5.0;
-            P.iterations = 2;
-            P.detail = 0.15;
             */
       } catch(err) {
             this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
@@ -10699,18 +11189,15 @@ runMLDenoise(imgWin)
             return;
       }
 
-      console.writeln("Run MLDenoise using amount " + this.par.mldenoise_amount.val + " and model " + 
-                      (this.par.mldenoise_model_path.val == "" ? "default" : this.par.mldenoise_model_path.val));
+      var modelPath = this.getMLModelPath("MLDenoise", this.par.mldenoise_model_path);
 
-      if (this.par.mldenoise_model_path.val != "" && !File.exists(this.par.mldenoise_model_path.val)) {
-            this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
-            this.util.throwFatalError("MLDenoise model file does not exist: " + this.par.mldenoise_model_path.val);
-      }
+      console.writeln("Run MLDenoise using amount " + this.par.mldenoise_amount.val + " and model " +
+                      (modelPath == "" ? "default" : modelPath));
 
       try {
             var P = new MLDenoise;
-            if (this.par.mldenoise_model_path.val != "") {
-                  P.modelPath = this.par.mldenoise_model_path.val;
+            if (modelPath != "") {
+                  P.modelPath = modelPath;
             }
             P.amount = this.par.mldenoise_amount.val;
             if (this.par.mldenoise_high_precision.val) {
@@ -10729,25 +11216,34 @@ runMLDenoise(imgWin)
                         P.mask = true;
                   }
             }
+            this.setMLGPUSessions(P, "MLDenoise", this.par.mldenoise_gpu_sessions.val);
+            this.disableMLInferenceCache(P, "MLDenoise");
             // Other settings use the MLDenoise default values.
       } catch(err) {
             this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
             console.criticalln("MLDenoise failed");
             console.criticalln(err);
             console.criticalln("Maybe MLDenoise is not available in this PixInsight version, MLDenoise model path is incorrect, AI is missing or platform is not supported");
-            if (this.par.mldenoise_model_path.val == "") {
+            if (modelPath == "") {
                   console.criticalln("MLDenoise model path is empty");
             }
             this.util.throwFatalError("MLDenoise failed. ");
       }
+      this.checkMLModelPath(P, "MLDenoise", modelPath);
 
       /* Execute on image.
        */
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
 
-      P.executeOn(imgWin.mainView, false);
+      var succp = P.executeOn(imgWin.mainView, false);
 
       imgWin.mainView.endProcess();
+
+      if (!succp) {
+            // For example GPU out of memory, do not continue with an image without noise reduction
+            this.save_images_in_save_id_list(); // Save images so we can return with AutoContinue
+            this.util.throwFatalError("MLDenoise failed on " + imgWin.mainView.id + ", see the console for the error");
+      }
 
       this.printAndSaveProcessValues(P, this.findChannelFromNameIf(imgWin.mainView.id), imgWin.mainView.id);
       this.engine_end_process(node, imgWin, "MLDenoise");
@@ -10793,8 +11289,6 @@ getNoiseReductionName()
 {
       if (this.par.use_noisexterminator.val) {
             return "NoiseXTerminator";
-      } else if (this.par.use_graxpert_denoise.val) {
-            return "GraXpert denoise";
       } else if (this.par.use_deepsnr.val) {
             return "DeepSNR";
       } else if (this.par.use_mldenoise.val) {
@@ -10814,10 +11308,8 @@ runNoiseReductionEx(imgWin, maskWin, strength, linear)
       }
       if (this.par.use_noisexterminator.val) {
             this.runNoiseXTerminator(imgWin);
-      } else if (this.par.use_graxpert_denoise.val) {
-            this.runGraXpertExternal(imgWin, this.GraXpertCmd.denoise);
       } else if (this.par.use_deepsnr.val) {
-            this.runDeepSNR(imgWin, true);
+            this.runDeepSNR(imgWin, linear);
       } else if (this.par.use_mldenoise.val) {
             this.runMLDenoise(imgWin);
       } else {
@@ -10829,8 +11321,6 @@ runNoiseReduction(imgWin, maskWin, linear)
 {
       if (this.par.use_noisexterminator.val) {
             this.util.addProcessingStepAndStatusInfo("Noise reduction using NoiseXTerminator on " + imgWin.mainView.id);
-      } else if (this.par.use_graxpert_denoise.val) {
-            this.util.addProcessingStepAndStatusInfo("Noise reduction using GraXpert on " + imgWin.mainView.id);
       } else if (this.par.use_deepsnr.val) {
             this.util.addProcessingStepAndStatusInfo("Noise reduction using DeepSNR on " + imgWin.mainView.id);
       } else if (this.par.use_mldenoise.val) {
@@ -10969,7 +11459,7 @@ calculateImageStats(win)
       };
 }
 
-findBackgroundRegions(w, windowSize, imageStats, testmode)
+findBackgroundRegions(w, windowSize, stepSize, imageStats, testmode)
 {
       console.writeln("Finding background regions in " + w.mainView.id + ", window size " + windowSize);
 
@@ -10992,8 +11482,8 @@ findBackgroundRegions(w, windowSize, imageStats, testmode)
          only once and move it to the current position.
        */
       var rect = new Rect(0, 0, windowSize, windowSize);
-      for (var y = windowSize, cnt = 0; y <= height - windowSize; y += 10, cnt++) {
-            for (var x = windowSize; x <= width - windowSize; x += 10) {
+      for (var y = windowSize, cnt = 0; y <= height - windowSize; y += stepSize, cnt++) {
+            for (var x = windowSize; x <= width - windowSize; x += stepSize) {
                   if (polygons.length > 0) {
                         // Check if some part of the tile is inside the exclusion area
                         if (this.isPointExcluded(x, y, polygons)) {
@@ -11050,10 +11540,43 @@ findBackgroundRegions(w, windowSize, imageStats, testmode)
       return backgroundRegions;
 }
 
+// Select a region from background regions sorted by the median value.
+// The darkest region can be dark only because of noise in one channel. From the darkest
+// regions we take the one that has the color closest to the median color of them all.
+selectBackgroundRegion(image, backgroundRegions, n_checked)
+{
+      var n_darkest = Math.min(backgroundRegions.length, Math.max(5, Math.floor(n_checked / 100)));
+      if (image.numberOfChannels < 3 || n_darkest < 3) {
+            return backgroundRegions[0];
+      }
+      var darkest = backgroundRegions.slice(0, n_darkest);
+      var rect = new Rect(0, 0, darkest[0].size, darkest[0].size);
+      for (var region of darkest) {
+            rect.moveTo(region.x, region.y);
+            region.rgb = [0, 1, 2].map(c => image.median(rect, c, c));
+      }
+      var target = [0, 1, 2].map(c => darkest.map(region => region.rgb[c]).sort((a, b) => a - b)[Math.floor(n_darkest / 2)]);
+      var selected = null;
+      for (var region of darkest) {
+            // Color difference without the brightness difference
+            var diff = region.rgb.map((value, c) => value - target[c]);
+            var mean = (diff[0] + diff[1] + diff[2]) / 3;
+            region.color_diff = diff.reduce((sum, d) => sum + (d - mean) * (d - mean), 0);
+            if (selected == null || region.color_diff < selected.color_diff) {
+                  selected = region;
+            }
+      }
+      console.writeln("Selected background region from " + n_darkest + " darkest regions, median RGB " + selected.rgb +
+                      ", median RGB of darkest regions " + target);
+      return selected;
+}
+
 // Find a true background area in the image
 // Go thgrough the image and find a background area
-// We try to find an area of 25x25 pixels
-// Code generated by ChatGTP o1-mini
+// A small area like 25x25 pixels has so much noise that its color is random, and that
+// color is visible in the background of a stretched image. So we use an area of up to
+// 100x100 pixels, see selectBackgroundRegion.
+// Original code generated by ChatGTP o1-mini
 findTrueBackground(w, testmode)
 {
       if (this.par.skip_auto_background.val) {
@@ -11100,11 +11623,15 @@ findTrueBackground(w, testmode)
       console.writeln("Find background regions...");
       console.flush();
 
-      // Define initial window size
-      var windowSize = 25;
-      
-      // Find background regions
-      var backgroundRegions = this.findBackgroundRegions(w, windowSize, imageStats, testmode);
+      // Find background regions, use a small window if there is no larger background area
+      var largeWindowSize = Math.min(100, Math.max(25, Math.floor(Math.min(width, height) / 20)));
+      for (var windowSize of [ largeWindowSize, 25 ]) {
+            var stepSize = Math.max(10, Math.floor(windowSize / 4));
+            var backgroundRegions = this.findBackgroundRegions(w, windowSize, stepSize, imageStats, testmode);
+            if (backgroundRegions.length > 0) {
+                  break;
+            }
+      }
 
       // Sort the background regions by median value
       backgroundRegions.sort(function(a, b) {
@@ -11123,6 +11650,12 @@ findTrueBackground(w, testmode)
                   n_regions = 1;
             }
             console.writeln("findTrueBackground:Total Background Regions Found: " + backgroundRegions.length);
+
+            var n_checked = Math.floor((width / stepSize) * (height / stepSize));
+            var selected = this.selectBackgroundRegion(image, backgroundRegions, n_checked);
+            // Put the selected region first
+            backgroundRegions.splice(backgroundRegions.indexOf(selected), 1);
+            backgroundRegions.unshift(selected);
 
             var roi = { x0: backgroundRegions[0].x, y0: backgroundRegions[0].y, x1: backgroundRegions[0].x + windowSize, y1: backgroundRegions[0].y + windowSize };
             
@@ -11963,6 +12496,7 @@ runColorCalibrationProcess(imgWin, roi, structureDetection = false, node = null)
       var txt = "ColorCalibration" + (this.util.findKeywordName(imgWin, "AutoIntegrateStars") ? ":stars" : "");
       if (node) {
             node.txt = txt;
+            node.auto = true;
       } else {
             node = this.flowchart.flowchartOperation(txt);
       }
@@ -12072,18 +12606,15 @@ runSPCC(imgWin, phase)
             P.blueFilterBandwidth = this.spcc_params.bandhwidths[2];         // 3.0;
             P.broadbandIntegrationStepSize = 0.50;
             P.narrowbandIntegrationSteps = 10;
-            P.catalogId = "GaiaDR3SP";
-            if (this.par.spcc_limit_magnitude.val.toUpperCase() == 'AUTO') {
+            // catalogId not set: the process default uses the most recent installed Gaia /SP release (DR4/SP, else DR3/SP)
+            var limit_magnitude = this.getSPCCLimitMagnitude();
+            if (limit_magnitude == null) {
                   console.writeln("SpectrophotometricColorCalibration using Auto limit magnitude.");
                   P.limitMagnitude = 12.00;
                   P.autoLimitMagnitude = true;
             } else {
                   P.autoLimitMagnitude = false;
-                  P.limitMagnitude = parseFloat(this.par.spcc_limit_magnitude.val);
-                  if (P.limitMagnitude == NaN) {
-                        this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-                        this.util.throwFatalError("Invalid limit magnitude " + this.par.spcc_limit_magnitude.val);
-                  }
+                  P.limitMagnitude = limit_magnitude;
                   if (P.limitMagnitude > 30) {
                         console.writeln("SpectrophotometricColorCalibration adjusting limit magnitude from " + P.limitMagnitude  + " to 30.");
                         P.limitMagnitude = 30;
@@ -12145,6 +12676,7 @@ runSPCC(imgWin, phase)
 
       if (node) {
             node.txt = "SpectrophotometricColorCalibration" + stars_txt;
+            node.auto = auto_spcc;
       }
       this.printAndSaveProcessValues(P, "", imgWin.mainView.id);
       this.engine_end_process(node, imgWin, "SpectrophotometricColorCalibration");
@@ -12597,6 +13129,42 @@ writeProcessingStepsAndEndLog(alignedFiles, autocontinue, basename, iserror)
       this.util.stopTimer(start_timer, "Write processing errors to log file");
 }
 
+// Save flowchart of a failed run as an HTML file. Name is different so that the file of an
+// earlier successful run is not overwritten. If the run failed before the first processing
+// step there is nothing to save.
+saveFailedFlowchartReport()
+{
+      var run = this.global.flowchartData != null ? this.global.flowchartData.run : null;
+      if (!this.par.flowchart_savehtml.val
+          || this.global.processing_canceled
+          || !run
+          || run.run_id != String(this.script_start_time)
+          || this.flowchart.flowchartOperationList.length == 0)
+      {
+            return;
+      }
+      this.saveFlowchartReport("AutoIntegrateFlowchart_failed");
+}
+
+// Save flowchart as an HTML file to the AutoProcessed directory
+saveFlowchartReport(name = "AutoIntegrateFlowchart")
+{
+      if (this.global.outputRootDir == "") {
+            console.warningln("No output directory, flowchart HTML file is not saved");
+            return;
+      }
+      try {
+            var processedPath = this.util.combinePath(this.global.outputRootDir, this.global.AutoProcessedDir);
+            this.util.ensureDir(processedPath);
+            var fname = this.util.ensure_win_prefix(name) + this.util.getOptionalUniqueFilenamePart() + ".html";
+            var report = new AutoIntegrateFlowchartReport(this.global);
+            report.save(this.util.ensurePathEndSlash(processedPath) + fname, this.global.flowchartData);
+      } catch (ex) {
+            // Processing is already completed, do not fail
+            this.util.addWarningStatus("Failed to save flowchart HTML file, " + ex);
+      }
+}
+
 writeTestmodeLog(text, fname)
 {
       var start_timer = this.util.startTimer();
@@ -13003,7 +13571,7 @@ extractChannels(fileNames)
 findGCStartWindowCheckBaseNameIf(id, check_base_name)
 {
       var cropextensions = [ '_crop', '' ];
-      var extensions = [ '_GC', '_ABE', '_DBE', '_GraXpert', '_ADBE' ];
+      var extensions = [ '_GC', '_ABE', '_DBE', '_ADBE' ];
 
       if (this.global.debug) console.writeln("findGCStartWindowCheckBaseNameIf: " + id + ", check_base_name: " + check_base_name);
 
@@ -13419,7 +13987,7 @@ isAllRGBImages(filtered_lights)
  * if we have bias, dark or flat files, run  image calibration
  * by default run cosmetic correction
  * for color files do debayering
- * by default run subframe selector
+ * by default run ImageAnalysis
  * run star alignment
  * optionally run local normalization 
  * find files for each L, R, G and B channels
@@ -13452,8 +14020,17 @@ createChannelImages(parent, auto_continue)
       if (auto_continue) {
             if (this.preprocessed_images == this.global.start_images.NONE) {
                   this.util.addProcessingStep("No preprocessed images found, processing not started!");
+                  var prefix_txt = [ this.ppar.win_prefix, this.ppar.autocontinue_win_prefix ]
+                                    .filter((prefix, i, arr) => arr.indexOf(prefix) == i)
+                                    .map((prefix) => prefix == "" ? "without a prefix" : "with prefix " + prefix)
+                                    .join(" or ");
+                  this.autocontinue_error = "<p>No start images found " + prefix_txt + ".</p>" +
+                                            "<p>If start images have a different prefix, give it in the box next to the AutoContinue button. " +
+                                            "If they do not have a prefix, clear the box.</p>";
                   return this.retval.ERROR;
             } else if (this.util.findWindowFromArray(this.global.intermediate_windows)) {
+                  this.autocontinue_error = "<p>There are already preprocessed images.</p>" +
+                                            "<p>Close or rename old images, or change Window Prefix.</p>";
                   this.util.addProcessingStep("There are already preprocessed images, processing not started!");
                   this.util.addProcessingStep("Close or rename old images before continuing.");
                   return this.retval.ERROR;
@@ -13463,6 +14040,8 @@ createChannelImages(parent, auto_continue)
                   // Final image would get the same name, fail now instead of at the end of processing
                   var final_id = this.global.final_windows.find((id) => this.util.findWindow(id) != null);
                   this.util.addProcessingStep("There is already a final image " + final_id + ", processing not started!");
+                  this.autocontinue_error = "<p>There is already a final image " + final_id + ".</p>" +
+                                            "<p>Close or rename old images, or change Window Prefix.</p>";
                   this.util.addProcessingStep("Close or rename old images before continuing.");
                   return this.retval.ERROR;
             }
@@ -13530,7 +14109,7 @@ createChannelImages(parent, auto_continue)
                   return this.retval.INCOMPLETE;
             }
 
-            /* Open dialog files and run SubframeSelector on them
+            /* Open dialog files and run ImageAnalysis on them
              * to assigns SSWEIGHT.
              */
             var fileNames;
@@ -13591,6 +14170,7 @@ createChannelImages(parent, auto_continue)
                   if (filtered_lights.error_text != "") {
                         this.util.throwFatalError(filtered_lights.error_text);
                   }
+                  this.checkSPCCFilterSet(filtered_lights);
                   if (this.isCustomMapping(filtered_lights.narrowband)) {
                         // Do a check round in custom mapping to verify that all needed
                         // channels have files.
@@ -13665,7 +14245,7 @@ createChannelImages(parent, auto_continue)
             }
 
             // With integrated master images, like WBPP master lights, skip steps that are
-            // meant for single light frames. SubframeSelector is still run to get median
+            // meant for single light frames. ImageAnalysis is still run to get median
             // FWHM and StarAlignment to align masters from different filters.
             var master_lights = this.isMasterLightFiles(this.lightFileNames);
             if (master_lights) {
@@ -13825,7 +14405,10 @@ createChannelImages(parent, auto_continue)
                   console.writeln("Filter again with extracted channels")
                   filename_postfix = '';
                   this.is_color_files = false;
+                  this.channels_extracted = true;
                   filtered_files = this.getFilterFiles(fileNames, this.global.pages.LIGHTS, filename_postfix);
+                  // Auto drizzle and Auto local normalization need files for the extracted channels
+                  filtered_lights = filtered_files;
                   console.writeln("Continue with mono processing")
             }
             this.util.runGarbageCollection();
@@ -13856,33 +14439,35 @@ createChannelImages(parent, auto_continue)
             }
 
             /********************************************************************
-             * SubframeSelector
+             * ImageAnalysis
              * 
-             * Run SubframeSelector that assigns SSWEIGHT for each file.
+             * Run ImageAnalysis that assigns SSWEIGHT for each file.
              * We overwite existing .xisf files (old: Output is *_a.xisf files.)
              ********************************************************************/
-            if (!this.par.skip_subframeselector.val 
+            this.image_quality = null;
+            var imageanalysis_count = fileNames.length;
+            if (!this.par.skip_imageanalysis.val 
                 && !this.par.start_from_imageintegration.val
                 && !this.par.cropinfo_only.val) 
             {
-                  /* Run SubframeSelector that assigns SSWEIGHT for each file.
+                  /* Run ImageAnalysis that assigns SSWEIGHT for each file.
                    * We overwite existing .xisf files (old: Output is *_a.xisf files.)
                    */
                   if (this.par.image_weight_testing.val) {
-                        var names_and_weights = this.runSubframeSelector(fileNames);
+                        var names_and_weights = this.runImageAnalysis(fileNames);
                   } else {
-                        if (this.par.use_fastintegration.val && this.par.fastintegration_fast_subframeselector.val) {
+                        if (this.par.use_fastintegration.val && this.par.fastintegration_fast_imageanalysis.val) {
                               // Cannot use previously processed files.
                               var fileProcessedStatus = { processed: [], unprocessed: fileNames };
                         } else {
                               var fileProcessedStatus = this.getFileProcessedStatus(fileNames, '' /* '_a' */);
                         }
                         if (fileProcessedStatus.unprocessed.length == 0) {
-                              var node = this.flowchart.flowchartOperation("SubframeSelector");
+                              var node = this.flowchart.flowchartOperation("ImageAnalysis");
                               var names_and_weights = { filenames: fileProcessedStatus.processed, ssweights: [], postfix: '' /* '_a' */ };
                               this.engine_end_process(node);     // Update procesing time
                         } else {
-                              var names_and_weights = this.runSubframeSelector(fileProcessedStatus.unprocessed);
+                              var names_and_weights = this.runImageAnalysis(fileProcessedStatus.unprocessed);
                               names_and_weights.filenames = names_and_weights.filenames.concat(fileProcessedStatus.processed);
                         }
                   }
@@ -13905,6 +14490,7 @@ createChannelImages(parent, auto_continue)
                   this.global.best_image = retarr[0];
             }
             fileNames = retarr[1];
+            this.recordImageQuality(filtered_lights, imageanalysis_count);
             this.util.runGarbageCollection();
 
             if (this.gui && !this.global.get_flowchart_data) {
@@ -14031,7 +14617,7 @@ createChannelImages(parent, auto_continue)
 
                   this.flowchart.flowchartParentBegin("Channels");
                   if (this.is_luminance_images) {
-                        this.L_id = this.runImageIntegration(this.L_images, 'L', true);
+                        this.L_id = this.runChannelIntegration(this.L_images, 'L');
                         // Make a copy of the luminance image so we do not
                         // change the original image. Original image may be
                         // needed in AutoContinue.
@@ -14040,12 +14626,12 @@ createChannelImages(parent, auto_continue)
                   }
 
                   if (!this.par.monochrome_image.val) {
-                        this.R_id = this.runImageIntegration(this.R_images, 'R', true);
-                        this.G_id = this.runImageIntegration(this.G_images, 'G', true);
-                        this.B_id = this.runImageIntegration(this.B_images, 'B', true);
-                        this.H_id = this.runImageIntegration(this.H_images, 'H', true);
-                        this.S_id = this.runImageIntegration(this.S_images, 'S', true);
-                        this.O_id = this.runImageIntegration(this.O_images, 'O', true);
+                        this.R_id = this.runChannelIntegration(this.R_images, 'R');
+                        this.G_id = this.runChannelIntegration(this.G_images, 'G');
+                        this.B_id = this.runChannelIntegration(this.B_images, 'B');
+                        this.H_id = this.runChannelIntegration(this.H_images, 'H');
+                        this.S_id = this.runChannelIntegration(this.S_images, 'S');
+                        this.O_id = this.runChannelIntegration(this.O_images, 'O');
 
                         this.util.windowShowif(this.R_id);
                         this.util.windowShowif(this.G_id);
@@ -14060,7 +14646,7 @@ createChannelImages(parent, auto_continue)
                   /* We have color files. */
                   this.util.addProcessingStepAndStatusInfo("Processing as color files");
                   this.flowchart.flowchartParentBegin("RGB");
-                  this.RGB_color_id = this.runImageIntegration(this.C_images, 'RGB', true);
+                  this.RGB_color_id = this.runChannelIntegration(this.C_images, 'RGB');
                   this.flowchart.flowchartParentEnd("RGB");
             }
             return this.retval.SUCCESS;
@@ -14261,12 +14847,14 @@ processLimage(RGBmapping)
       } else {
             if (this.preprocessed_images == this.global.start_images.L_R_G_B_GC) {
                   /* We have gradient corrected from L. */
-                  this.util.addProcessingStep("Start from image " + this.L_processed_id);
+                  this.util.addProcessingStep("Start from image " + this.L_GC_start_win.mainView.id);
                   let win = this.util.copyWindow(this.L_GC_start_win, this.ppar.win_prefix + "Integration_L_processed");
                   this.L_processed_id = win.mainView.id;
+                  // Start image is linear even if the L image used in mapping was stretched
+                  RGBmapping.luminance_stretched = false;
             } else {
                   var L_win = ImageWindow.windowById(this.luminance_id);
-                  if (!RGBmapping.stretched) {
+                  if (!RGBmapping.luminance_stretched) {
                         /* Optionally run GC on L
                         */
                         if (this.par.GC_before_channel_combination.val) {
@@ -14283,6 +14871,9 @@ processLimage(RGBmapping)
                               // no GC
                               this.L_processed_id = this.noGradientCorrectionCopyWin(L_win);
                         }
+                  } else {
+                        // Already stretched in custom mapping, no linear GC
+                        this.L_processed_id = this.noGradientCorrectionCopyWin(L_win);
                   }
                   if (this.par.use_RGBNB_Mapping.val) {
                         this.flowchart.flowchartParentBegin("RGB Narrowband mapping");
@@ -14303,15 +14894,13 @@ processLimage(RGBmapping)
             /* On L image run HistogramTransform to stretch image to non-linear
             */
             this.L_processed_HT_id = this.util.ensure_win_prefix(this.util.replacePostfixOrAppend(this.L_processed_id, ["_processed"], "_HT"));
-            if (!RGBmapping.stretched) {
+            if (!RGBmapping.luminance_stretched) {
                   if (this.checkNoiseReduction('L', 'combined')) {
                         this.luminanceNoiseReduction(ImageWindow.windowById(this.L_processed_id), this.mask_win);
                   }
                   if (!this.par.skip_sharpening.val) {
                         if (this.par.use_blurxterminator.val) {
                               this.runBlurXTerminator(ImageWindow.windowById(this.L_processed_id), false);
-                        } else if (this.par.use_graxpert_deconvolution.val) {
-                              this.runGraXpertDeconvolution(ImageWindow.windowById(this.L_processed_id));
                         }
                   }
                   if (this.checkNoiseReduction('L', 'processed')) {
@@ -14342,22 +14931,22 @@ processLimage(RGBmapping)
                               this.util.copyWindow(ImageWindow.windowById(this.L_processed_id), this.L_processed_HT_id), 
                               false,
                               'L');
-                  if (this.par.remove_stars_stretched.val) {
-                        this.removeStars(
-                              ImageWindow.windowById(this.L_processed_HT_id), 
-                              false,
-                              false,
-                              null,
-                              null,
-                              this.par.unscreen_stars.val);
-                        // use starless L image as mask
-                        this.LRGBEnsureMaskEx(this.L_processed_HT_id, true);
-                  }
             } else {
                   if (this.checkNoiseReduction('L', 'processed')) {
-                        this.luminanceNoiseReduction(ImageWindow.windowById(this.L_processed_id), this.mask_win);
+                        this.runNoiseReduction(ImageWindow.windowById(this.L_processed_id), this.mask_win, false);
                   }
                   this.util.copyWindow(ImageWindow.windowById(this.L_processed_id), this.L_processed_HT_id);
+            }
+            if (this.par.remove_stars_stretched.val) {
+                  this.removeStars(
+                        ImageWindow.windowById(this.L_processed_HT_id), 
+                        false,
+                        false,
+                        null,
+                        null,
+                        this.par.unscreen_stars.val);
+                  // use starless L image as mask
+                  this.LRGBEnsureMaskEx(this.L_processed_HT_id, true);
             }
 
             this.L_processed_HT_win = ImageWindow.windowById(this.L_processed_HT_id);
@@ -14684,7 +15273,7 @@ RGBNB_Channel_Mapping(RGB_id, channel, channel_bandwidth, mapping, BoostFactor)
             this.linearFitImage(channelId, NB_id);
             this.engine_end_process(node);
       }
-      if (this.par.use_starxterminator.val || this.par.use_starnet2.val) {
+      if (this.isStarRemovalToolSelected()) {
             // this.removeStars(this.util.findWindow(NB_id), true, false, null, null, false);
       }
 
@@ -15197,7 +15786,7 @@ RGBHa_ContinuumSubtract(nb_channel_id, rgb_channel_id, rgb_is_linear, testmode)
       /* Optionally remove stars.
        */
       if (this.par.RGBHa_remove_stars.val && !this.RGBHa_H_enhanced_info.starless) {
-            if (!this.par.use_starxterminator.val && !this.par.use_starnet2.val) {
+            if (!this.isStarRemovalToolSelected()) {
                   this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
                   this.util.throwFatalError(this.RGBHaNoStarRemovalError());
             }
@@ -15249,7 +15838,7 @@ RGBHa_ContinuumSubtract(nb_channel_id, rgb_channel_id, rgb_is_linear, testmode)
              */
             if (this.par.RGBHa_noise_reduction.val) {
                   console.writeln("RGBHa_ContinuumSubtract, remove noise");
-                  this.runNoiseReduction(enhanced_channel_win, null, true);
+                  this.runNoiseReduction(enhanced_channel_win, null, rgb_is_linear);
                   this.util.add_test_image(nb_channel_id, "Integration_H_NB_enhanced_denoise", testmode);
             }
 
@@ -15333,7 +15922,7 @@ RGBHa_init(RGB_id, rgb_is_linear, testmode)
 
             default:
                   if (this.par.RGBHa_remove_stars.val && !this.RGBHa_H_enhanced_info.starless) {
-                        if (!this.par.use_starxterminator.val && !this.par.use_starnet2.val) {
+                        if (!this.isStarRemovalToolSelected()) {
                               this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
                               this.util.throwFatalError(this.RGBHaNoStarRemovalError());
                         }
@@ -15591,17 +16180,20 @@ testRGBHaMapping1(savelog)
 
             var color_win_HT = this.util.copyWindow(color_win, this.ppar.win_prefix + "RGBHa_RGB_original_HT");
             console.writeln("testRGBHaMapping, stretch image " + color_win_HT.mainView.id);
-            color_win_HT = this.runHistogramTransform(color_win_HT, false, 'RGB');
+            color_win_HT = this.runHistogramTransform(color_win_HT, true, 'RGB');
 
             var test_win = this.util.copyWindow(color_win, this.ppar.win_prefix + "RGBHa_RGB_mapped");
 
             this.RGBHa_init(test_win.mainView.id, true, true);
 
-            test_win = this.runHistogramTransform(test_win, false, 'RGB');
+            test_win = this.runHistogramTransform(test_win, true, 'RGB');
             
             this.RGBHa_mapping(test_win.mainView.id);
 
-            this.util.closeWindowsFromArray(images);
+            if (images != null) {
+                  // Channel images, not used with color/OSC files
+                  this.util.closeWindowsFromArray(images);
+            }
       }
 
       this.util.addProcessingStep("Ha mapping to RGB processing completed");
@@ -15703,9 +16295,6 @@ createRGBstars()
       } else if (this.par.use_blurxterminator.val) {
             console.writeln("RGB stars, run BlurXTerminator on RGB stars image " + win.mainView.id);
             this.runBlurXTerminator(win, false);
-      } else if (this.par.use_graxpert_deconvolution.val) {
-            console.writeln("RGB stars, run GraXpert deconvolution on RGB stars image " + win.mainView.id);
-            this.runGraXpertDeconvolution(win);
       }
 
       console.writeln("RGB stars, run noise reduction on RGB stars image " + win.mainView.id);
@@ -15725,7 +16314,8 @@ createRGBstars()
 
       // Remove stars and get the stars image
       console.writeln("RGB stars, remove stars from image " + win.mainView.id);
-      let stars_win_HT = this.removeStars(win, true, true, null, null, this.par.unscreen_stars.val);
+      // Image is already stretched so it is not linear any more
+      let stars_win_HT = this.removeStars(win, false, true, null, null, this.par.unscreen_stars.val);
       if (stars_win_HT == null) {
             this.util.throwFatalError("Could not create RGB stars image, removeStars failed.");
       }
@@ -15824,7 +16414,7 @@ processRGBimage(RGBmapping)
                   this.runBackgroundNeutralization(ImageWindow.windowById(this.RGB_processed_id));
             }
             if (!gc_done && this.par.bxt_correct_only_before_cc.val && this.par.use_blurxterminator.val) {
-                  this.runBlurXTerminator(this.RGB_win, true);
+                  this.runBlurXTerminator(ImageWindow.windowById(this.RGB_processed_id), true);
             }
             /* Color calibration on RGB
             */
@@ -15847,8 +16437,6 @@ processRGBimage(RGBmapping)
                   if (!this.par.skip_sharpening.val) {
                         if (this.par.use_blurxterminator.val) {
                               this.runBlurXTerminator(ImageWindow.windowById(this.RGB_processed_id), false);
-                        } else if (this.par.use_graxpert_deconvolution.val) {
-                              this.runGraXpertDeconvolution(ImageWindow.windowById(this.RGB_processed_id));
                         }
                   }
                   /* Check noise reduction only after BlurXTerminator. */
@@ -16121,7 +16709,7 @@ autointegrateNarrowbandPaletteBatch(parent, auto_continue)
                   var image_name = this.narrowbandPaletteBatchFinalImage(this.global.narrowBandPalettes[i].name, this.util.ensure_win_prefix(finalImageId), false);
                   this.util.batchWindowSetPosition(image_name, batch_image_cnt);
                   batch_image_cnt++;
-                  if (this.util.findWindow(this.ppar.win_prefix + finalImageId + "_enh") != null) {
+                  if (this.util.findWindow(this.util.ensure_win_prefix(finalImageId) + "_enh") != null) {
                         image_name = this.narrowbandPaletteBatchFinalImage(this.global.narrowBandPalettes[i].name, this.util.ensure_win_prefix(finalImageId) + "_enh", true);
                         this.util.batchWindowSetPosition(image_name, batch_image_cnt);
                         batch_image_cnt++;
@@ -16380,12 +16968,13 @@ find_left_right(image,row)
                   cnt = 0;
             }
             if (cnt > this.par.crop_tolerance.val) {
-                  console.writeln("find left: over tolerance value ", this.par.crop_tolerance.val, " crop edge at col ", col_left, " (", col_left, " pixels from left)");
                   col_left = col+1;
+                  console.writeln("find left: over tolerance value ", this.par.crop_tolerance.val, " crop edge at col ", col_left, " (", col_left, " pixels from left)");
                   break;
             }
       }
       let col_right = image.width-1;
+      cnt = 0;
       for (let col=col_mid; col<image.width; col++) {
             let p= image.sample(col, row);
             if (!this.pointIsValidCrop(p)) {
@@ -16424,7 +17013,7 @@ findMaximalBoundingBox(lowClipImage)
             row_mid = Math.floor(lowClipImage.height / 2) - 10;
             p = lowClipImage.sample(col_mid, row_mid);
       }
-      if (p > this.par.crop_rejection_low_limit.val) {
+      if (!this.pointIsValidCrop(p)) {
             // Could also accept a % of rejection
             return { box: null, crop_errors: "Middle pixel not valid in integration of lowest value for Crop, possibly not enough overlap" };
       }
@@ -16493,8 +17082,9 @@ findBounding_box(lowClipImageWindow)
 
       let res = this.findMaximalBoundingBox(image);
       let box = res.box;
+      let full_box = [0, image.width-1, 0, image.height-1];
       if (box == null) {
-            return { success: false, box: [0, image.width-1, 0, image.height-1], crop_errors: res.crop_errors };
+            return { success: false, box: full_box, crop_errors: res.crop_errors };
       }
       let [top_row,bottom_row,left_col,right_col] = box;
 
@@ -16541,6 +17131,7 @@ findBounding_box(lowClipImageWindow)
                                     }
                               }
                         }
+                        break;
 
                   case (1):
                         {
@@ -16557,6 +17148,7 @@ findBounding_box(lowClipImageWindow)
                                     }
                               }
                         }
+                        break;
 
                   case (2):
                         {
@@ -16574,6 +17166,7 @@ findBounding_box(lowClipImageWindow)
                                     }
                               }
                         }
+                        break;
 
                   case (3):
                         {
@@ -16591,7 +17184,13 @@ findBounding_box(lowClipImageWindow)
                                     }
                               }
                         }
+                        break;
              } // switch
+
+            if (left_col >= right_col || top_row >= bottom_row) {
+                  // Borders moved past each other
+                  return { success: false, box: full_box, crop_errors: "Crop failed, no valid area found for crop." };
+            }
 
             corner ++;
             // Check end of cycle
@@ -16615,6 +17214,10 @@ findBounding_box(lowClipImageWindow)
       let number_cycle = 0;
       let any_border_inwards = false;
       for (;;) {
+            if (left_col >= right_col || top_row >= bottom_row) {
+                  // Borders moved past each other
+                  return { success: false, box: full_box, crop_errors: "Crop failed, no valid area found for crop." };
+            }
             // Ensure that we terminate in case of unreasonable borders
             number_cycle += 1;
             if (number_cycle>100) 
@@ -16952,7 +17555,7 @@ createCropInformationEx()
                   this.util.closeOneWindow(lowClipImageWindow);
             }
 
-            this.crop_truncate_amount = res.truncate_amount;
+            this.crop_truncate_amount = res.success ? res.truncate_amount : null;    // null, no cropping
             this.crop_lowClipImageName = integratedImageName; // crop info is saved to integrated image
 
       } else {
@@ -16996,7 +17599,7 @@ createCropInformationEx()
             // Rename copy to original name
             lowClipImageWindowCopy.mainView.id = lowClipImageName;
 
-            this.crop_truncate_amount = res.truncate_amount;
+            this.crop_truncate_amount = res.success ? res.truncate_amount : null;    // null, no cropping
             this.crop_lowClipImageName = lowClipImageName;       // save the name for saving to disk
       }
       // Autostretch for the convenience of the user
@@ -17051,7 +17654,7 @@ findCropInformationAutoContinue()
       }
       this.crop_lowClipImageName = lowClipImageName;       // save the name for minimizing
       var res = this.calculate_crop_amount(lowClipImageName, lowClipImageName, true);
-      this.crop_truncate_amount = res.truncate_amount;
+      this.crop_truncate_amount = res.success ? res.truncate_amount : null;    // null, no cropping
       if (res.success) {
             this.util.addWarningStatus(res.crop_errors);
       } else {
@@ -17124,7 +17727,7 @@ get_local_copies_of_parameters()
       this.local_debayer_pattern = this.par.debayer_pattern.val;
       this.local_RGBHa_prepare_method = this.par.RGBHa_prepare_method.val;
       this.local_RGBHa_combine_method = this.par.RGBHa_combine_method.val;
-}3
+}
 
 // Error text when RGBHa star removal is requested but no star removal tool can be used.
 // Tells if a tool was enabled but is not installed, check_available_processes() disables those.
@@ -17137,11 +17740,20 @@ RGBHaNoStarRemovalError()
       if (this.global.unavailable_processes.indexOf("StarNet2") != -1) {
             missing.push("StarNet2");
       }
+      if (this.global.unavailable_processes.indexOf("MLStarExtraction") != -1) {
+            missing.push("MLStarExtraction");
+      }
       if (missing.length > 0) {
             return "RGBHa_remove_stars is set but " + missing.join(" and ") + (missing.length > 1 ? " are" : " is") + " not available";
       } else {
-            return "RGBHa_remove_stars is set but neither StarNet nor StarXterminator is enabled";
+            return "RGBHa_remove_stars is set but no star removal tool (StarXTerminator, StarNet2 or MLStarExtraction) is enabled";
       }
+}
+
+// Returns true if a star removal tool is selected
+isStarRemovalToolSelected()
+{
+      return this.par.use_starxterminator.val || this.par.use_starnet2.val || this.par.use_mlstarextraction.val;
 }
 
 // Returns true if a process can be created, i.e. it is installed.
@@ -17155,10 +17767,10 @@ isProcessAvailable(createProcess)
       }
 }
 
-isGraXpertAvailable()
+// LocalContrastTransformation is included in PixInsight starting from version 1.9.6 build 1727
+isLocalContrastTransformationAvailable()
 {
-      var path = this.par.graxpert_path.val;
-      return path != "" && (File.exists(path) || File.directoryExists(path));
+      return this.isProcessAvailable(() => new LocalContrastTransformation);
 }
 
 // Record a decision made by an Auto option. what is the decided thing, choice is
@@ -17245,26 +17857,27 @@ resolveAutoTools()
       this.resolveAutoTool("gradient correction", [
             { name: "GradientCorrection", param: this.par.use_gradientcorrection, available: () => this.global.is_gc_process },
             { name: "MultiscaleGradientCorrection", param: this.par.use_multiscalegradientcorrection, available: () => false },
-            { name: "GraXpert", ai: true, external: true, param: this.par.use_graxpert, available: () => false },
             { name: "ABE", param: this.par.use_abe, available: () => false },
             { name: "DBE", param: this.par.use_dbe, available: () => false }
       ]);
+      // MLDenoise keeps GPU memory reserved until PixInsight is closed, so NoiseXTerminator is first
       this.resolveAutoTool("noise removal", [
-            { name: "MLDenoise", ai: true, param: this.par.use_mldenoise,
-              available: () => this.par.mldenoise_model_path.val != "" && File.exists(this.par.mldenoise_model_path.val) &&
-                               this.isProcessAvailable(() => new MLDenoise) },
             { name: "NoiseXTerminator", ai: true, external: true, param: this.par.use_noisexterminator, available: () => this.isProcessAvailable(() => new NoiseXTerminator) },
+            { name: "MLDenoise", ai: true, param: this.par.use_mldenoise,
+              available: () => this.isMLModelSet(this.par.mldenoise_model_path, () => new MLDenoise) &&
+                               this.isProcessAvailable(() => new MLDenoise) },
             { name: "DeepSNR", ai: true, external: true, param: this.par.use_deepsnr, available: () => this.isProcessAvailable(() => new DeepSNR) },
-            { name: "GraXpert denoise", ai: true, external: true, param: this.par.use_graxpert_denoise, available: () => this.isGraXpertAvailable() },
             { name: "MultiscaleLinearTransform", param: this.par.use_mlt_noise_reduction, available: () => true }
       ]);
       this.resolveAutoTool("star removal", [
             { name: "StarXTerminator", ai: true, external: true, param: this.par.use_starxterminator, available: () => this.isProcessAvailable(() => new StarXTerminator) },
-            { name: "StarNet2", ai: true, external: true, param: this.par.use_starnet2, available: () => this.isProcessAvailable(() => new StarNet2) }
+            { name: "StarNet2", ai: true, external: true, param: this.par.use_starnet2, available: () => this.isProcessAvailable(() => new StarNet2) },
+            { name: "MLStarExtraction", ai: true, param: this.par.use_mlstarextraction,
+              available: () => this.isMLModelSet(this.par.mlstarextraction_model_path, () => new MLStarExtraction) &&
+                               this.isProcessAvailable(() => new MLStarExtraction) }
       ]);
       this.resolveAutoTool("deconvolution", [
             { name: "BlurXTerminator", ai: true, external: true, param: this.par.use_blurxterminator, available: () => this.isProcessAvailable(() => new BlurXTerminator) },
-            { name: "GraXpert deconvolution", ai: true, external: true, param: this.par.use_graxpert_deconvolution, available: () => this.isGraXpertAvailable() },
             { name: "MultiscaleLinearTransform", param: this.par.use_mlt_sharpening, available: () => true }
       ]);
 }
@@ -17294,7 +17907,7 @@ isAutoSPCC()
 // Auto SPCC. If SPCC is not selected by the user, use SPCC for RGB data.
 // Not used with narrowband data. Must be called after channel mapping when we
 // know if we process narrowband data. If image solving or SPCC fails, for example
-// when the Gaia DR3/SP database is not installed, ColorCalibration is used instead.
+// when no Gaia DR4/SP or DR3/SP database is installed, ColorCalibration is used instead.
 // In test mode Auto SPCC is not used so test results do not depend on the
 // installed database. SPCC can still be selected explicitly.
 resolveAutoSPCC()
@@ -17399,8 +18012,8 @@ autoDrizzleSettingsReason()
             return "comet alignment";
       } else if (this.par.start_from_imageintegration.val) {
             return "start from ImageIntegration";
-      } else if (this.par.skip_subframeselector.val) {
-            return "SubframeSelector is not run";
+      } else if (this.par.skip_imageanalysis.val) {
+            return "ImageAnalysis is not run";
       } else {
             return null;
       }
@@ -17408,7 +18021,7 @@ autoDrizzleSettingsReason()
 
 // Auto drizzle. Use drizzle if images are undersampled, there are enough images
 // for drizzle in every filter and the drizzled image is not too large. Must be
-// called after SubframeSelector has measured median FWHM and before StarAlignment
+// called after ImageAnalysis has measured median FWHM and before StarAlignment
 // that generates drizzle data.
 // filtered_lights has light files for each filter, fileNames are the files to be aligned.
 resolveAutoDrizzle(filtered_lights, fileNames)
@@ -17459,7 +18072,7 @@ resolveAutoDrizzle(filtered_lights, fileNames)
             // Already aligned files are used as is, they must have drizzle data
             var aligned = this.getFileProcessedStatus(fileNames, '_r').processed;
             for (var i = 0; i < aligned.length; i++) {
-                  if (!File.exists(aligned[i].replace(".xisf", ".xdrz"))) {
+                  if (!File.exists(File.changeExtension(aligned[i], ".xdrz"))) {
                         reason = "already aligned files have no drizzle data";
                         break;
                   }
@@ -17652,8 +18265,26 @@ check_available_processes()
                   this.par.use_mldenoise.val = false;
             }
             if (this.par.use_mldenoise.val) {
-                  if (this.par.mldenoise_model_path.val == "") {
-                        this.util.throwFatalError("MLDenoise model path is not specified, set the model file in the Tools / MLDenoise section");
+                  if (this.par.mldenoise_model_path.val == "" && !this.isMLModelSet(this.par.mldenoise_model_path, () => new MLDenoise)) {
+                        this.util.throwFatalError("MLDenoise model file is not set. Set the model file in the Tools / MLDenoise section, " +
+                                                  "or select it in the MLDenoise preferences (wrench icon). " +
+                                                  "Using the preferences needs PixInsight 1.9.6 build 1725 or newer.");
+                  }
+            }
+      }
+      if (this.par.use_mlstarextraction.val) {
+            try {
+                  P = new MLStarExtraction;
+            } catch (e) {
+                  this.util.addWarningStatus("MLStarExtraction not available");
+                  this.global.unavailable_processes.push("MLStarExtraction");
+                  this.par.use_mlstarextraction.val = false;
+            }
+            if (this.par.use_mlstarextraction.val) {
+                  if (this.par.mlstarextraction_model_path.val == "" && !this.isMLModelSet(this.par.mlstarextraction_model_path, () => new MLStarExtraction)) {
+                        this.util.throwFatalError("MLStarExtraction model file is not set. Set the model file in the Tools / MLStarExtraction section, " +
+                                                  "or select it in the MLStarExtraction preferences (wrench icon). " +
+                                                  "Using the preferences needs PixInsight 1.9.6 build 1725 or newer.");
                   }
             }
       }
@@ -17734,7 +18365,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
       this.util.printMemoryStatus("Start processing");
 
        this.stepno = 1;
-       this.global.subframeselector_call_count = 0;
+       this.global.imageanalysis_call_count = 0;
 
        if (this.par.fast_mode.val) {
             if (this.ppar.win_prefix == "")  {
@@ -17766,6 +18397,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
        this.is_rgb_files = false;
        this.is_narrowband_files = false;
        this.is_color_files = false;
+       this.channels_extracted = false;
        this.luminance_id = null;
        this.red_id = null;
        this.green_id = null;
@@ -17794,6 +18426,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
        this.medianFWHM = null;
        this.linear_fit_rerefence_id = null;
        this.imageSolver.solved_imageId = null;
+       this.imageSolver.current_telescope_name = "";
 
        this.check_available_processes();
  
@@ -17840,6 +18473,10 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
        }
        console.noteln("--------------------------------------");
        this.util.addProcessingStepAndStatusInfo("Start processing : " + txt);
+       if (this.util.step_recorder != null) {
+             // Options and other general information are not part of the first step
+             this.util.step_recorder.recordClearPending();
+       }
        console.writeln("auto_continue : " + auto_continue + ", autocontinue_narrowband : " + autocontinue_narrowband);
  
        if (this.gui) {
@@ -17928,7 +18565,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
                               (this.preprocessed_images == this.global.start_images.NONE ||
                                this.preprocessed_images == this.global.start_images.L_R_G_B_GC ||
                                this.preprocessed_images == this.global.start_images.L_R_G_B);
-             var RGBmapping = { combined: false, stretched: false, channel_noise_reduction: false, channels_from_mappings: "" };
+             var RGBmapping = { combined: false, stretched: false, luminance_stretched: false, channel_noise_reduction: false, channels_from_mappings: "" };
  
              this.util.runGarbageCollection();
 
@@ -17973,7 +18610,11 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
                    this.flowchart.flowchartParentBegin("LRGB");
                    this.flowchart.flowchartChildBegin("L");
 
-                   this.LRGBEnsureMask(null);
+                   if (RGBmapping.luminance_stretched) {
+                        this.LRGBEnsureMaskEx(this.luminance_id, true);
+                   } else {
+                        this.LRGBEnsureMask(null);
+                   }
                    this.processLimage(RGBmapping);
                    
                    this.flowchart.flowchartChildEnd("L");
@@ -18090,7 +18731,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
                    */
                    if (this.par.skip_sharpening.val) {
                          console.writeln("No sharpening on " + LRGB_processed_HT_id);
-                   } else if (this.par.use_blurxterminator.val || this.par.use_graxpert_deconvolution.val) {
+                   } else if (this.par.use_blurxterminator.val) {
                         /* We have already applied BlurXTerminator on linear image. */
                   } else {
                          this.runMultiscaleLinearTransformSharpen(
@@ -18171,6 +18812,9 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
        }
  
        console.writeln("Basic processing completed");
+       if (this.util.step_recorder != null) {
+             this.util.step_recorder.recordFinalThumbnail(LRGB_processed_HT_id);
+       }
        this.flowchart.flowchartDone();
 
        this.save_images_in_save_id_list();
@@ -18282,10 +18926,11 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
        }
        this.endProcessingIconizeAndKeywordif(this.luminance_crop_id);     /* Integration_L_crop */
 
-       if (this.RGB_stars_win != null) {
+       // Linear Integration_RGB_stars may already be closed by closeTempWindows, then mainView is null
+       if (this.RGB_stars_win != null && !this.RGB_stars_win.isNull && this.RGB_stars_win.mainView != null) {
              this.endProcessingIconizeAndKeywordif(this.RGB_stars_win.mainView.id); /* Integration_RGB_stars (linear) */
        }
-       if (this.RGB_stars_win_HT != null) {
+       if (this.RGB_stars_win_HT != null && !this.RGB_stars_win_HT.isNull && this.RGB_stars_win_HT.mainView != null) {
              this.setFinalImageKeyword(ImageWindow.windowById(this.RGB_stars_win_HT.mainView.id));   /* Integration_RGB_stars (non-linear) */
        }
 
@@ -18385,8 +19030,9 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
              this.util.addProcessingStep(this.alignedFiles.length + " files accepted");
              this.util.addProcessingStep("best_ssweight="+this.global.best_ssweight);
              this.util.addProcessingStep("best_image="+this.global.best_image);
-             var totalexptime = this.L_images.exptime + this.R_images.exptime + this.G_images.exptime +
-                                this.B_images.exptime + this.C_images.exptime;
+             var totalexptime = this.getTotalExptime([ this.L_images.exptime, this.R_images.exptime, this.G_images.exptime,
+                                                       this.B_images.exptime, this.H_images.exptime, this.S_images.exptime,
+                                                       this.O_images.exptime, this.C_images.exptime ]);
              this.util.addProcessingStep("total exptime="+totalexptime);
              
              console.writeln("");
@@ -18440,6 +19086,9 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
                   this.util.closeOneWindow(flowchart_win);
                   bitmap.clear();
                   this.global.flowchart_image = null;
+            }
+            if (this.par.flowchart_savehtml.val && !this.global.get_flowchart_data) {
+                  this.saveFlowchartReport();
             }
             console.flush();
             this.util.stopTimer(start_timer, "Print flowchart");
@@ -18513,6 +19162,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
        }
 
        this.imageSolver.solved_imageId = null;
+       this.imageSolver.current_telescope_name = "";
        this.clearAutoSelected(this.par.use_spcc);
        this.clearAutoSelected(this.par.use_drizzle);
 
@@ -18613,7 +19263,7 @@ getProcessDefaultValues()
       this.printProcessDefaultValues("new ImageCalibration", new ImageCalibration);
       this.printProcessDefaultValues("new IntegerResample", new IntegerResample);
       this.printProcessDefaultValues("new CosmeticCorrection", new CosmeticCorrection);
-      this.printProcessDefaultValues("new SubframeSelector", new SubframeSelector);
+      this.printProcessDefaultValues("new ImageAnalysis", new ImageAnalysis);
       this.printProcessDefaultValues("new PixelMath", new PixelMath);
       if (this.par.use_starnet2.val) {
             try {
@@ -18647,6 +19297,9 @@ getProcessDefaultValues()
       this.printProcessDefaultValues("new StarMask", new StarMask);
       this.printProcessDefaultValues("new HDRMultiscaleTransform", new HDRMultiscaleTransform);
       this.printProcessDefaultValues("new LocalHistogramEqualization", new LocalHistogramEqualization);
+      if (this.isLocalContrastTransformationAvailable()) {
+            this.printProcessDefaultValues("new LocalContrastTransformation", new LocalContrastTransformation);
+      }
       this.printProcessDefaultValues("new MorphologicalTransformation", new MorphologicalTransformation);
       this.printProcessDefaultValues("new ArcsinhStretch", new ArcsinhStretch);
       try {
@@ -18663,6 +19316,11 @@ getProcessDefaultValues()
             this.printProcessDefaultValues("new MLDenoise", new MLDenoise);
       } catch (e) {
             console.criticalln("MLDenoise not available");
+      }
+      try {
+            this.printProcessDefaultValues("new MLStarExtraction", new MLStarExtraction);
+      } catch (e) {
+            console.criticalln("MLStarExtraction not available");
       }
       try {
             this.printProcessDefaultValues("new BlurXTerminator", new BlurXTerminator);
@@ -18694,7 +19352,7 @@ this.autointegrateNarrowbandPaletteBatch = autointegrateNarrowbandPaletteBatch;
 this.enhancementsProcessingEngine = this.enhancementsProcessingEngine;
 
 // Utility processing functions
-this.subframeSelectorMeasure = subframeSelectorMeasure;
+this.imageAnalysisMeasure = imageAnalysisMeasure;
 this.getFilterValues = getFilterValues;
 this.getMetricsFilteredOut = getMetricsFilteredOut;
 this.measurementTextForFilename = measurementTextForFilename;

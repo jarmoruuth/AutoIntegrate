@@ -44,6 +44,7 @@ class AutoIntegrateNarrowbandSelectMultipleDialog extends Dialog
       constructor(global, util, mappings_list)
       {
             super();
+            this.global = global;
             this.util = util;
             this.restyle();
 
@@ -74,7 +75,7 @@ class AutoIntegrateNarrowbandSelectMultipleDialog extends Dialog
             }
             this.checked_status[i] = checked
 
-            var cb = new CheckBox( this );
+            let cb = new CheckBox( this );
             cb.text = this.global.narrowBandPalettes[i].name;
             cb.toolTip = "<p>R: " + this.global.narrowBandPalettes[i].R + ", G: " + this.global.narrowBandPalettes[i].G + ", B: " + this.global.narrowBandPalettes[i].B + "</p>";
             cb.checked = checked;
@@ -199,14 +200,14 @@ this.filterSectionbarcontrols = [];
 this.extract_channel_mapping_values = [ "None", "LRGB", "Dual-band (Ha/OIII)", "HSO", "HOS" ];
 this.RGBNB_mapping_values = [ 'H', 'S', 'O', '' ];
 this.use_weight_values = [ 'Generic', 'Noise', 'Stars', 'PSF Signal', 'PSF Signal scaled', 'FWHM scaled', 'Eccentricity scaled', 'SNR scaled', 'Star count' ];
-this.filter_limit_values = [ 'None', 'FWHM', 'Eccentricity', 'PSFSignal', 'PSFPower', 'SNR', 'Stars'];
-this.filter_sort_values = [ 'SSWEIGHT', 'FWHM', 'Eccentricity', 'PSFSignal', 'PSFPower', 'SNR', 'Stars', 'File name' ];
+this.filter_limit_values = [ 'None', 'FWHM', 'Eccentricity', 'PSFSignal', 'SNR', 'Stars'];
+this.filter_sort_values = [ 'SSWEIGHT', 'FWHM', 'Eccentricity', 'PSFSignal', 'SNR', 'Stars', 'File name' ];
 this.outliers_methods = [ 'Two sigma', 'One sigma', 'IQR' ];
 this.use_linear_fit_values = [ 'Auto', 'Min RGB', 'Max RGB', 'Min LRGB', 'Max LRGB', 'Red', 'Green', 'Blue', 'Luminance', 'No linear fit' ];
 this.use_clipping_values = [ 'Auto1', 'Auto2', 'Percentile', 'Sigma', 'Averaged sigma', 'Winsorised sigma', 'Linear fit', 'ESD', 'None' ]; 
 this.narrowband_linear_fit_values = [ 'Auto', 'Min', 'Max', 'H', 'S', 'O', 'None' ];
 this.imageintegration_normalization_values = [ 'Additive', 'Adaptive', 'None' ];
-this.imageintegration_combination_values = [ 'Average', 'Median', 'Minimum', 'Maximum' ];
+this.imageintegration_combination_values = [ 'Average', 'Median', 'Minimum', 'Maximum', 'Biweight location' ];
 this.noise_reduction_strength_values = [ '0', '1', '2', '3', '4', '5', '6'];
 this.column_count_values = [ 'Auto', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10',
                             '11', '12', '13', '14', '15', '16', '17', '18', '19', '20' ];
@@ -215,7 +216,6 @@ this.spcc_white_reference_values = [ 'Average Spiral Galaxy', 'Photon Flux' ];
 this.target_binning_values = [ 'Auto', 'None',  '1', '2', '3', '4', '5', '6', '7', '8', '9', '10' ];
 this.target_drizzle_values = [ 'Auto', 'None',  '2', '4' ];
 this.target_type_values = [ 'Default', 'Galaxy', 'Nebula', 'Star cluster' ];
-this.graxpert_batch_size_values = [ '1', '2', '4', '8', '16', '32' ];
 this.RGBHa_preset_values = [ 'Combine Continuum Subtract', 'SPCC Continuum Subtract' ];
 this.RGBHa_prepare_method_values = [ 'Continuum Subtract', 'Basic' ];
 this.RGBHa_combine_time_values = [ 'Stretched', 'SPCC linear' ];
@@ -230,7 +230,7 @@ this.screen_size = "Unknown";       // Screen wxh size as a string
 this.screen_width = 0;              // Screen width in pixels
 this.screen_height = 0;             // Screen height in pixels
 
-this.metricsVisualizerToolTip =            "<p>Show SubframeSelector metrics visualizer dialog.</p>" +
+this.metricsVisualizerToolTip =            "<p>Show ImageAnalysis metrics visualizer dialog.</p>" +
                                           "<p>Before using metrics visualizer, ensure that you have loaded light files.</p>" +
                                           "<p>Filtering settings in the <i>Preprocessing / Weighting and filtering settings</i> section " +
                                           "are used for visualization.</p>" +
@@ -255,9 +255,9 @@ update_enhancements_target_image_window_list(current_item)
       this.util.stopTimer(start_timer, "Update enhancements target image window list");
 }
 
-close_undo_images()
+close_undo_images(at_exit = false)
 {
-      this.enhancements_gui.close_undo_images();
+      this.enhancements_gui.close_undo_images(at_exit);
 }
 
 forceNewHistogram(target_win)
@@ -287,6 +287,63 @@ flowchartUpdated()
       }
 }
 
+// Check if flowchart HTML can be created now
+flowchartHtmlAvailable(title)
+{
+      if (this.global.is_processing != this.global.processing_state.none) {
+            return false;
+      }
+      if (this.global.flowchartData == null) {
+            new MessageBox("No flowchart data available.", title, StdIcon.Information ).execute();
+            return false;
+      }
+      return true;
+}
+
+// Show flowchart HTML in a PixInsight window. The file is needed only when the window is open.
+showFlowchartHtml()
+{
+      if (!this.flowchartHtmlAvailable("Show HTML")) {
+            return;
+      }
+      var filename = File.systemTempDirectory + "/AutoIntegrateFlowchart" + Date.now() + ".html";
+      try {
+            var report = new AutoIntegrateFlowchartReport(this.global);
+            report.save(filename, this.global.flowchartData);
+            var dialog = new AutoIntegrateFlowchartReportDialog(this.util, filename);
+            dialog.execute();
+      } catch (ex) {
+            console.criticalln("Failed to show flowchart HTML, " + ex);
+            new MessageBox("Failed to show flowchart HTML: " + ex, "Show HTML", StdIcon.Error ).execute();
+      } finally {
+            if (File.exists(filename)) {
+                  File.remove(filename);
+            }
+      }
+}
+
+exportFlowchartHtml()
+{
+      if (!this.flowchartHtmlAvailable("Export flowchart")) {
+            return;
+      }
+      var saveFileDialog = new SaveFileDialog();
+      saveFileDialog.caption = "Export flowchart as HTML";
+      saveFileDialog.filters = [["HTML files", "*.html"], ["All files", "*.*"]];
+      var dir = this.global.outputRootDir != "" ? this.global.outputRootDir : this.ppar.lastDir;
+      saveFileDialog.initialPath = (dir ? this.util.ensurePathEndSlash(dir) : "") + "AutoIntegrateFlowchart.html";
+      if (!saveFileDialog.execute()) {
+            return;
+      }
+      try {
+            var report = new AutoIntegrateFlowchartReport(this.global);
+            report.save(saveFileDialog.filePath, this.global.flowchartData);
+      } catch (ex) {
+            console.criticalln("Failed to export flowchart, " + ex);
+            new MessageBox("Failed to export flowchart: " + ex, "Export flowchart", StdIcon.Error ).execute();
+      }
+}
+
 copyFileNames(fileNames)
 {
       if (fileNames == null) {
@@ -300,8 +357,11 @@ copyFileNames(fileNames)
       return copy;
 }
 
-generateNewFlowchartData(parent)
+// If before_processing is true then processing is started after this also when
+// getting the flowchart data fails, so a failure is only a warning.
+generateNewFlowchartData(parent, before_processing = false)
 {
+      this.util.restoreOutputRootDir();
       var savedOutputRootDir = this.global.outputRootDir;
 
       this.util.beginLog();
@@ -345,7 +405,11 @@ generateNewFlowchartData(parent)
       try {
             this.engine.autointegrateProcessingEngine(parent, false, false, "Generate flowchart data");
       } catch (x) {
-            this.util.addCriticalStatus("generateNewFlowchartData failed calling autointegrateProcessingEngine:" + x);
+            if (before_processing) {
+                  this.util.addWarningStatus("Could not get flowchart data before processing, flowchart is generated during processing: " + x);
+            } else {
+                  this.util.addCriticalStatus("generateNewFlowchartData failed calling autointegrateProcessingEngine:" + x);
+            }
             this.global.flowchartData = null;
             this.global.is_processing = this.global.processing_state.none;
             succp = false;
@@ -481,12 +545,17 @@ setWindowPrefixHelpTip(default_prefix)
                                      this.windowPrefixHelpTips.toolTip;
 
       this.windowPrefixComboBox.clear();
-      this.autoContinueWindowPrefixComboBox.clear();
       var pa = this.get_win_prefix_combobox_array(default_prefix);
       this.guitools.addArrayToComboBox(this.windowPrefixComboBox, pa);
-      this.guitools.addArrayToComboBox(this.autoContinueWindowPrefixComboBox, pa);
       this.windowPrefixComboBox.editText = this.validateWindowPrefix(this.ppar.win_prefix);
       this.windowPrefixComboBox.currentItem = pa.indexOf(this.validateWindowPrefix(this.ppar.win_prefix));
+
+      // Updating the list changes the text to the first item, keep the prefix given by the user
+      var autocontinue_win_prefix = this.ppar.autocontinue_win_prefix;
+      this.autoContinueWindowPrefixComboBox.clear();
+      this.guitools.addArrayToComboBox(this.autoContinueWindowPrefixComboBox, this.get_win_prefix_combobox_array(""));
+      this.ppar.autocontinue_win_prefix = autocontinue_win_prefix;
+      this.autoContinueWindowPrefixComboBox.editText = autocontinue_win_prefix;
 }
 
 fix_win_prefix_array()
@@ -600,30 +669,6 @@ savePersistentSettings(from_exit)
  * 
  */
 
-// StarXTerminator settings
-//
-AImodelSizer(parent, name, param, toolTip) {
-      var AImodelLabel = this.guitools.newLabel(parent, name, "<p>Select AI model for " + name + "</p>" + toolTip);
-      var AImodelEdit = this.guitools.newTextEdit(parent, param, AImodelLabel.toolTip);
-      var AImodelButton = new ToolButton( parent );
-      AImodelButton.icon = parent.scaledResource(":/icons/select-file.png");
-      AImodelButton.toolTip = AImodelLabel.toolTip;
-      AImodelButton.setScaledFixedSize( 20, 20 );
-      AImodelButton.onClick = () =>
-      {
-            var ofd = new OpenFileDialog;
-            ofd.multipleSelections = false;
-            if (!ofd.execute()) {
-                  return;
-            }
-            AImodelEdit.text = File.extractName(ofd.fileName) + File.extractExtension(ofd.fileName);
-            param.val = AImodelEdit.text;
-      };
-      var AImodelSizer = this.guitools.newHorizontalSizer(0, true, [ AImodelLabel, AImodelEdit, AImodelButton ]);
-
-      return AImodelSizer
-}
-
 Autorun(parent)
 {
       console.writeln("AutoRun");
@@ -633,6 +678,7 @@ Autorun(parent)
       var stopped = true;
       var success = true;
       var first_step = true;
+      this.util.restoreOutputRootDir();
       var savedOutputRootDir = this.global.outputRootDir;
       var batch_narrowband_palette_mode = this.isbatchNarrowbandPaletteMode();
       var batch_files = [];
@@ -644,8 +690,13 @@ Autorun(parent)
 
       if (substack_mode && this.global.lightFileNames) {
             console.writeln("AutoRun substack size " + substack_size);
-            for (var i = 0; i < this.global.lightFileNames.length; i += substack_size) {
-                  substack_files[substack_files.length] = this.global.lightFileNames.slice(i, i + substack_size);
+            // Use integer limits so that each file is in exactly one substack
+            for (var i = 0; i < this.par.substack_count.val; i++) {
+                  var substack_start = Math.floor(i * this.global.lightFileNames.length / this.par.substack_count.val);
+                  var substack_end = Math.floor((i + 1) * this.global.lightFileNames.length / this.par.substack_count.val);
+                  if (substack_end > substack_start) {
+                        substack_files[substack_files.length] = this.global.lightFileNames.slice(substack_start, substack_end);
+                  }
             }
             this.par.integrate_only.val = true;
       }
@@ -747,7 +798,7 @@ Autorun(parent)
                         } else if (batch_narrowband_palette_mode || this.par.batch_mode.val) {
                               console.writeln("Do not get flowchart data for batch mode");
                         } else {
-                              let succ = this.generateNewFlowchartData(parent);
+                              this.generateNewFlowchartData(parent, true);
                         }
                   } else {
                         console.writeln("Do not get flowchart data");
@@ -769,7 +820,9 @@ Autorun(parent)
                   catch(err) {
                         console.criticalln(err);
                         console.criticalln("Processing stopped!");
+                        this.flowchart.flowchartStopped(this.global.processing_canceled, err);
                         this.engine.writeProcessingStepsAndEndLog(null, false, null, true);
+                        this.engine.saveFailedFlowchartReport();
                         this.global.is_processing = this.global.processing_state.none;
                         stopped = true;
                         success = false;
@@ -998,7 +1051,8 @@ biasOptions(parent)
       parent.biasMasterFilesCheckBox = checkbox2;
       var checkbox3 = this.guitools.newCheckBox(parent, "Use on lights", this.par.bias_use_on_lights, 
             "<p>Use bias files on light frames.</p>" +
-            "<p>If there are master dark files, bias files are ignored on light frames unless explicitly enabled.</p>");
+            "<p>If there are master dark files, bias files are ignored on light frames unless explicitly enabled. " +
+            "Bias files are always used if Optimize is checked in dark files.</p>");
       var checkbox4 = this.guitools.newCheckBox(parent, "Use on darks", this.par.bias_use_on_darks,
             "<p>Use bias files on dark frames.</p>" +
             "<p>For modern CMOS sensors you should not use bias files on dark frames.</p>" +
@@ -1028,7 +1082,8 @@ darksOptions(parent)
       sizer.spacing = 4;
 
       var checkbox = this.guitools.newCheckBox(parent, "Pre-calibrate", this.par.pre_calibrate_darks, 
-            "<p>If checked darks are pre-calibrated with bias and not during ImageCalibration.</p>" );
+            "<p>If checked darks are pre-calibrated with bias and not during ImageCalibration.</p>" +
+            "<p>Bias files are subtracted from darks only if also Use on darks is checked in bias files.</p>" );
       var checkbox2 = this.guitools.newCheckBox(parent, "Optimize", this.par.optimize_darks, 
             "<p>If checked darks are optimized when calibrating lights.</p>" + 
             "<p>For modern CMOS cameras optimization should not be used.</p>" + 
@@ -1774,9 +1829,9 @@ updatePreviewNoImageInControl(control)
                   // scale the bitmap
                   let scale = 1;
                   if (bitmap.height > 1080) {
-                        scale = bitmap.height / 1080;
+                        scale = 1080 / bitmap.height;
                   }
-                  var scaled_bitmap = bitmap.scaledTo(bitmap.width * scale, bitmap.height * scale);
+                  var scaled_bitmap = bitmap.scaledTo(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
                   bitmap.clear();
                   bitmap = scaled_bitmap;
             }
@@ -1805,7 +1860,7 @@ updatePreviewNoImageInControl(control)
             startup_text.push("Visit the following resources for more information:");
             startup_text.push(" - AutoIntegrate documentation: " + this.global.autointegrateinfo_link);
             startup_text.push(" - AutoIntegrate user support forum: https://forums.ruuth.xyz/");
-            startup_text.push(" - AutoIntegrate video tutorials: https://www.youtube.com/@JarmoRuuth");
+            startup_text.push(" - AutoIntegrate video tutorials: https://www.youtube.com/@AutoIntegratePI");
       } else if (this.ppar.savedVersion != this.global.autointegrate_version) {
             // Started with a new version, show the version info
             if (this.global.debug) console.writeln("Started with a new version, show the version info");
@@ -1913,7 +1968,7 @@ createCombinedMosaicPreviewWin(imgWinArr)
                   for (var i = 0, x = 0; i < imgWinArr.length; i++) {
                         // console.writeln("createCombinedMosaicPreviewWin, i " + i + " x " + x);
                         var imgWin = imgWinArr[i];
-                        var bmp = this.getWindowBitmap(imgWin).scaledTo(width / 2, height / 2);
+                        var bmp = this.util.getScaledWindowBitmap(imgWin, width / 2, height / 2);
                         graphics.drawBitmap(x, height / 4, bmp);
                         x = width / 2;
                         bmp.clear();
@@ -1923,7 +1978,7 @@ createCombinedMosaicPreviewWin(imgWinArr)
                   for (var i = 0, y = 0; i < imgWinArr.length; i++) {
                         // console.writeln("createCombinedMosaicPreviewWin, i " + i + " y " + y);
                         var imgWin = imgWinArr[i];
-                        var bmp = this.getWindowBitmap(imgWin).scaledTo(width / 2, height / 2);
+                        var bmp = this.util.getScaledWindowBitmap(imgWin, width / 2, height / 2);
                         graphics.drawBitmap(width / 4, y, bmp);
                         y = height / 2;
                         bmp.clear();
@@ -1935,8 +1990,9 @@ createCombinedMosaicPreviewWin(imgWinArr)
             for (var i = 0, x = 0, y = 0; i < imgWinArr.length; i++) {
                   // console.writeln("createCombinedMosaicPreviewWin, i " + i + " x " + x + " y " + y);
                   var imgWin = imgWinArr[i];
-                  var bmp = this.getWindowBitmap(imgWin).scaledTo(width / 2, height / 2);
+                  var bmp = this.util.getScaledWindowBitmap(imgWin, width / 2, height / 2);
                   graphics.drawBitmap(x, y, bmp);
+                  bmp.clear();
                   if (x == 0) {
                         x = width / 2;
                   } else {
@@ -1978,12 +2034,13 @@ addOutputDir(parent)
       lbl.textAlignment = TextAlignment.Left|TextAlignment.VertCenter;
       lbl.toolTip = "<p>Give output root directory.</p>" +
                     "<p>If no directory is given then the path to the " + 
-                    "first light file is used as the output root directory." + 
+                    "first light file is used as the output root directory. " + 
                     "If lights files are read using a directory option then the selected directory " +
                     "is used as an output directory." +
                     "</p><p>" + 
                     "If a relative path is given then it will be appended " + 
-                    "to the first light file path.</p>" +
+                    "to the first light file path, or to the selected directory if lights files " +
+                    "are read using a directory option.</p>" +
                     "<p>If output directory is given with AutoContinue then output " + 
                     "goes to that directory and not into directory subtree.</p>" +
                     "<p>If directory does not exist it is created.</p>";
@@ -2268,26 +2325,35 @@ setReferenceImageInTreeBox(parent, node, reference_image, filename_postfix, filt
       }
 }
 
-guiSubframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurementFileNames, sort_order = null)
+guiImageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurementFileNames, sort_order = null)
 {
-      console.writeln("guiSubframeSelectorMeasure: fileNames.length " +  fileNames.length +", saved_measurements.length " + (this.global.saved_measurements ? this.global.saved_measurements.length : 0));
+      console.writeln("guiImageAnalysisMeasure: fileNames.length " +  fileNames.length +", saved_measurements.length " + (this.global.saved_measurements ? this.global.saved_measurements.length : 0));
+      var use_partial_measurements = false;
       if (this.global.saved_measurements && fileNames.length != this.global.saved_measurements.length) {
-            console.writeln("guiSubframeSelectorMeasure: fileNames.length != saved_measurements.length, need to measure all files");
+            console.writeln("guiImageAnalysisMeasure: fileNames.length != saved_measurements.length, need to measure all files");
             if (this.okToMeasureAllFiles(fileNames.length, this.global.saved_measurements.length)) {
                   // User confirmed, clear old measurements
-                  console.writeln("guiSubframeSelectorMeasure: clearing old measurements");
+                  console.writeln("guiImageAnalysisMeasure: clearing old measurements");
                   this.global.saved_measurements = null;
                   this.global.saved_measurements_sorted = null;
+            } else {
+                  // User wants to keep measurements that do not cover all files, for example
+                  // measurements from fast ImageAnalysis
+                  use_partial_measurements = fileNames.length > this.global.saved_measurements.length;
             }
       }
-      // Disable fast subframe selector while running this function to get measurements from all files
-      var saved_fastintegration_fast_subframeselector = this.par.fastintegration_fast_subframeselector.val;
+      // Disable fast ImageAnalysis while running this function to get measurements from all files
+      // and to filter outliers
+      var saved_fastintegration_fast_imageanalysis = this.par.fastintegration_fast_imageanalysis.val;
+      if (!use_partial_measurements) {
+            this.par.fastintegration_fast_imageanalysis.val = false;
+      }
 
-      var ret = this.engine.subframeSelectorMeasure(fileNames, weight_filtering, treebox_filtering, measurementFileNames, sort_order);
-
-      this.par.fastintegration_fast_subframeselector.val = saved_fastintegration_fast_subframeselector;
-
-      return ret;
+      try {
+            return this.engine.imageAnalysisMeasure(fileNames, weight_filtering, treebox_filtering, measurementFileNames, sort_order);
+      } finally {
+            this.par.fastintegration_fast_imageanalysis.val = saved_fastintegration_fast_imageanalysis;
+      }
 }
 
 // 1. Find image with biggest ssweight in treebox and update it in 
@@ -2301,7 +2367,7 @@ findBestImageFromTreeBoxFiles(treebox)
             return false;
       }
 
-      if (this.global.saved_measurements == null && !this.okToRunSubframeSelector()) {
+      if (this.global.saved_measurements == null && !this.okToRunImageAnalysis()) {
             return false;
       }
       this.util.addStatusInfo("Finding...");
@@ -2315,7 +2381,7 @@ findBestImageFromTreeBoxFiles(treebox)
       var all_files = checked_files.concat(unchecked_files);
 
       // get array of [ filename, weight ]
-      var ssWeights = this.guiSubframeSelectorMeasure(checked_files, false, false, all_files);
+      var ssWeights = this.guiImageAnalysisMeasure(checked_files, false, false, all_files);
 
       this.filtering_changed = false;
 
@@ -2653,6 +2719,8 @@ metricsVisualizerFilters(parent)
             return;
       }
 
+      this.engine.removeObsoleteFilterTypes();
+
       if (this.par.filter_limit1_type.val == 'None' &&
           this.par.filter_limit2_type.val == 'None' &&
           this.par.filter_limit3_type.val == 'None' &&
@@ -2732,9 +2800,9 @@ metricsVisualizerFilters(parent)
       }
 }
 
-okToRunSubframeSelector()
+okToRunImageAnalysis()
 {
-      var messagebox = new MessageBox("There are no measurements available. Do you want to run SubframeSelector now?",
+      var messagebox = new MessageBox("There are no measurements available. Do you want to run ImageAnalysis now?",
                                           "AutoIntegrate", StdIcon.Warning, StdButton.Yes, StdButton.No);
       if (messagebox.execute() != StdButton.Yes) {
             console.writeln("Cancelled.");
@@ -2766,7 +2834,7 @@ measureTreeBoxFiles(parent, pageIndex)
             return false;
       }
 
-      if (this.global.saved_measurements == null && !this.okToRunSubframeSelector()) {
+      if (this.global.saved_measurements == null && !this.okToRunImageAnalysis()) {
             return false;
       }
       console.noteln("Measuring...");
@@ -2781,7 +2849,7 @@ measureTreeBoxFiles(parent, pageIndex)
 
       var all_files = checked_files.concat(unchecked_files);
 
-      this.guiSubframeSelectorMeasure(all_files, false, false, all_files);
+      this.guiImageAnalysisMeasure(all_files, false, false, all_files);
 
       this.filtering_changed = false;
 
@@ -2821,7 +2889,7 @@ filterTreeBoxFiles(parent, pageIndex)
 
       // get treeboxfiles which is array of [ filename, checked, weight ]
       // sorted by weight
-      var treeboxfiles = this.guiSubframeSelectorMeasure(checked_files, true, true, all_files, this.par.sort_order_type.val);
+      var treeboxfiles = this.guiImageAnalysisMeasure(checked_files, true, true, all_files, this.par.sort_order_type.val);
 
       this.filtering_changed = false;
       this.util.updateStatusInfoLabel("Filtering done, " + treeboxfiles.length + " files", true);
@@ -3629,7 +3697,8 @@ writeOptionsMetadata(parent)
                   }
             }
             var metadata = {
-                  version: this.global.autointegrate_version,
+                  // Leave out the test version part, so metadata does not need to be updated for a release
+                  version: this.global.autointegrate_version.replace(/ test.*$/, ""),
                   generated: new Date().toString(),
                   options: options
             };
@@ -3782,7 +3851,7 @@ addOneFileManualFilterButton(parent, filetype, pageIndex)
             filesAdd_Button.toolTip = "<p>Add " + filetype + " files</p>";
       }
       filesAdd_Button.onClick = () => {
-            var imageFileNames = this.engine.openImageFiles(filetype, true, false, false);
+            var imageFileNames = this.engine.openImageFiles(filetype, true, false, false, true);
             if (imageFileNames != null) {
                   if (this.global.debug) console.writeln("addOneFileManualFilterButton.onClick " + filetype + ", pageIndex: " + pageIndex);
                   var filterSet;
@@ -4260,10 +4329,13 @@ newAutoContinueButton(parent, toolbutton)
       {
             this.exitFromDialog();
             console.writeln("Start AutoContinue");
+            this.global.processing_canceled = false;
 
             // Do not create subdirectory structure with AutoContinue
 
             this.resetCurrentPreviewImage();
+            this.util.restoreOutputRootDir();
+            this.engine.autocontinue_error = null;
             if (this.global.outputRootDir == "" || this.util.pathIsRelative(this.global.outputRootDir)) {
                   // If we do not have a fixed output directory then do not use subdirectories 
                   this.util.clearDefaultDirs();
@@ -4317,17 +4389,23 @@ newAutoContinueButton(parent, toolbutton)
                         //parent.columnCountControlComboBox.currentItem = this.global.columnCount + 1;
                         this.savePersistentSettings(false);
                   }
-                  this.processingCompletedText(true);
+                  this.processingCompletedText(this.engine.autocontinue_error == null);
             }
             catch(err) {
                   console.criticalln(err);
                   console.criticalln("Processing stopped!");
+                  this.flowchart.flowchartStopped(this.global.processing_canceled, err);
                   this.engine.writeProcessingStepsAndEndLog(null, true, null, true);
+                  this.engine.saveFailedFlowchartReport();
                   this.global.run_auto_continue = false;
                   this.global.is_processing = this.global.processing_state.none;
                   this.util.setDefaultDirs();
                   this.fix_win_prefix_array();
                   this.processingCompletedText(false);
+            }
+            if (this.engine.autocontinue_error != null && !this.global.testmode) {
+                  new MessageBox("<p>AutoContinue was not started.</p>" + this.engine.autocontinue_error, 
+                                 "AutoContinue", StdIcon.Warning, StdButton.Ok).execute();
             }
       };
 
@@ -4345,7 +4423,7 @@ newAutoContinueButton(parent, toolbutton)
       "</ol>" +
       "<p>" +
       "<i>filter</i> = Mono camera filter name, one of L, R, G, B, H, S or O.<br>" +
-      "<i>GCext</i> = Gradient Corrected image, for example manual DBE or GraXpert is run on image. Postfix can be _CG _ABE, _DBE or _GraXpert." +
+      "<i>GCext</i> = Gradient Corrected image, for example manual DBE is run on image. Postfix can be _CG _ABE or _DBE." +
       "</p>" +
       "<p>" +
       "Note that it is possible to load integrated light images also to the file list. " +
@@ -4980,6 +5058,11 @@ newHistogramControl(parent)
       histogramViewControl.aiInfo = { histogramBitmap: bitmap, scaledValues: null, cumulativeValues: null, percentageValues: null, log_x_scale: false };
       histogramViewControl.onPaint = function(x0, y0, x1, y1) {
             var graphics = new Graphics(this);  // VectorGraphics
+            // Paint events that arrive while a process like SPCC is running may get an incomplete
+            // Graphics object without drawing methods, skip those.
+            if (typeof graphics.drawBitmap != 'function') {
+                  return;
+            }
             graphics.antialiasing = true;
             graphics.drawBitmap(0, 0, this.aiInfo.histogramBitmap);
             graphics.end();
@@ -5248,7 +5331,7 @@ AutoIntegrateDialog()
             "<li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li>" + 
             "<li>Set a Window prefix to avoid overwriting files in the first step.</li>" + 
             "<li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li>" +
-            "<li>Check star removal option (StarXTerminator or StarNet2) in <i>Settings / Tools</i> section.</li>" +
+            "<li>Check star removal option (StarXTerminator, StarNet2 or MLStarExtraction) in <i>Settings / Tools</i> section.</li>" +
             "<li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li>" +
             "<li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li>" +
             "<li>Go to the <i>Preprocessing / CometAlignment</i> section.</li>" +
@@ -5353,8 +5436,8 @@ AutoIntegrateDialog()
       this.CosmeticCorrectionCheckBox = this.guitools.newCheckBox(this, "No CosmeticCorrection", this.par.skip_cosmeticcorrection, 
             "<p>Do not run CosmeticCorrection on image files.</p>" +
             "<p>Can be useful when doing Comet align.</p>" );
-      this.SubframeSelectorCheckBox = this.guitools.newCheckBox(this, "No SubframeSelector", this.par.skip_subframeselector, 
-            "<p>Do not run SubframeSelector to get image weights.</p>" +
+      this.ImageAnalysisCheckBox = this.guitools.newCheckBox(this, "No ImageAnalysis", this.par.skip_imageanalysis, 
+            "<p>Do not run ImageAnalysis to get image weights.</p>" +
             "<p>When this option is used then the first image in the list is used as a reference image unless reference image is selected manually.</p>");
       this.CometAlignCheckBox = this.guitools.newCheckBox(this, "Comet align", this.par.comet_align, 
             "<p>If checked, run CometAlign process using settings in the <i>Preprocessing / CometAlignment settings</i> section.</p>" +
@@ -5390,7 +5473,7 @@ AutoIntegrateDialog()
             "<p>Light file list should include all registered *_r.xisf files. The result will be AutoCropInfo.xisf file " +
             "that can be used to crop files to common area during AutoContinue.</p>" );
       this.imageWeightTestingCheckBox = this.guitools.newCheckBox(this, "Image weight testing ", this.par.image_weight_testing, 
-            "<p>Run only SubframeSelector to output image weight information and outlier filtering into AutoIntegrate.log AutoWeights.json. " +
+            "<p>Run only ImageAnalysis to output image weight information and outlier filtering into AutoIntegrate.log AutoWeights.json. " +
             "Json file can be loaded as input file list.</p>" +
             "<p>With this option no output image files are written.</p>" );
       this.earlyPSFCheckCheckBox = this.guitools.newCheckBox(this, "Early PSF check", this.par.early_PSF_check, 
@@ -5454,7 +5537,7 @@ AutoIntegrateDialog()
             "<p>With color/OSC images this does the same thing as <i>Gradient correction on combined images</i>.</p>" );
       this.GC_on_lights_CheckBox = this.guitools.newCheckBox(this, "Gradient correction on light images", this.par.GC_on_lights, 
             "<p>Use gradient correction on all light images. It is run early in the processing after cosmetic correction and debayering, " +
-            "before SubframeSelector and star alignment.</p>" +
+            "before ImageAnalysis and star alignment.</p>" +
             "<p>Not used with integrated master images like WBPP master lights, then gradient correction is run on integrated images.</p>" );
       this.use_GC_L_RGB_CheckBox = this.guitools.newCheckBox(this, "Gradient correction on combined images", this.par.use_GC_on_L_RGB, 
             "<p>Use gradient correction on L and combined RGB images while image is still in linear mode.</p>" );
@@ -5506,7 +5589,7 @@ AutoIntegrateDialog()
       this.auto_spcc_CheckBox = this.guitools.newCheckBox(this, "Auto", this.par.auto_spcc,
             "<p>Use SPCC automatically for color calibration of RGB data when <i>Color calibration using SPCC</i> is not checked.</p>" +
             "<p>SPCC is not used with narrowband data.</p>" +
-            "<p>If image solving or SPCC fails, for example when the Gaia DR3/SP database needed by SPCC is not installed, " +
+            "<p>If image solving or SPCC fails, for example when the Gaia DR4/SP or DR3/SP database needed by SPCC is not installed, " +
             "ColorCalibration is used instead. The decision is shown in the Auto decisions " +
             "list at the end of processing.</p>" +
             "<p>When <i>Color calibration using SPCC</i> is checked, SPCC is always used and a failure stops the processing.</p>");
@@ -5538,7 +5621,7 @@ AutoIntegrateDialog()
             "<li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li>" +
             "</ul>" +
             "<p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p>" +
-            "<p>Image quality checks like SubframeSelector see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p>" +
+            "<p>Image quality checks like ImageAnalysis see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p>" +
             "<p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). " + 
             "Option Subset and other AutoContinue starting points ignore fast mode.</p>";
       this.fast_mode_CheckBox = this.guitools.newCheckBox(this, "Fast mode", this.par.fast_mode, fast_mode_tooltip);
@@ -5579,13 +5662,13 @@ AutoIntegrateDialog()
       this.drizzle_scale_SpinBox = this.guitools.newSpinBox(this, this.par.drizzle_scale, 1, 10, this.use_drizzle_CheckBox.toolTip);
       this.auto_drizzle_CheckBox = this.guitools.newCheckBox(this, "Auto", this.par.auto_drizzle,
             "<p>Use drizzle automatically when <i>Drizzle</i> is not checked and images are undersampled.</p>" +
-            "<p>Drizzle is used when the median FWHM measured by SubframeSelector is less than 2 pixels, " +
+            "<p>Drizzle is used when the median FWHM measured by ImageAnalysis is less than 2 pixels, " +
             "every filter has at least 20 images and the drizzled image is not larger than 150 megapixels. " +
             "Drizzle scale is taken from the <i>Drizzle, scale</i> value.</p>" +
             "<p>Drizzle needs dithered images. Auto drizzle cannot detect from the images whether they are dithered, " +
             "so this option is off by default. Do not use this option with images that are not dithered.</p>" +
             "<p>Auto drizzle is not used in fast mode, with FastIntegration, comet alignment, or when " +
-            "SubframeSelector is not run. The decision is shown in the Auto decisions list at the end of processing.</p>");
+            "ImageAnalysis is not run. The decision is shown in the Auto decisions list at the end of processing.</p>");
 
       this.drizzleSizer = new HorizontalSizer;
       this.drizzleSizer.spacing = 2;
@@ -5628,11 +5711,11 @@ AutoIntegrateDialog()
             "With <i>Auto: built-in tools only</i> external tools are still skipped. This option has no effect outside test mode.</p>");
       this.auto_builtin_tools_only_CheckBox = this.guitools.newCheckBox(this, "Auto: built-in tools only", this.par.auto_builtin_tools_only,
             "<p>When <i>Auto</i> is selected in the <i>Settings / Tools</i> section, use only tools that are included in PixInsight, " +
-            "like GradientCorrection, MLDenoise and MultiscaleLinearTransform. Installed external tools like RC Astro tools, " +
-            "StarNet2, DeepSNR and GraXpert are not selected automatically.</p>" +
+            "like GradientCorrection, MLDenoise, MLStarExtraction and MultiscaleLinearTransform. Installed external tools like RC Astro tools, " +
+            "StarNet2 and DeepSNR are not selected automatically.</p>" +
             "<p>Tools that are selected explicitly are still used.</p>" +
             "<p>This option is mainly for testing default processing without external tools. In test mode Auto normally " +
-            "skips all AI tools, with this option built-in AI tools like MLDenoise are used.</p>" );
+            "skips all AI tools, with this option built-in AI tools like MLDenoise and MLStarExtraction are used.</p>" );
       this.no_sharpening_CheckBox = this.guitools.newCheckBox(this, "No sharpening", this.par.skip_sharpening, 
             "<p>Do not use sharpening or deconvolution on the image.</p>" +
             "<p>Sharpening and deconvolution tool is selected in the <i>Settings / Tools</i> section. Deconvolution tools like BlurXTerminator " +
@@ -5717,10 +5800,6 @@ AutoIntegrateDialog()
       this.imageParamsSet1_left.add( this.CalibrateOnlyCheckBox );
       this.imageParamsSet1_left.add( this.GenerateMastersOnlyCheckBox );
       this.imageParamsSet1_left.add( this.IntegrateOnlyCheckBox );
-#ifdef LDD_IN_V8
-      this.imageParamsSet1_left.add( this.FixColumnDefectsCheckBox );
-      this.imageParamsSet1_left.add( this.FixRowDefectsCheckBox );
-#endif
       this.imageParamsSet1_left.add( this.CometAlignCheckBox );
       this.imageParamsSet1_left.add( this.crop_to_common_area_CheckBox );
 
@@ -5826,7 +5905,7 @@ AutoIntegrateDialog()
       this.otherParamsSet01.margin = 6;
       this.otherParamsSet01.spacing = 4;
       this.otherParamsSet01.add( this.CosmeticCorrectionCheckBox );
-      this.otherParamsSet01.add( this.SubframeSelectorCheckBox );
+      this.otherParamsSet01.add( this.ImageAnalysisCheckBox );
       this.otherParamsSet01.add( this.imageintegration_clipping_CheckBox );
       this.otherParamsSet01.add( this.forceNewMask_CheckBox );
       this.otherParamsSet01.add( this.no_mask_contrast_CheckBox );
@@ -5838,6 +5917,10 @@ AutoIntegrateDialog()
       this.otherParamsSet02.add( this.skip_color_calibration_CheckBox );
       this.otherParamsSet02.add( this.skip_auto_background_CheckBox );
       this.otherParamsSet02.add( this.GC_on_lights_CheckBox );
+#ifdef LDD_IN_V8
+      this.otherParamsSet02.add( this.FixColumnDefectsCheckBox );
+      this.otherParamsSet02.add( this.FixRowDefectsCheckBox );
+#endif
 
       this.otherParamsSet0 = new HorizontalSizer;
       this.otherParamsSet0.margin = 6;
@@ -6129,7 +6212,7 @@ AutoIntegrateDialog()
       this.auto_noise_reduction_CheckBox = this.guitools.newCheckBox(this, "Auto", this.par.auto_noise_reduction,
             "<p>Select automatically correct time for noise reduction.</p>" + 
             "<p>Noise reduction is done on the processed linear image, that is, on the combined RGB or color/OSC image " + 
-            "and on the luminance image. It is done after possible deconvolution with BlurXTerminator or GraXpert " + 
+            "and on the luminance image. It is done after possible deconvolution with BlurXTerminator " + 
             "and before the image is stretched to non-linear.</p>" +
             "<p>Noise reduction is done on the combined image and not on the individual channel images.</p>");
       this.channel_noise_reduction_CheckBox = this.guitools.newCheckBox(this, "Channel image", this.par.channel_noise_reduction,
@@ -6148,11 +6231,11 @@ AutoIntegrateDialog()
       this.ACDNR_noise_reduction_CheckBox = this.guitools.newCheckBox(this, "ACDNR noise reduction,", this.par.use_ACDNR_noise_reduction, 
             "<p>Runs ACDNR noise reduction.</p>" +
             "<p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, " +
-            "GraXpert denoise, DeepSNR or MLDenoise is selected.</p>" );
+            "DeepSNR or MLDenoise is selected.</p>" );
       this.ACDNR_noise_reduction_Control = this.guitools.newNumericEdit(this, "StdDev", this.par.ACDNR_noise_reduction, 0, 5, 
             "<p>If non-zero, sets StdDev value and runs ACDNR noise reduction.</p>" +
             "<p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, " +
-            "GraXpert denoise, DeepSNR or MLDenoise is selected.</p>" +
+            "DeepSNR or MLDenoise is selected.</p>" +
             this.guitools.ACDNR_StdDev_tooltip);
 
       // Generic noise reduction settings
@@ -6250,20 +6333,6 @@ AutoIntegrateDialog()
       this.noiseReductionGroupBoxSizer3.add( this.noiseReductionGroupBoxSizer33 );
       this.noiseReductionGroupBoxSizer3.addStretch();
 
-      // GraXpert noise reduction settings
-      //
-      this.graxpertDenoiseStrengthEdit = this.guitools.newNumericEdit(this, "Denoise smoothing", this.par.graxpert_denoise_strength, 0, 1, "Strength for GraXpert denoise.");
-      this.graxpertBatchSizeLabel = this.guitools.newLabel(this, "Batch size", "Batch size for GraXpert denoise.", true);
-      this.graxpertDenoiseBatchSizeComboBox = this.guitools.newComboBox(this, this.par.graxpert_denoise_batch_size, this.graxpert_batch_size_values, this.graxpertBatchSizeLabel.toolTip);
-      this.graxpertDenoiseSizer = this.guitools.newHorizontalSizer(2, true, [this.graxpertDenoiseStrengthEdit, this.graxpertBatchSizeLabel, this.graxpertDenoiseBatchSizeComboBox]);
-
-      this.noiseReductionGroupBoxLabel4 = this.guitools.newSectionLabel(this, "GraXpert denoise settings");
-      this.noiseReductionGroupBoxSizer4 = new HorizontalSizer;
-      this.noiseReductionGroupBoxSizer4.margin = 6;
-      this.noiseReductionGroupBoxSizer4.spacing = 4;
-      this.noiseReductionGroupBoxSizer4.add( this.graxpertDenoiseSizer );
-      this.noiseReductionGroupBoxSizer4.addStretch();
-
       // DeepSNR noise reduction settings
       //
       this.noiseReductionGroupBoxLabel5 = this.guitools.newSectionLabel(this, "DeepSNR denoise settings");
@@ -6278,7 +6347,7 @@ AutoIntegrateDialog()
       //
       this.noiseReductionGroupBoxLabel6 = this.guitools.newSectionLabel(this, "MLDenoise settings");
 
-      this.mldenoiseModelInfoLabel = this.guitools.newLabel(this, "MLDenoise model file is set in the Tools / MLDenoise section.", "", true);
+      this.mldenoiseModelInfoLabel = this.guitools.newLabel(this, "MLDenoise model file is set in the Tools / MLDenoise section or in the MLDenoise preferences.", "", true);
       this.mldenoiseModelInfoSizer = this.guitools.newHorizontalSizer(2, true, [ this.mldenoiseModelInfoLabel ]);
 
       this.mldenoiseAmountEdit = this.guitools.newNumericEdit(this, "Amount", this.par.mldenoise_amount, 0, 1, 
@@ -6292,7 +6361,12 @@ AutoIntegrateDialog()
             "<p>Use MLDenoise built-in local support, an inverted mask generated from the image that adjusts noise reduction " +
             "as a function of brightness.</p>" +
             "<p>Default MLDenoise mask settings are used.</p>");
-      this.mldenoiseOptionsSizer = this.guitools.newHorizontalSizer(2, true, [ this.mldenoiseHighPrecisionCheckBox, this.mldenoiseLocalSupportCheckBox ]);
+      this.mldenoiseGPUSessionsLabel = this.guitools.newLabel(this, "GPU sessions", 
+            "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p>" +
+            "<p>Default is 1 session, GPU memory is more important than speed when several AI tools are run one after another.</p>");
+      this.mldenoiseGPUSessionsSpinBox = this.guitools.newSpinBox(this, this.par.mldenoise_gpu_sessions, 1, 8, this.mldenoiseGPUSessionsLabel.toolTip);
+      this.mldenoiseOptionsSizer = this.guitools.newHorizontalSizer(2, true, [ this.mldenoiseHighPrecisionCheckBox, this.mldenoiseLocalSupportCheckBox,
+                                                                              this.mldenoiseGPUSessionsLabel, this.mldenoiseGPUSessionsSpinBox ]);
 
       this.noiseReductionGroupBoxSizer6 = new VerticalSizer;
       this.noiseReductionGroupBoxSizer6.margin = 6;
@@ -6328,7 +6402,7 @@ AutoIntegrateDialog()
             "<p>Get PSF value from image using FWHM.</p>" + 
             "<p>" + this.guitools.BXT_no_PSF_tip + "</p>" );
       this.bxtMedianPSF = this.guitools.newCheckBox(this, "Use median PSF", this.par.bxt_median_psf, 
-            "<p>Use median FWHM from subframe selector as PSF value. It can be useful when PSF cannot be calculated from the image.</p>" + 
+            "<p>Use median FWHM from ImageAnalysis as PSF value. It can be useful when PSF cannot be calculated from the image.</p>" + 
             "<p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p>" + 
             "<p>" + this.guitools.BXT_no_PSF_tip + "</p>" );
       this.bxtCorrectOnlyBeforeCC = this.guitools.newCheckBox(this, "Correct only before CC", this.par.bxt_correct_only_before_cc, 
@@ -6359,34 +6433,46 @@ AutoIntegrateDialog()
       this.blurxterminatorGroupBoxSizer.add( this.blurxterminatorGroupBoxSizer3 );
       this.blurxterminatorGroupBoxSizer.addStretch();
 
-      var starxterminator_default_ai_model = "default";
-
-      try {
-            var P = new StarXTerminator;
-            if (P.ai_file != undefined && P.ai_file != null) {
-                  starxterminator_default_ai_model = P.ai_file;
-            }
-      } catch (e) {
-      }
-
-      if (starxterminator_default_ai_model != "default" && this.par.starxterminator_ai_model.val == "") {
-            this.par.starxterminator_ai_model.val = starxterminator_default_ai_model;
-      }
-      this.StarXTerminatorAImodeSizer = this.AImodelSizer(this, "AI model", this.par.starxterminator_ai_model, 
-                                                "<p>Use the selected AI model. Default AI model is " + starxterminator_default_ai_model + "</p>" +
-                                                "<p>AI models are stored in the PixInsight installation directory and have a .pb extension. " + 
-                                                "At least in Windows they are in PixInsight/library directory.</p>");
       this.StarXTerminatorLargeOverlapCheckBox = this.guitools.newCheckBox(this, "Large overlap", this.par.starxterminator_large_overlap, 
             "<p>Uses large overlap on tiles to avoid tiling artifacts</p>");
 
       this.StarXTerminatorSizer = new HorizontalSizer;
       this.StarXTerminatorSizer.margin = 6;
       this.StarXTerminatorSizer.spacing = 4;
-      this.StarXTerminatorSizer.add( this.StarXTerminatorAImodeSizer );
       this.StarXTerminatorSizer.add( this.StarXTerminatorLargeOverlapCheckBox );
       this.StarXTerminatorSizer.addStretch();
 
       this.StarXTerminatorGroupBoxLabel = this.guitools.newSectionLabel(this, "StarXTerminator settings");
+
+      // MLStarExtraction settings
+      //
+      this.MLStarExtractionGroupBoxLabel = this.guitools.newSectionLabel(this, "MLStarExtraction settings");
+
+      this.mlstarextractionNoiseEdit = this.guitools.newNumericEdit(this, "Noise", this.par.mlstarextraction_noise, 0, 1, 
+            "<p>Amount of synthetic background noise added to areas where stars have been removed. " +
+            "Use a value between 0.00 and 1.00.</p>");
+      this.mlstarextractionHighPrecisionCheckBox = this.guitools.newCheckBox(this, "High-precision inference", this.par.mlstarextraction_high_precision,
+            "<p>Run GPU inference in full float32 precision. Results match CPU inference more closely but processing is somewhat slower.</p>" +
+            "<p>Has no effect on CPU inference.</p>");
+      this.mlstarextractionGPUSessionsLabel = this.guitools.newLabel(this, "GPU sessions", 
+            "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p>" +
+            "<p>Default is 1 session, GPU memory is more important than speed when several AI tools are run one after another.</p>");
+      this.mlstarextractionGPUSessionsSpinBox = this.guitools.newSpinBox(this, this.par.mlstarextraction_gpu_sessions, 1, 8, this.mlstarextractionGPUSessionsLabel.toolTip);
+      this.mlstarextractionOptionsSizer = this.guitools.newHorizontalSizer(2, true, [ this.mlstarextractionNoiseEdit, this.mlstarextractionHighPrecisionCheckBox,
+                                                                                     this.mlstarextractionGPUSessionsLabel, this.mlstarextractionGPUSessionsSpinBox ]);
+
+      this.mlstarextractionModelInfoLabel = this.guitools.newLabel(this, "MLStarExtraction model file is set in the Tools / MLStarExtraction section or in the MLStarExtraction preferences.", "", true);
+      this.mlstarextractionModelInfoSizer = this.guitools.newHorizontalSizer(2, true, [ this.mlstarextractionModelInfoLabel ]);
+
+      this.MLStarExtractionSizer = new VerticalSizer;
+      this.MLStarExtractionSizer.margin = 6;
+      this.MLStarExtractionSizer.spacing = 4;
+      this.MLStarExtractionSizer.add( this.mlstarextractionOptionsSizer );
+      this.MLStarExtractionSizer.add( this.mlstarextractionModelInfoSizer );
+
+      // MLStarExtraction model file, shown in Tools tab
+      //
+      this.mlstarextractionPathSizer = this.guitools.createMLStarExtractionPathSizer(this);
 
       // Binning settings
       //
@@ -6505,8 +6591,6 @@ AutoIntegrateDialog()
       this.targetForceSolveCheckBox = this.guitools.newCheckBox(this, "Force solve", this.par.target_forcesolve, 
                                                       "<p>Force solving images even if it already solved.</p>" +
                                                       "<p>Can be useful for example when using old data with a newer SPCC version.</p>");
-      this.targetInteractiveSolveCheckBox = this.guitools.newCheckBox(this, "Interactive solve", this.par.target_interactivesolve, 
-                                                      "<p>Try solving the image interactively using image solver dialog.</p>");
       
       this.imageSolvingGroupBoxSizer1 = new HorizontalSizer;
       // this.imageSolvingGroupBoxSizer1.margin = 6;
@@ -6517,7 +6601,6 @@ AutoIntegrateDialog()
       this.imageSolvingGroupBoxSizer1.add( this.targetRaDecEdit );
       this.imageSolvingGroupBoxSizer1.add( this.findTargetCoordinatesButton );
       this.imageSolvingGroupBoxSizer1.add( this.targetForceSolveCheckBox );
-      this.imageSolvingGroupBoxSizer1.add( this.targetInteractiveSolveCheckBox );
       this.imageSolvingGroupBoxSizer1.addStretch();
 
       this.imageSolvingGroupBoxSizer2 = new HorizontalSizer;
@@ -6768,17 +6851,17 @@ AutoIntegrateDialog()
       var filterLimitHelpToolTips= "<p>Choose filter measure and value. FWHM and Eccentricity are filtered for too high values (min), and all others are filtered for too low values (max).</p>" +
                                    "<p>Limit value zero (0.0000) means that there is no filtering.</p>";
       this.filterLimit1Label = this.guitools.newLabel(this, "Filter 1", filterLimitHelpToolTips);
-      this.filterLimit1ComboBox = this.guitools.newComboBox(this, this.par.filter_limit1_type, this.filter_limit_values, filterLimitHelpToolTips);
-      this.filterLimit1Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit1_val, 0, 999999, filterLimitHelpToolTips, 4);
+      this.filterLimit1ComboBox = this.guitools.newComboBox(this, this.par.filter_limit1_type, this.filter_limit_values, filterLimitHelpToolTips, this.setFilteringChanged);
+      this.filterLimit1Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit1_val, 0, 999999, filterLimitHelpToolTips, 4, this.setFilteringChanged);
       this.filterLimit2Label = this.guitools.newLabel(this, "Filter 2", filterLimitHelpToolTips);
-      this.filterLimit2ComboBox = this.guitools.newComboBox(this, this.par.filter_limit2_type, this.filter_limit_values, filterLimitHelpToolTips);
-      this.filterLimit2Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit2_val, 0, 999999, filterLimitHelpToolTips, 4);
+      this.filterLimit2ComboBox = this.guitools.newComboBox(this, this.par.filter_limit2_type, this.filter_limit_values, filterLimitHelpToolTips, this.setFilteringChanged);
+      this.filterLimit2Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit2_val, 0, 999999, filterLimitHelpToolTips, 4, this.setFilteringChanged);
       this.filterLimit3Label = this.guitools.newLabel(this, "Filter 3", filterLimitHelpToolTips);
-      this.filterLimit3ComboBox = this.guitools.newComboBox(this, this.par.filter_limit3_type, this.filter_limit_values, filterLimitHelpToolTips);
-      this.filterLimit3Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit3_val, 0, 999999, filterLimitHelpToolTips, 4);
+      this.filterLimit3ComboBox = this.guitools.newComboBox(this, this.par.filter_limit3_type, this.filter_limit_values, filterLimitHelpToolTips, this.setFilteringChanged);
+      this.filterLimit3Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit3_val, 0, 999999, filterLimitHelpToolTips, 4, this.setFilteringChanged);
       this.filterLimit4Label = this.guitools.newLabel(this, "Filter 4", filterLimitHelpToolTips);
-      this.filterLimit4ComboBox = this.guitools.newComboBox(this, this.par.filter_limit4_type, this.filter_limit_values, filterLimitHelpToolTips);
-      this.filterLimit4Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit4_val, 0, 999999, filterLimitHelpToolTips, 4);
+      this.filterLimit4ComboBox = this.guitools.newComboBox(this, this.par.filter_limit4_type, this.filter_limit_values, filterLimitHelpToolTips, this.setFilteringChanged);
+      this.filterLimit4Edit = this.guitools.newNumericEditPrecision(this, "Limit", this.par.filter_limit4_val, 0, 999999, filterLimitHelpToolTips, 4, this.setFilteringChanged);
 
       this.metricsVisualizerFiltersButton = new PushButton( this );
       this.metricsVisualizerFiltersButton.icon = this.scaledResource(":/icons/chart.png");
@@ -6824,7 +6907,6 @@ AutoIntegrateDialog()
       this.outlier_ecc_CheckBox = this.guitools.newCheckBox(this, "Ecc", this.par.outliers_ecc, outlier_filtering_tooltip, this.setFilteringChanged);
       this.outlier_snr_CheckBox = this.guitools.newCheckBox(this, "SNR", this.par.outliers_snr, outlier_filtering_tooltip, this.setFilteringChanged);
       this.outlier_psfsignal_CheckBox = this.guitools.newCheckBox(this, "PSF Signal", this.par.outliers_psfsignal, outlier_filtering_tooltip, this.setFilteringChanged);
-      this.outlier_psfpower_CheckBox = this.guitools.newCheckBox(this, "PSF Power", this.par.outliers_psfpower, outlier_filtering_tooltip, this.setFilteringChanged);
       this.outlier_stars_CheckBox = this.guitools.newCheckBox(this, "Stars", this.par.outliers_stars, outlier_filtering_tooltip, this.setFilteringChanged);
 
       this.weightGroupBoxLabel = this.guitools.newSectionLabel(this, "Image weight calculation settings");
@@ -6872,7 +6954,6 @@ AutoIntegrateDialog()
       this.weightGroupBoxSizer2.add( this.outlier_ecc_CheckBox );
       this.weightGroupBoxSizer2.add( this.outlier_snr_CheckBox );
       this.weightGroupBoxSizer2.add( this.outlier_psfsignal_CheckBox );
-      this.weightGroupBoxSizer2.add( this.outlier_psfpower_CheckBox );
       this.weightGroupBoxSizer2.add( this.outlier_stars_CheckBox );
       this.weightGroupBoxSizer2.addStretch();
 
@@ -6942,31 +7023,6 @@ AutoIntegrateDialog()
 
       this.linearFitGroupBoxLabel = this.guitools.newSectionLabel(this, "Linear fit settings");
       this.linearFitSizer = this.guitools.newHorizontalSizer(6, true, [this.linearFitLabel, this.linearFitComboBox]);
-
-      // GraXpert path, shown in Tools tab. GraXpert gradient correction settings are
-      // in the gradient correction section, deconvolution settings in the sharpening
-      // and deconvolution section and denoise settings in the noise reduction section.
-      this.graxpertPathSizer = this.guitools.createGraXpertPathSizer(this);
-
-      // GraXpert Deconvolution
-      //
-      var graxpertDenconvolutionToolTip = "<p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>";
-      this.graxpertDenconvolutionStellarStrengthEdit = this.guitools.newNumericEdit(this, "Deconvolution stars strength", this.par.graxpert_deconvolution_stellar_strength, 0, 1, "<p>Strength for GraXpert stars deconvolution.</p>" + graxpertDenconvolutionToolTip);
-      this.graxpertDenconvolutionStellarPsfEdit = this.guitools.newNumericEdit(this, "Stars FWHM", this.par.graxpert_deconvolution_stellar_psf, 0, 14, "<p>FWHM in pixels for GraXpert stars deconvolution.</p>" + graxpertDenconvolutionToolTip);
-      this.graxpertDenconvolutionStellarSizer = this.guitools.newHorizontalSizer(2, true, [this.graxpertDenconvolutionStellarStrengthEdit, this.graxpertDenconvolutionStellarPsfEdit]);
-
-      this.graxpertDenconvolutionNonStellarStrengthEdit = this.guitools.newNumericEdit(this, "Deconvolution object strength", this.par.graxpert_deconvolution_nonstellar_strength, 0, 1, "<p>Strength for GraXpert object deconvolution.</p>" + graxpertDenconvolutionToolTip);
-      this.graxpertDenconvolutionNonStellarPsfEdit = this.guitools.newNumericEdit(this, "Object FWHM", this.par.graxpert_deconvolution_nonstellar_psf, 0, 14, "<p>FWHM in pixels for GraXpert object deconvolution.</p>" + graxpertDenconvolutionToolTip);
-      this.graxpertDenconvolutionNonStellarSizer = this.guitools.newHorizontalSizer(2, true, [this.graxpertDenconvolutionNonStellarStrengthEdit, this.graxpertDenconvolutionNonStellarPsfEdit]);
-
-      this.graxpertDenconvolutionMedianPSF = this.guitools.newCheckBox(this, "Use median FWHM", this.par.graxpert_median_psf, 
-            "<p>Use median FWHM from subframe selector as FWHM value.</p>" + 
-            "<p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p>");
-
-      this.graxpertDenconvolutionLabel = this.guitools.newSectionLabel(this, "GraXpert deconvolution settings");
-      this.graxpertDenconvolutionLabel.toolTip = graxpertDenconvolutionToolTip;
-
-      this.graxpertDenconvolutionSizer = this.guitools.newVerticalSizer(6, true, [this.graxpertDenconvolutionStellarSizer, this.graxpertDenconvolutionNonStellarSizer, this.graxpertDenconvolutionMedianPSF]);
 
       // Sharpening and deconvolution generic settings
       //
@@ -7039,7 +7095,11 @@ AutoIntegrateDialog()
       // normalization
       this.ImageIntegrationCombinationLabel = new Label( this );
       this.ImageIntegrationCombinationLabel.text = "Combination";
-      this.ImageIntegrationCombinationLabel.toolTip = "<p>Pixel combination operation</p>";
+      this.ImageIntegrationCombinationLabel.toolTip = "<p>Pixel combination operation</p>" +
+            "<p><b>Average</b> gives the best signal-to-noise ratio and is the default.</p>" +
+            "<p><b>Biweight location</b> is a weighted Tukey's biweight location. It rejects outliers implicitly " +
+            "with practically the signal-to-noise ratio of Average. It is used together with the selected rejection. " +
+            "Needs ImageIntegration 1.8.0 or newer, otherwise Average is used.</p>";
       this.ImageIntegrationCombinationLabel.textAlignment = TextAlignment.Left|TextAlignment.VertCenter;
       this.ImageIntegrationCombinationComboBox = this.guitools.newComboBox(this, this.par.integration_combination, this.imageintegration_combination_values, this.ImageIntegrationCombinationLabel.toolTip);
 
@@ -7069,11 +7129,10 @@ AutoIntegrateDialog()
             "- Percentile clipping for 1-7 images<br>" +
             "- Sigma clipping otherwise." +
             "</p><p>" +
-            "<b>Auto2</b><br>" + 
-            "- Percentile clipping for 1-7 images<br>" +
-            "- Sigma clipping for 8 - 19 images<br>" +
-            "- Linear fit clipping for 20 - 24 images<br>" +
-            "- ESD clipping for more than 25 images" +
+            "<b>Auto2</b> - Same rules as in WBPP<br>" + 
+            "- Percentile clipping for 1 - 6 images<br>" +
+            "- Winsorised sigma clipping for 7 - 14 images, and always for 7 or more bias and dark images<br>" +
+            "- ESD clipping for 15 or more images" +
             "</p><p>" +
             "<b>Percentile</b> - Percentile clip" +
             "</p><p>" +
@@ -7152,6 +7211,21 @@ AutoIntegrateDialog()
       this.ImageIntegrationRejectionSettingsSizer4.add( this.ImageIntegrationLargeScaleRejectionLowCheckBox );
       this.ImageIntegrationRejectionSettingsSizer4.addStretch();
 
+      this.ImageIntegrationWeightOvershootCheckBox = this.guitools.newCheckBox(this, "Weight overshoot protection", this.par.imageintegration_weight_overshoot,
+            "<p>Protection against abnormally high image weights, like in WBPP. A weight is abnormal when it is " +
+            "greater than ten times the upper quartile of the weights. Abnormal weights are replaced with the median weight.</p>" +
+            "<p>Used only when ImageIntegration computes weights from image metadata, not with the SSWEIGHT keyword.</p>" +
+            "<p>Needs ImageIntegration 1.8.0 or newer.</p>");
+      this.ImageIntegrationWeightOvershootRejectCheckBox = this.guitools.newCheckBox(this, "Reject abnormally weighted images", this.par.imageintegration_weight_overshoot_reject,
+            "<p>With weight overshoot protection, give abnormally weighted images zero weight so they are excluded " +
+            "from the integration instead of using the median weight.</p>");
+
+      this.ImageIntegrationRejectionSettingsSizer5 = new HorizontalSizer;
+      this.ImageIntegrationRejectionSettingsSizer5.spacing = 4;
+      this.ImageIntegrationRejectionSettingsSizer5.add( this.ImageIntegrationWeightOvershootCheckBox );
+      this.ImageIntegrationRejectionSettingsSizer5.add( this.ImageIntegrationWeightOvershootRejectCheckBox );
+      this.ImageIntegrationRejectionSettingsSizer5.addStretch();
+
       var ImageIntegrationMemoryToolTip =
             "<p>Setting a non-zero buffer size or stack size disables automatic memory size in ImageIntegration and uses the given values. " +
             "Value 0 uses the ImageIntegration default. If only one value is set, the other one uses the ImageIntegration default " +
@@ -7195,6 +7269,7 @@ AutoIntegrateDialog()
       this.clippingGroupBoxSizer.add( this.ImageIntegrationRejectionSettingsSizer2 );
       this.clippingGroupBoxSizer.add( this.ImageIntegrationRejectionSettingsSizer3 );
       this.clippingGroupBoxSizer.add( this.ImageIntegrationRejectionSettingsSizer4 );
+      this.clippingGroupBoxSizer.add( this.ImageIntegrationRejectionSettingsSizer5 );
       this.clippingGroupBoxSizer.add( this.ImageIntegrationMemorySizer );
       this.clippingGroupBoxSizer.addSpacing( 8 );
       this.clippingGroupBoxSizer.add( this.ImageIntegrationSubstackSettingsSizer );
@@ -7207,8 +7282,8 @@ AutoIntegrateDialog()
                   "<p>Increase the value if you have a dense starfield. Smaller values can be used for sparse starfields.</p>");
       this.fastIntegrationErrorTolerance = this.guitools.newNumericEdit(this, 'Error tolerance', this.par.fastintegration_errortolerance, 0, 4, 
                   "<p>Alignment error tolerance. You can try increasing the value if alignment fails.</p>");
-      this.fastIntegrationSubframeSelectorCheckBox = this.guitools.newCheckBox(this, "Fast SubframeSelector", this.par.fastintegration_fast_subframeselector, 
-            "<p>Run SubframeSelector only to a subset of images when using FastIntegration. SubframeSelector is used only to find the reference image.</p>" +
+      this.fastIntegrationImageAnalysisCheckBox = this.guitools.newCheckBox(this, "Fast ImageAnalysis", this.par.fastintegration_fast_imageanalysis, 
+            "<p>Run ImageAnalysis only to a subset of images when using FastIntegration. ImageAnalysis is used only to find the reference image.</p>" +
             "<p>When this option is used then 32 images picked evenly from the whole list are used to find the reference image unless reference image is selected manually. " +
             "Outlier filtering is not done since only a subset of images is measured.</p>");
       this.fastIntegrationCosmeticCorrectionCheckBox = this.guitools.newCheckBox(this, "Skip CosmeticCorrection", this.par.fastintegration_skip_cosmeticcorrection, 
@@ -7218,7 +7293,7 @@ AutoIntegrateDialog()
       this.fastIntegrationSettingsSizer1 = new HorizontalSizer;
       this.fastIntegrationSettingsSizer1.spacing = 4;
       this.fastIntegrationSettingsSizer1.toolTip = "Settings for FastIntegration.";
-      this.fastIntegrationSettingsSizer1.add( this.fastIntegrationSubframeSelectorCheckBox );
+      this.fastIntegrationSettingsSizer1.add( this.fastIntegrationImageAnalysisCheckBox );
       this.fastIntegrationSettingsSizer1.add( this.fastIntegrationCosmeticCorrectionCheckBox );
       this.fastIntegrationSettingsSizer1.addStretch();
 
@@ -7243,10 +7318,16 @@ AutoIntegrateDialog()
             "<p>During local normalization use multiscale analysis instead of PSF flux evaluation.</p>" +
             "<p>Using multiscale analysis may help if you get errors like <i>PSFScaleEstimator::EstimateScale(): Internal error: No reference image has been defined</i>.</p>" );
 
+      this.localNormalizationIntegratedReferenceCheckBox = this.guitools.newCheckBox(this, "Integrated reference", this.par.localnormalization_integrated_reference, 
+            "<p>Integrate the best images into a reference image for local normalization. By default the best single image is the reference.</p>" +
+            "<p>For each filter the best third of the images is used, at least 3 and at most 20 images, like in WBPP. If the reference image cannot be created, the best single image is used.</p>" +
+            "<p>An integrated reference depends less on one image, but it has the average gradient of the images in it. That can be smaller or bigger than the gradient of the best image, so compare the results.</p>" );
+
       this.localNormalizationSizer = new HorizontalSizer;
       this.localNormalizationSizer.margin = 6;
       this.localNormalizationSizer.spacing = 4;
       this.localNormalizationSizer.add( this.localNormalizationMultiscaleCheckBox );
+      this.localNormalizationSizer.add( this.localNormalizationIntegratedReferenceCheckBox );
       this.localNormalizationSizer.addStretch();
       
       this.localNormalizationGroupBoxLabel = this.guitools.newSectionLabel(this, 'Local normalization');
@@ -7400,7 +7481,7 @@ AutoIntegrateDialog()
       this.narrowbandSelectMultipleButton.toolTip = "<p>Select narrowband mappings.</p>";
       this.narrowbandSelectMultipleButton.onClick = () =>
       {
-            let narrowbandSelectMultiple = new AutoIntegrateNarrowbandSelectMultipleDialog(global, this.util, this.par.narrowband_multiple_mappings_list.val);
+            let narrowbandSelectMultiple = new AutoIntegrateNarrowbandSelectMultipleDialog(this.global, this.util, this.par.narrowband_multiple_mappings_list.val);
             narrowbandSelectMultiple.windowTitle = "Select Narrowband Mappings";
             if (narrowbandSelectMultiple.execute()) {
                   if (narrowbandSelectMultiple.names == null) {
@@ -7729,6 +7810,7 @@ AutoIntegrateDialog()
                   console.criticalln(err);
                   console.criticalln("Processing stopped!");
                   this.engine.writeProcessingStepsAndEndLog(null, true, this.ppar.win_prefix + "AutoRGBHa", true);
+                  this.global.is_processing = this.global.processing_state.none;
                   this.util.setDefaultDirs();
             }
       };   
@@ -7928,6 +8010,26 @@ AutoIntegrateDialog()
             this.showTutorialManager();
       };
 
+      var flowchartHtmlToolTip = "<p>The page shows what was done, why it was done and which process parameters were used.</p>" +
+                                 "<p>The flowchart can be from the last processing or from a loaded setup file. Setup files saved with older " +
+                                 "versions do not have details of the processing steps.</p>";
+
+      this.showFlowchartHtmlButton = new PushButton( this );
+      this.showFlowchartHtmlButton.text = "Show HTML";
+      this.showFlowchartHtmlButton.toolTip = "<p>Show the current flowchart and processing details as an HTML page in a PixInsight window.</p>" +
+                                             flowchartHtmlToolTip;
+      this.showFlowchartHtmlButton.onClick = () => {
+            this.showFlowchartHtml();
+      }
+      this.exportFlowchartHtmlButton = new PushButton( this );
+      this.exportFlowchartHtmlButton.text = "Export HTML";
+      this.exportFlowchartHtmlButton.toolTip = "<p>Save the current flowchart and processing details as an HTML file that can be opened in a web browser " +
+                                               "and shared with others.</p>" +
+                                               flowchartHtmlToolTip;
+      this.exportFlowchartHtmlButton.onClick = () => {
+            this.exportFlowchartHtml();
+      }
+
       if (this.global.use_preview) {
             var flowchartToolTip = "<p>Flowchart information is always generated during the processing. It is saved to the " + 
                               "setup file and AutosaveSetup file so it can be loaded later.</p>" +
@@ -7938,7 +8040,7 @@ AutoIntegrateDialog()
             this.newFlowchartButton = new PushButton( this );
             this.newFlowchartButton.text = "New Flowchart";
             this.newFlowchartButton.toolTip = "<p>Create a new AutoIntegrate workflow flowchart using the current settings.</p>" +
-                                          "<p>A partially simulated minimal workflow is run to generate the flowchart information.</p>";
+                                          "<p>A partially simulated minimal workflow is run to generate the flowchart information.</p>" +
                                           "<p>To run the simulated workflow all relevant files must be loaded to the Files tab.</p>" + 
                                           flowchartToolTip;
             this.newFlowchartButton.onClick = () =>
@@ -8011,8 +8113,14 @@ AutoIntegrateDialog()
                   "</p>" +
                   "<p>" +
                   "If <i>Flowchart settings</i> option <i>Get flowchart data before processing</i> is selected then flowchart data is collected " +
-                  "before processing. This is useful if you want to see the full flowchart during processing. Note that this option is not " +
-                  "selected by default. Full flowchart is not available with AutoContinue or batch processing. " +
+                  "before processing. This makes it possible to see the full flowchart during processing. It takes a few seconds at start. " +
+                  "This option is selected by default. Full flowchart is not available with AutoContinue or batch processing. " +
+                  "</p>" +
+                  "<h4>HTML page</h4>" +
+                  "<p>" +
+                  "After processing the flowchart is saved also as an HTML page that can be opened in a web browser and shared with others. " +
+                  "It shows what was done, why it was done and which process parameters were used. Use the <i>Show HTML</i> button to view " +
+                  "the page in PixInsight and the <i>Export HTML</i> button to save it to a selected file." +
                   "</p>";
 
             this.showFlowchartHelpTips = new ToolButton( this );
@@ -8360,6 +8468,19 @@ AutoIntegrateDialog()
       this.flowchartSaveImageCheckBox = this.guitools.newCheckBox(this, "Flowchart save image", this.par.flowchart_saveimage, 
             "<p>If checked then the flowchart image is saved into AutoProcessed directory after processing is complete.</p>" +
             this.guitools.skip_reset_tooltip);
+      this.flowchartSaveHtmlCheckBox = this.guitools.newCheckBox(this, "Flowchart save HTML", this.par.flowchart_savehtml, 
+            "<p>If checked then the flowchart is saved as an HTML file into AutoProcessed directory after processing is complete.</p>" +
+            "<p>If processing fails then the steps done before the error are saved with a name AutoIntegrateFlowchart_failed.</p>" +
+            "<p>The file can be opened in a web browser and shared with others. It has two views: a story that tells the processing from top to bottom, " +
+            "and the flowchart where you can click a step. Both show what was done, why it was done and which process parameters were used.</p>" +
+            "<p>Directory names are removed from the file, only file names are included.</p>" +
+            this.guitools.skip_reset_tooltip);
+      this.flowchartImagesCheckBox = this.guitools.newCheckBox(this, "Flowchart small images", this.par.flowchart_images, 
+            "<p>If checked then small images of the main processing milestones are saved with the flowchart and shown in the flowchart HTML file. " +
+            "Milestones are integrated images, combined images, gradient correction, stretching, the final image and enhancements.</p>" +
+            "<p>Images are saved during processing so this must be checked before processing is started. Images are saved also " +
+            "to the setup file, which makes the setup file bigger.</p>" +
+            this.guitools.skip_reset_tooltip);
                   
       this.flowchartControl = new Control( this );
       this.flowchartControl.sizer = new VerticalSizer;
@@ -8369,6 +8490,8 @@ AutoIntegrateDialog()
       this.flowchartControl.sizer.add( this.flowchartBackgroundImageCheckBox );
       this.flowchartControl.sizer.add( this.flowchartTimeCheckBox );
       this.flowchartControl.sizer.add( this.flowchartSaveImageCheckBox );
+      this.flowchartControl.sizer.add( this.flowchartSaveHtmlCheckBox );
+      this.flowchartControl.sizer.add( this.flowchartImagesCheckBox );
       this.flowchartControl.sizer.addStretch();
       this.flowchartControl.visible = false;
 
@@ -8521,6 +8644,8 @@ AutoIntegrateDialog()
             // this.buttons_Sizer.add( this.previewAutoSTFCheckBox );
             // this.buttons_Sizer.add( this.resampleCheckBox );
       }
+      this.buttons_Sizer.add( this.showFlowchartHtmlButton );
+      this.buttons_Sizer.add( this.exportFlowchartHtmlButton );
       this.buttons_Sizer.addStretch();
       this.buttons_Sizer.addSpacing( 12 );
       this.buttons_Sizer.add( this.closeAllPrefixButton );
@@ -8618,11 +8743,12 @@ AutoIntegrateDialog()
       this.guitools.newSectionBarAddArray(this, this.postProcessingGroupBox, "Star stretching and removing", "ps_starstretching",
             [ this.StarStretchingGroupBoxSizer,
             this.StarXTerminatorGroupBoxLabel,
-            this.StarXTerminatorSizer ]);
+            this.StarXTerminatorSizer,
+            this.MLStarExtractionGroupBoxLabel,
+            this.MLStarExtractionSizer ]);
       this.guitools.newSectionBarAddArray(this, this.postProcessingGroupBox, "RGB stars", "ps_rgb_stars",
             [ this.RGBStarsGroupBoxSizer ]);
-      // Keep the old section name to preserve saved section visibility
-      this.guitools.newSectionBarAddArray(this, this.postProcessingGroupBox, "Gradient correction", "ps_ave_graxpert",
+      this.guitools.newSectionBarAddArray(this, this.postProcessingGroupBox, "Gradient correction", "ps_ave_gc",
             [ this.GCStarXSizer ]);
       this.guitools.newSectionBarAddArray(this, this.postProcessingGroupBox, "Saturation", "ps_saturation",
             [ this.saturationGroupBoxLabel,
@@ -8631,9 +8757,7 @@ AutoIntegrateDialog()
             [ this.sharpeningGroupBoxLabel,
             this.sharpeningGroupBoxSizer,
             this.blurxterminatorGroupBoxLabel,
-            this.blurxterminatorGroupBoxSizer,
-            this.graxpertDenconvolutionLabel,
-            this.graxpertDenconvolutionSizer ]);
+            this.blurxterminatorGroupBoxSizer ]);
       this.guitools.newSectionBarAddArray(this, this.postProcessingGroupBox, "Noise reduction", "ps_noise",
             [ this.noiseReductionGroupBoxLabel1,
             this.noiseReductionGroupBoxSizer1,
@@ -8641,8 +8765,6 @@ AutoIntegrateDialog()
             this.noiseReductionGroupBoxSizer2,
             this.noiseReductionGroupBoxLabel3,
             this.noiseReductionGroupBoxSizer3,
-            this.noiseReductionGroupBoxLabel4,
-            this.noiseReductionGroupBoxSizer4,
             this.noiseReductionGroupBoxLabel5,
             this.noiseReductionGroupBoxSizer5,
             this.noiseReductionGroupBoxLabel6,
@@ -8666,10 +8788,10 @@ AutoIntegrateDialog()
       this.toolsGroupBox = this.guitools.newGroupBoxSizer(this);
       // Tools tab has only tool setup like paths and model files. Tool specific processing
       // settings are in the processing step sections.
-      this.guitools.newSectionBarAddArray(this, this.toolsGroupBox, "GraXpert", "ps_graxpert",
-            [ this.graxpertPathSizer ]);
       this.guitools.newSectionBarAddArray(this, this.toolsGroupBox, "MLDenoise", "ps_mldenoise",
             [ this.mldenoisePathSizer ]);
+      this.guitools.newSectionBarAddArray(this, this.toolsGroupBox, "MLStarExtraction", "ps_mlstarextraction",
+            [ this.mlstarextractionPathSizer ]);
       this.toolsGroupBox.sizer.addStretch();
 
       // ---------------------------------------------
@@ -8935,13 +9057,19 @@ AutoIntegrateDialog()
 
       // Show welcome dialog on first run
       if (this.shouldShowWelcome(this.global)) {
-            var timer = new Timer();
-            timer.singleShot = true;
-            timer.interval = 0.5;  // Delay to ensure main dialog is shown
-            timer.onTimeout = () => {
+            // Start the timer only when the main dialog is shown. If the welcome dialog is
+            // opened while PixInsight still fades in the main dialog, the welcome dialog
+            // stays invisible and blocks the main dialog.
+            this.welcomeTimer = new Timer();
+            this.welcomeTimer.singleShot = true;
+            this.welcomeTimer.interval = 1.0;
+            this.welcomeTimer.onTimeout = () => {
                   this.showWelcomeDialog(this.global);
             };
-            timer.start();
+            this.onShow = () => {
+                  this.onShow = null;     // only once
+                  this.welcomeTimer.start();
+            };
       }
 } // End of AutoIntegrateDialog function
 
@@ -9167,9 +9295,10 @@ getGettingStartedSteps = () => {
         },
         {
             title: "Flowchart settings",
-            description: "<p>By default flowchart is created to the preview window as the processing progresses.</p>" +
-                         "<p>Checking the Get flowchart data before processing option created the full flowchart before processing starts. " + 
-                         "This may take a little extra time but allows you to see the full processing plan in advance.</p>",
+            description: "<p>By default the full flowchart is created before processing starts. It takes a few seconds but allows you " +
+                         "to see the full processing plan in advance.</p>" +
+                         "<p>If the Get flowchart data before processing option is not checked, flowchart is created to the preview window " +
+                         "as the processing progresses.</p>",
             target: this.runGetFlowchartDataCheckBox,
             tooltipPosition: "center",
             switchToTab: this.findPageIndexByName(this.mainTabBox, this.interfacePage.name),    // Switch to Interface tab
@@ -9314,7 +9443,7 @@ getProcessingSettingsSteps = () => {
             description: "<p>You can use SpectrophotometricColorCalibration (SPCC) for color calibration. " +
                          "It is the recommended method for color calibration.</p>" +
                          "<p>Note that SPCC should be used only for RGB images and " +
-                         "you need to download Gaia DR3/SP Catalogs.</p>",
+                         "you need to download the Gaia DR4/SP (or older DR3/SP) catalogs.</p>",
             target: this.use_spcc_CheckBox,
             tooltipPosition: "center"
         },
@@ -9332,7 +9461,7 @@ getProcessingSettingsSteps = () => {
             description: "<p>Here you can select which tool is used for gradient correction, noise removal, star removal and deconvolution/sharpening.</p>" +
                          "<p>The default <i>Auto</i> selects the best available tool automatically, preferring AI based tools. " +
                          "Selecting a tool does not turn the processing step on or off, that is done in the settings of each step.</p>" +
-                         "<p>External tools that are supported are: RC Astro tools, GraXpert tools, StarNet and DeepSNR. " +
+                         "<p>External tools that are supported are: RC Astro tools, StarNet and DeepSNR. " +
                          "Note that external tools need to be installed separately. Paths and model files are set in the <i>Tools</i> tab.</p>",
             target: this.imageToolsControl,
             tooltipPosition: "center",
@@ -9400,7 +9529,7 @@ getCometProcessingSteps = () => {
         },
         {
             title: "Select star removal tool",
-            description: "<p>Select desired star removal tool (Auto, StarXTerminator or StarNet2) in <i>Settings / Tools</i> section.</p>",
+            description: "<p>Select desired star removal tool (Auto, StarXTerminator, StarNet2 or MLStarExtraction) in <i>Settings / Tools</i> section.</p>",
             target: this.guitools.starRemovalToolsControl,
             tooltipPosition: "center",
             sectionBars: ["ImageTools"]               // Show Tools section

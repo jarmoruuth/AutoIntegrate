@@ -56,6 +56,11 @@ class AutoIntegrateLDD extends Object
 constructor(util) {
     super();
     this.util = util;
+
+    // Working images and window of PartialLineDetection
+    this.SSImage = null;
+    this.clippingMask = null;
+    this.SSImageWindow = null;
 }
 
 /* Set an existing Rect to cover one line (column or row) in the image.
@@ -86,6 +91,24 @@ LDDEngine( win, detectColumns, detectPartialLines,
 {
     console.writeln("LDDEngine");
     let WI = this.DefineWindowsAndImages( win, detectPartialLines );
+
+    try
+    {
+        return this.DetectLines( WI, detectColumns, detectPartialLines,
+                    layersToRemove, rejectionLimit, imageShift,
+                    detectionThreshold, partialLineDetectionThreshold );
+    }
+    finally
+    {
+        this.FreeWindowsAndImages( WI );
+    }
+}
+
+DetectLines( WI, detectColumns, detectPartialLines,
+    layersToRemove, rejectionLimit, imageShift,
+    detectionThreshold, partialLineDetectionThreshold )
+{
+    let detectedLines = {};
 
     // Generate the small-scale image by subtracting
     // the large-scale components of the image.
@@ -146,9 +169,9 @@ LDDEngine( win, detectColumns, detectPartialLines,
 
     // Build the detection map image
     // and the list of detected line defects.
-    this.detectedColumnOrRow = new Array;
-    this.detectedStartPixel = new Array;
-    this.detectedEndPixel = new Array;
+    detectedLines.detectedColumnOrRow = new Array;
+    detectedLines.detectedStartPixel = new Array;
+    detectedLines.detectedEndPixel = new Array;
     let lineModelMedian = WI.lineModelImage.median();
     let lineModelMAD = WI.lineModelImage.MAD();
     for ( let i = 0; i < lineValues.length; ++i )
@@ -160,9 +183,9 @@ LDDEngine( win, detectColumns, detectPartialLines,
         WI.lineDetectionImage.apply( parseInt( sigma ) / ( detectionThreshold + 1 ) );
         if ( sigma >= detectionThreshold )
         {
-            this.detectedColumnOrRow.push( lines.columnOrRow[i] );
-            this.detectedStartPixel.push( lines.startPixel[i] );
-            this.detectedEndPixel.push( lines.endPixel[i] );
+            detectedLines.detectedColumnOrRow.push( lines.columnOrRow[i] );
+            detectedLines.detectedStartPixel.push( lines.startPixel[i] );
+            detectedLines.detectedEndPixel.push( lines.endPixel[i] );
         }
     }
 
@@ -179,16 +202,32 @@ LDDEngine( win, detectColumns, detectPartialLines,
     WI.lineDetectionWindow.mainView.image.apply( WI.lineDetectionImage );
     WI.lineDetectionWindow.mainView.endProcess();
 
-    // Free memory space taken by working images.
+    return detectedLines;
+}
+
+/* Free memory space taken by working images and close working windows.
+   Called also after an error.
+ */
+FreeWindowsAndImages( WI )
+{
     WI.referenceImage.free();
     WI.referenceSSImage.free();
     WI.lineModelImage.free();
     WI.lineDetectionImage.free();
-    if ( detectPartialLines )
+    if ( WI.referenceImageCopy )
         WI.referenceImageCopy.free();
-    this.util.closeOneWindowById(WI.lineModelWindow.mainView.id);
-    this.util.closeOneWindowById(WI.lineDetectionWindow.mainView.id);
-    this.util.closeOneWindowById("partial_line_detection");
+    this.util.closeOneWindow( WI.lineModelWindow );
+    this.util.closeOneWindow( WI.lineDetectionWindow );
+
+    // These are created in PartialLineDetection
+    if ( this.SSImage != null )
+        this.SSImage.free();
+    if ( this.clippingMask != null )
+        this.clippingMask.free();
+    this.util.closeOneWindow( this.SSImageWindow );
+    this.SSImage = null;
+    this.clippingMask = null;
+    this.SSImageWindow = null;
 }
 
 // ----------------------------------------------------------------------------
@@ -204,7 +243,7 @@ MultiscaleIsolation( image, LSImage, layersToRemove )
     // the states (enabled / disabled) of the scale layers.
     let scales = new Array;
     for ( let i = 0; i < layersToRemove; ++i )
-        scales.push( 1 );
+        scales.push( true );
 
     // The scale layers are an array of images.
     // We use the medianWaveletTransform. This algorithm is less prone
@@ -231,15 +270,17 @@ MultiscaleIsolation( image, LSImage, layersToRemove )
 */
 LineList( correctEntireImage, partialColumnOrRow, partialStartPixel, partialEndPixel, maxPixelPara, maxPixelPerp )
 {
-    this.columnOrRow = new Array;
-    this.startPixel = new Array;
-    this.endPixel = new Array;
+    let lines = {};
+
+    lines.columnOrRow = new Array;
+    lines.startPixel = new Array;
+    lines.endPixel = new Array;
 
     if ( !correctEntireImage )
     {
-        this.columnOrRow = partialColumnOrRow;
-        this.startPixel = partialStartPixel;
-        this.endPixel = partialEndPixel;
+        lines.columnOrRow = partialColumnOrRow;
+        lines.startPixel = partialStartPixel;
+        lines.endPixel = partialEndPixel;
     }
     else
     {
@@ -253,27 +294,27 @@ LineList( correctEntireImage, partialColumnOrRow, partialStartPixel, partialEndP
             {
                 if ( i < partialColumnOrRow[iPartial] && correctEntireImage )
                 {
-                    this.columnOrRow.push( i );
-                    this.startPixel.push( 0 );
-                    this.endPixel.push( maxPixelPara );
+                    lines.columnOrRow.push( i );
+                    lines.startPixel.push( 0 );
+                    lines.endPixel.push( maxPixelPara );
                 }
                 else
                 {
                     // Get the partial column or row.
-                    this.columnOrRow.push( partialColumnOrRow[iPartial] );
-                    this.startPixel.push( partialStartPixel[iPartial] );
-                    this.endPixel.push( partialEndPixel[iPartial] );
+                    lines.columnOrRow.push( partialColumnOrRow[iPartial] );
+                    lines.startPixel.push( partialStartPixel[iPartial] );
+                    lines.endPixel.push( partialEndPixel[iPartial] );
                     if ( partialStartPixel[iPartial] > 0 )
                     {
-                        this.columnOrRow.push( partialColumnOrRow[iPartial] );
-                        this.startPixel.push( 0 );
-                        this.endPixel.push( partialStartPixel[iPartial] - 1 );
+                        lines.columnOrRow.push( partialColumnOrRow[iPartial] );
+                        lines.startPixel.push( 0 );
+                        lines.endPixel.push( partialStartPixel[iPartial] - 1 );
                     }
                     if ( partialEndPixel[iPartial] < maxPixelPara )
                     {
-                        this.columnOrRow.push( partialColumnOrRow[iPartial] );
-                        this.startPixel.push( partialEndPixel[iPartial] + 1 );
-                        this.endPixel.push( maxPixelPara );
+                        lines.columnOrRow.push( partialColumnOrRow[iPartial] );
+                        lines.startPixel.push( partialEndPixel[iPartial] + 1 );
+                        lines.endPixel.push( maxPixelPara );
                     }
                     // In some cases, there can be more than one section of
                     // the same column or row in the partial defect list.
@@ -286,12 +327,14 @@ LineList( correctEntireImage, partialColumnOrRow, partialStartPixel, partialEndP
             }
             else if ( correctEntireImage )
             {
-                this.columnOrRow.push( i );
-                this.startPixel.push( 0 );
-                this.endPixel.push( maxPixelPara );
+                lines.columnOrRow.push( i );
+                lines.startPixel.push( 0 );
+                lines.endPixel.push( maxPixelPara );
             }
         }
     }
+
+    return lines;
 }
 
 /*
@@ -302,6 +345,8 @@ LineList( correctEntireImage, partialColumnOrRow, partialStartPixel, partialEndP
 */
 IterativeStatistics( image, rectangle, rejectionLimit )
 {
+    let statistics = {};
+
     image.selectedRect = rectangle;
     let formerHighRejectionLimit = 1000;
     // The initial currentHighRejectionLimit value is set to 0.99 because
@@ -309,30 +354,23 @@ IterativeStatistics( image, rectangle, rejectionLimit )
     // pixels are already rejected in the first iteration.
     let currentHighRejectionLimit = 0.99;
     let j = 0;
-    /* Construct the statistics object to rectangle statistics.
-       This function is called for every line in the image and the loop below
-       is run at least ten times for every line. ImageStatistics is not a
-       JavaScript object and creating that many of them is very slow to clean
-       up so we create the object only once and reuse it. Only the high
-       rejection limit is updated at the end of every iteration.
-     */
-    if ( this.iterativeRectangleStatistics == undefined )
-        this.iterativeRectangleStatistics = new ImageStatistics;
-    let irs = this.iterativeRectangleStatistics;
-    irs.medianEnabled = true;
-    irs.lowRejectionEnabled = false;
-    irs.highRejectionEnabled = true;
+    // Use range clipping of the image to reject the high end, same as
+    // in PixInsight LinearEngineBase.js. ImageStatistics is deprecated.
+    image.lowRangeClippingEnabled = false;
+    image.highRangeClippingEnabled = true;
     while ( formerHighRejectionLimit / currentHighRejectionLimit > 1.001 || j < 10 )
     {
-        irs.rejectionHigh = currentHighRejectionLimit;
-        irs.generate( image );
-        this.median = irs.median;
-        this.MAD = irs.mad;
+        image.rangeClipHigh = currentHighRejectionLimit;
+        statistics.median = image.median();
+        statistics.MAD = image.MAD( statistics.median );
         formerHighRejectionLimit = currentHighRejectionLimit;
-        currentHighRejectionLimit = parseFloat( this.median + ( irs.mad * 1.4826 * rejectionLimit ) );
+        currentHighRejectionLimit = parseFloat( statistics.median + ( statistics.MAD * 1.4826 * rejectionLimit ) );
         ++j;
     }
+    image.highRangeClippingEnabled = false;
     image.resetSelections();
+
+    return statistics;
 }
 
 /*
@@ -340,6 +378,8 @@ IterativeStatistics( image, rectangle, rejectionLimit )
 */
 PartialLineDetection( detectColumns, image, layersToRemove, imageShift, threshold )
 {
+    let partialLines = {};
+
     if ( ( detectColumns ? image.height : image.width ) < imageShift * 4 )
         throw new Error( "imageShift parameter too high for the current image size" );
 
@@ -377,15 +417,15 @@ PartialLineDetection( detectColumns, image, layersToRemove, imageShift, threshol
     // This way, the bright structures are white and the rest
     // of the image is pure black. We'll use this image
     // at the end of the processing.
-    let clippingMask = new Image( image.width,
+    this.clippingMask = new Image( image.width,
                             image.height,
                             image.numberOfChannels,
                             image.colorSpace,
                             image.bitsPerSample,
                             PixelSampleType.Float );
 
-    clippingMask.apply( this.SSImage );
-    clippingMask.binarize( clippingMask.MAD() * 5 );
+    this.clippingMask.apply( this.SSImage );
+    this.clippingMask.binarize( this.clippingMask.MAD() * 5 );
 
     // Apply a morphological transformation process
     // to the small-scale component image.
@@ -456,7 +496,7 @@ PartialLineDetection( detectColumns, image, layersToRemove, imageShift, threshol
     console.writeln( "<end><cbr>Applying morphological median transformation..." );
     console.flush();
     for ( let i = 0; i < 5; ++i )
-        this.SSImage.morphologicalTransformation( 4, structure, 0, 0, 1 );
+        this.SSImage.morphologicalTransformation( MorphologicalOp.Median, structure );
 
     // Shift a clone of the small-scale component image
     // after the morphological transformation. We then subtract
@@ -493,7 +533,7 @@ PartialLineDetection( detectColumns, image, layersToRemove, imageShift, threshol
     // Now, we subtract the binarized the clipping mask from this processed
     // small-scale component image. This removes the surviving linear structures
     // coming from bright objects in the image.
-    this.SSImage.apply( clippingMask, ImageOp.Sub );
+    this.SSImage.apply( this.clippingMask, ImageOp.Sub );
     this.SSImage.truncate( 0, 1 );
 
     // We apply a closure operation with the same structuring element.
@@ -501,7 +541,7 @@ PartialLineDetection( detectColumns, image, layersToRemove, imageShift, threshol
     // the image noise while keeping the long ones
     console.writeln( "<end><cbr>Applying morphological closure transformation..." );
     console.flush();
-    this.SSImage.morphologicalTransformation( 2, structure, 0, 0, 1 );
+    this.SSImage.morphologicalTransformation( MorphologicalOp.Closing, structure );
 
     // Detect the defective partial rows or columns. We select
     // those columns or rows having a minimum number of white pixels.
@@ -529,9 +569,9 @@ PartialLineDetection( detectColumns, image, layersToRemove, imageShift, threshol
         lineRect = new Rect( this.SSImage.width, 1 );
     }
 
-    this.columnOrRow = new Array;
-    this.startPixel = new Array;
-    this.endPixel = new Array;
+    partialLines.columnOrRow = new Array;
+    partialLines.startPixel = new Array;
+    partialLines.endPixel = new Array;
     for ( let i = 0; i <= maxPixelPerp; ++i )
     {
         detectColumns ? lineRect.moveTo( i, 0 )
@@ -542,10 +582,10 @@ PartialLineDetection( detectColumns, image, layersToRemove, imageShift, threshol
         // to trigger a defect detection.
         if ( lineMeanPixelValue > ( imageShift / ( ( maxPixelPara + 1 - imageShift * 2 ) * 2 ) ) )
         {
-            this.columnOrRow.push( i )
-            detectColumns  ? this.startPixel.push( maxPixelPara - parseInt( this.SSImage.maximumPosition( lineRect ).toArray()[1] ) )
-            : this.startPixel.push( maxPixelPara - parseInt( this.SSImage.maximumPosition( lineRect ).toArray()[0] ) );
-            this.endPixel.push( maxPixelPara );
+            partialLines.columnOrRow.push( i )
+            detectColumns  ? partialLines.startPixel.push( maxPixelPara - parseInt( this.SSImage.maximumPosition( lineRect ).toArray()[1] ) )
+            : partialLines.startPixel.push( maxPixelPara - parseInt( this.SSImage.maximumPosition( lineRect ).toArray()[0] ) );
+            partialLines.endPixel.push( maxPixelPara );
         }
     }
 
@@ -555,6 +595,8 @@ PartialLineDetection( detectColumns, image, layersToRemove, imageShift, threshol
     this.SSImageWindow.mainView.image.apply( this.SSImage );
     this.SSImageWindow.mainView.endProcess();
     this.SSImageWindow.show();
+
+    return partialLines;
 }
 
 /*

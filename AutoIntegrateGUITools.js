@@ -38,7 +38,6 @@ constructor(parent, global, util, engine) {
       this.histogram_stretch_type_values = [ 'Median', 'Peak' ];
       this.STF_linking_values = [ 'Auto', 'Linked', 'Unlinked' ];
       this.adjust_shadows_values = [ 'none', 'before', 'after', 'both' ];
-      this.graxpert_correction_values = [ 'Subtraction', 'Division' ];
       this.ABE_correction_values = [ 'Subtraction', 'Division' ];
       this.dbe_weight_mode_values = [ 'Strict', 'Balanced', 'Background noise' ];
       this.dbe_edge_weight_values = [ 'Neutral', 'Favor center', 'Favor edges' ];
@@ -68,7 +67,7 @@ constructor(parent, global, util, engine) {
                                                 "<li>Screen - Similar to screen in Photoshop</li>" +
                                                 "<li>Lighten - Similar to lighten in Photoshop</li>" +
                                                 "</ul>";
-      this. noiseReductionToolTipCommon = "<p>AI based noise reduction using NoiseXTerminator, GraXpert denoise, DeepSNR or MLDenoise do not use a mask.</p> " +
+      this. noiseReductionToolTipCommon = "<p>AI based noise reduction using NoiseXTerminator, DeepSNR or MLDenoise do not use a mask.</p> " +
                                           "<p>Default noise reduction using MultiscaleLinerTransform is done using a luminance mask to target noise " + 
                                           "reduction on darker areas of the image.</p>";
       this. ACDNR_StdDev_tooltip =  "<p>A mild ACDNR noise reduction with StdDev value between 1.0 and 2.0 can be useful to smooth image and reduce black spots " + 
@@ -91,7 +90,7 @@ constructor(parent, global, util, engine) {
       this.MGCToolTip =  "<p>When MultiscaleGradientCorrection is selected, image solving and SpectrophotometricFluxCalibration are run automatically for the image.</p>" +
                         "<p>MultiscaleGradientCorrection may fail if the image is not part of the sky area in the MARS database. " + 
                         "In that case the script reverts to another gradient correction method. If other gradient correction methods " + 
-                        "are checked then they are selected in the following order: GraXpert, ABE, DBE, GradientCorrection." + 
+                        "are checked then they are selected in the following order: ABE, DBE, GradientCorrection." + 
                         "</p>";
 #endif
 
@@ -347,6 +346,9 @@ newNumericEditPrecision(parent, txt, param, min, max, tooltip, precision, update
       edt.aiParam = param;
       edt.onValueUpdated = (value) => { 
             edt.aiParam.val = value; 
+            if (updatedCallback != null) {
+                  updatedCallback();
+            }
       };
       edt.setPrecision( precision );
       edt.setRange(min, max);
@@ -652,90 +654,76 @@ newSectionBarAddArray(parent, groupbox, title, name, objarray, level = 1)
       return { section: sb, control: ProcessingControl };
 }
 
-createGraXpertPathSizer(parent)
-{
-      var graxpertPathLabel = this.newLabel(parent, "Path",
-            "<p>Path to GraXpert executable.</p>" +
-            "<p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. " +
-            "The value is automatically restored when the script starts.</p>"
-#ifndef AUTOINTEGRATE_STANDALONE
-            + this.skip_reset_tooltip
-#endif
-            );
-      var graxpertPathEdit = this.newTextEdit(parent, this.par.graxpert_path, graxpertPathLabel.toolTip);
-      var graxpertPathButton = new ToolButton( parent );
-      graxpertPathButton.icon = parent.scaledResource(":/icons/select-file.png");
-      graxpertPathButton.toolTip = graxpertPathLabel.toolTip;
-      graxpertPathButton.setScaledFixedSize( 20, 20 );
-      graxpertPathButton.onClick = () =>
-      {
-            var ofd = new OpenFileDialog;
-            ofd.multipleSelections = false;
-            if (!ofd.execute()) {
-                  return;
-            }
-            graxpertPathEdit.text = ofd.fileName;
-            this.par.graxpert_path.val = ofd.fileName;
-            // Save path immediately
-            this.util.writeParameterToSettings(this.par.graxpert_path);
-            console.writeln("GraXpert path set to: " + ofd.fileName);
-      };
-
-      // Path sizer
-      var graxpertPathSizer = this.newHorizontalSizer(6, true, [ graxpertPathLabel, graxpertPathEdit, graxpertPathButton ]);
-
-      return graxpertPathSizer;
-}
-
-// Ask user to select MLDenoise model file. Returns true if a file was selected.
-selectMLDenoiseModelFile()
+// Ask user to select a model file for a built-in ML process like MLDenoise or
+// MLStarExtraction. Returns true if a file was selected.
+selectMLModelFile(process_name, param)
 {
       var ofd = new OpenFileDialog;
       ofd.multipleSelections = false;
-      ofd.caption = "Select MLDenoise model file";
+      ofd.caption = "Select " + process_name + " model file";
       ofd.filters = [
-            ["MLDenoise model files", "*.xmlm"],
+            [process_name + " model files", "*.xmlm"],
             ["All files", "*.*"]
       ];
       if (!ofd.execute()) {
             return false;
       }
-      this.par.mldenoise_model_path.val = ofd.fileName;
-      if (this.par.mldenoise_model_path.reset != undefined) {
+      param.val = ofd.fileName;
+      if (param.reset != undefined) {
             // Update the model path edit field if there is one
-            this.par.mldenoise_model_path.reset();
+            param.reset();
       }
       // Save model path immediately
-      this.util.writeParameterToSettings(this.par.mldenoise_model_path);
-      console.writeln("MLDenoise model path set to: " + ofd.fileName);
+      this.util.writeParameterToSettings(param);
+      console.writeln(process_name + " model path set to: " + ofd.fileName);
       return true;
 }
 
-createMLDenoisePathSizer(parent)
+selectMLDenoiseModelFile()
 {
-      var mldenoiseModelPathLabel = this.newLabel(parent, "Model",
-            "<p>Path to the MLDenoise model file. Model files have a .xmlm extension.</p>" +
-            "<p>MLDenoise model files must be downloaded separately and they can be saved to any directory.</p>" +
-            "<p>Model file must be specified here, setting it in the PixInsight process does not suffice.</p>" +
+      return this.selectMLModelFile("MLDenoise", this.par.mldenoise_model_path);
+}
+
+selectMLStarExtractionModelFile()
+{
+      return this.selectMLModelFile("MLStarExtraction", this.par.mlstarextraction_model_path);
+}
+
+// Model file selection for a built-in ML process, shown in the Tools section
+createMLModelPathSizer(parent, process_name, param, selectFunc)
+{
+      var modelPathLabel = this.newLabel(parent, "Model",
+            "<p>Path to the " + process_name + " model file. Model files have a .xmlm extension.</p>" +
+            "<p>" + process_name + " model files must be downloaded separately and they can be saved to any directory.</p>" +
+            "<p>If empty, the model file selected in the " + process_name + " preferences (wrench icon) is used. " +
+            "This needs PixInsight 1.9.6 build 1725 or newer, with older versions the model file must be specified here.</p>" +
             "<p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. " +
             "The value is automatically restored when the script starts.</p>"
 #ifndef AUTOINTEGRATE_STANDALONE
             + this.skip_reset_tooltip
 #endif
             );
-      var mldenoiseModelPathEdit = this.newTextEdit(parent, this.par.mldenoise_model_path, mldenoiseModelPathLabel.toolTip);
-      var mldenoiseModelPathButton = new ToolButton( parent );
-      mldenoiseModelPathButton.icon = parent.scaledResource(":/icons/select-file.png");
-      mldenoiseModelPathButton.toolTip = mldenoiseModelPathLabel.toolTip;
-      mldenoiseModelPathButton.setScaledFixedSize( 20, 20 );
-      mldenoiseModelPathButton.onClick = () =>
+      var modelPathEdit = this.newTextEdit(parent, param, modelPathLabel.toolTip);
+      var modelPathButton = new ToolButton( parent );
+      modelPathButton.icon = parent.scaledResource(":/icons/select-file.png");
+      modelPathButton.toolTip = modelPathLabel.toolTip;
+      modelPathButton.setScaledFixedSize( 20, 20 );
+      modelPathButton.onClick = () =>
       {
-            this.selectMLDenoiseModelFile();
+            selectFunc();
       };
 
-      var mldenoiseModelPathSizer = this.newHorizontalSizer(6, true, [ mldenoiseModelPathLabel, mldenoiseModelPathEdit, mldenoiseModelPathButton ]);
+      return this.newHorizontalSizer(6, true, [ modelPathLabel, modelPathEdit, modelPathButton ]);
+}
 
-      return mldenoiseModelPathSizer;
+createMLDenoisePathSizer(parent)
+{
+      return this.createMLModelPathSizer(parent, "MLDenoise", this.par.mldenoise_model_path, () => this.selectMLDenoiseModelFile());
+}
+
+createMLStarExtractionPathSizer(parent)
+{
+      return this.createMLModelPathSizer(parent, "MLStarExtraction", this.par.mlstarextraction_model_path, () => this.selectMLStarExtractionModelFile());
 }
 
 
@@ -777,7 +765,7 @@ newToolRadioGroup(parent, title, titleToolTip, options, priority)
       };
 
       var select = (option) => {
-            var prev = options.map((o) => o.param != null ? o.param.val : false);
+            var prev = options.map((o) => o.param != null ? { val: o.param.val, auto_selected: o.param.auto_selected } : null);
             for (var i = 0; i < options.length; i++) {
                   if (options[i].param != null) {
                         options[i].param.val = (options[i] == option);
@@ -787,7 +775,8 @@ newToolRadioGroup(parent, title, titleToolTip, options, priority)
             if (option.onSelect != undefined && !option.onSelect()) {
                   for (var i = 0; i < options.length; i++) {
                         if (options[i].param != null) {
-                              options[i].param.val = prev[i];
+                              options[i].param.val = prev[i].val;
+                              options[i].param.auto_selected = prev[i].auto_selected;
                         }
                   }
                   refresh();
@@ -821,9 +810,6 @@ createImageToolsControl(parent)
 {
       if (this.global.debug) console.writeln("AutoIntegrateGUITools::createImageToolsControl");
 
-      var GraXpert_note = "<p><b>NOTE!</b> A path to GraXpert file must be set in the <i>Tools / GraXpert</i> section before it can be used.</p>" +
-                          "<p><b>NOTE2!</b> You need to manually start GraXpert once to ensure that the correct AI model is loaded into your computer.</p>";
-
 #ifndef AUTOINTEGRATE_STANDALONE
       // Tools set 1, gradient correction
       // Options are in the same order as Auto checks them in engine resolveAutoTools
@@ -847,12 +833,6 @@ createImageToolsControl(parent)
                            "<p>If MultiscaleGradientCorrection fails, the GradientCorrection process is used.</p>" +
                            this.MGCToolTip });
       }
-      gradientOptions.push({ text: "GraXpert", param: this.par.use_graxpert,
-            toolTip: (this.global.is_gc_process ?
-                        "<p>Use GraXpert instead of GradientCorrection process to correct gradients in images.</p>" :
-                        "<p>Use GraXpert instead of AutomaticBackgroundExtractor (ABE) to correct gradients in images.</p>") +
-                     "<p>GraXpert always uses the AI background model. Settings for GraXpert are in <i>Postprocessing / Gradient correction</i> section.</p>" +
-                     GraXpert_note });
       if (this.global.is_gc_process) {
             gradientOptions.push({ text: "ABE", param: this.par.use_abe,
                   toolTip: "<p>Run AutomaticBackgroundExtractor (ABE) to correct gradients in images.</p>" +
@@ -864,7 +844,7 @@ createImageToolsControl(parent)
                            "<p>Sample points are automatically generated for DBE. Settings for DBE are in <i>Postprocessing / Gradient correction</i> section.</p>" });
       }
       // Same order as in engine getDefaultGradientCorrectionMethod, GradientCorrection is used when nothing else is set
-      var gradientPriority = [ this.par.use_multiscalegradientcorrection, this.par.use_graxpert, this.par.use_abe, this.par.use_dbe, this.par.use_gradientcorrection ];
+      var gradientPriority = [ this.par.use_multiscalegradientcorrection, this.par.use_abe, this.par.use_dbe, this.par.use_gradientcorrection ];
       var imageToolsSet1 = this.newToolRadioGroup(parent, "Gradient correction",
             "<p>Select tool for gradient correction.</p>" +
             "<p>This option only selects the tool. By default no gradient correction is done. To use gradient correction you need to also check one of " +
@@ -883,59 +863,71 @@ createImageToolsControl(parent)
                   { text: "Auto", param: null,
                     toolTip: "<p>Select the best available noise removal tool automatically when processing starts. " +
                              "AI based tools are preferred.</p>" +
-                             "<p>Tools are checked in the order they are listed: MLDenoise, NoiseXTerminator, DeepSNR, GraXpert denoise. " +
-                             "MLDenoise is used only if the model file is set in the <i>Tools / MLDenoise</i> section " +
-                             "and GraXpert only if the GraXpert path is set in the <i>Tools / GraXpert</i> section.</p>" +
+                             "<p>Tools are checked in the order they are listed: NoiseXTerminator, MLDenoise, DeepSNR. " +
+                             "MLDenoise is used only if the model file is set in the <i>Tools / MLDenoise</i> section or in the MLDenoise preferences.</p>" +
                              "<p>If no tool is available, noise removal is done using MultiscaleLinearTransform.</p>" },
+                  { text: "NoiseXTerminator", param: this.par.use_noisexterminator,
+                    toolTip: "<p>Use NoiseXTerminator for noise reduction.</p>" +
+                             "<p>You can change noise reduction settings in the <i>Postprocessing / Noise reduction</i> section.</p>" },
                   { text: "MLDenoise", param: this.par.use_mldenoise,
                     toolTip: "<p>Use MLDenoise for noise reduction.</p>" +
                              "<p>MLDenoise is a noise reduction process included in PixInsight. It is available starting from PixInsight version 1.9.5.</p>" +
                              "<p>You can change noise reduction settings in the <i>Postprocessing / Noise reduction</i> section.</p>" +
-                             "<p>Note that before using MLDenoise you need to download a model file and specify it in the <i>Tools / MLDenoise</i> section. " +
-                             "If the model file is not specified, it is asked when this option is selected.</p>",
+                             "<p>Note that before using MLDenoise you need to download a model file and select it in the MLDenoise preferences " +
+                             "or specify it in the <i>Tools / MLDenoise</i> section. If the model file is not set, it is asked when this option is selected.</p>",
                     onSelect: () => {
-                        // Model file is required, ask for it if it is not set
-                        if (this.par.mldenoise_model_path.val == "" && !this.selectMLDenoiseModelFile()) {
+                        // Model file is required, ask for it if it is not set here or in MLDenoise preferences
+                        if (!this.engine.isMLModelSet(this.par.mldenoise_model_path, () => new MLDenoise) &&
+                            !this.selectMLDenoiseModelFile()) {
                               console.warningln("MLDenoise model file is not specified, MLDenoise is not used.");
                               return false;
                         }
                         return true;
                     } },
-                  { text: "NoiseXTerminator", param: this.par.use_noisexterminator,
-                    toolTip: "<p>Use NoiseXTerminator for noise reduction.</p>" +
-                             "<p>You can change noise reduction settings in the <i>Postprocessing / Noise reduction</i> section.</p>" },
                   { text: "DeepSNR", param: this.par.use_deepsnr,
                     toolTip: "<p>Use DeepSNR for noise reduction.</p>" +
                              "<p>Note that with DeepSNR increasing the noise reduction strength value will decrease the noise reduction.</p>" },
-                  { text: "GraXpert denoise", param: this.par.use_graxpert_denoise,
-                    toolTip: "<p>Use GraXpert for noise reduction.</p>" +
-                             "<p>Settings for GraXpert denoise are in <i>Postprocessing / Noise reduction</i> section.</p>" +
-                             GraXpert_note },
                   { text: "MultiscaleLinearTransform", param: this.par.use_mlt_noise_reduction,
                     toolTip: "<p>Use MultiscaleLinearTransform for noise reduction. It is a non-AI noise reduction process included in PixInsight.</p>" +
                              "<p>You can change noise reduction settings in the <i>Postprocessing / Noise reduction</i> section.</p>" }
             ],
             // Same order as in engine getNoiseReductionName, MultiscaleLinearTransform is used when nothing else is set
-            [ this.par.use_noisexterminator, this.par.use_graxpert_denoise, this.par.use_deepsnr, this.par.use_mldenoise, this.par.use_mlt_noise_reduction ]);
+            [ this.par.use_noisexterminator, this.par.use_deepsnr, this.par.use_mldenoise, this.par.use_mlt_noise_reduction ]);
 
       // Tools set 3, star removal
       this.starRemovalToolsControl = this.newToolRadioGroup(parent, "Star removal",
             "<p>Select tool for star removal.</p>" +
             "<p>This option only selects the tool. By default stars are not removed. Star removal is enabled with the <i>Remove stars</i> options " +
             "in the <i>Postprocessing / Star stretching and removing</i> section.</p>" +
-            "<p>Note that these are external tools and you need to have them installed and set up correctly.</p>",
+            "<p>Note that except for MLStarExtraction these are external tools and you need to have them installed and set up correctly.</p>",
             [
                   { text: "Auto", param: null,
                     toolTip: "<p>Select the best available star removal tool automatically when processing starts.</p>" +
-                             "<p>Tools are checked in the order they are listed: StarXTerminator, StarNet2.</p>" +
+                             "<p>Tools are checked in the order they are listed: StarXTerminator, StarNet2, MLStarExtraction. " +
+                             "MLStarExtraction is used only if the model file is set in the <i>Tools / MLStarExtraction</i> section or in the MLStarExtraction preferences.</p>" +
                              "<p>If no tool is available, star removal options cannot be used.</p>" },
                   { text: "StarXTerminator", param: this.par.use_starxterminator,
                     toolTip: "<p>Use StarXTerminator to remove stars from an image.</p>" +
                              "<p>You can change some StarXTerminator settings in the <i>Postprocessing / Star stretching and removing</i> section.</p>" },
                   { text: "StarNet2", param: this.par.use_starnet2,
-                    toolTip: "<p>Use StarNet2 to remove stars from an image.</p>" }
+                    toolTip: "<p>Use StarNet2 to remove stars from an image.</p>" },
+                  { text: "MLStarExtraction", param: this.par.use_mlstarextraction,
+                    toolTip: "<p>Use MLStarExtraction to remove stars from an image.</p>" +
+                             "<p>MLStarExtraction is a star removal process included in PixInsight. It is available starting from PixInsight version 1.9.6.</p>" +
+                             "<p>You can change MLStarExtraction settings in the <i>Postprocessing / Star stretching and removing</i> section.</p>" +
+                             "<p>Note that before using MLStarExtraction you need to download a model file and select it in the MLStarExtraction preferences " +
+                             "or specify it in the <i>Tools / MLStarExtraction</i> section. If the model file is not set, it is asked when this option is selected.</p>",
+                    onSelect: () => {
+                        // Model file is required, ask for it if it is not set here or in MLStarExtraction preferences
+                        if (!this.engine.isMLModelSet(this.par.mlstarextraction_model_path, () => new MLStarExtraction) &&
+                            !this.selectMLStarExtractionModelFile()) {
+                              console.warningln("MLStarExtraction model file is not specified, MLStarExtraction is not used.");
+                              return false;
+                        }
+                        return true;
+                    } }
             ],
-            [ this.par.use_starxterminator, this.par.use_starnet2 ]);
+            [ this.par.use_starxterminator, this.par.use_starnet2, this.par.use_mlstarextraction ]);
 
       // Tools set 4, deconvolution
       var imageToolsSet4 = this.newToolRadioGroup(parent, "Deconvolution/sharpening",
@@ -947,8 +939,7 @@ createImageToolsControl(parent)
                   { text: "Auto", param: null,
                     toolTip: "<p>Select the best available deconvolution tool automatically when processing starts. " +
                              "AI based tools are preferred.</p>" +
-                             "<p>Tools are checked in the order they are listed: BlurXTerminator, GraXpert deconvolution. " +
-                             "GraXpert is used only if the GraXpert path is set in the <i>Tools / GraXpert</i> section.</p>" +
+                             "<p>BlurXTerminator is used if it is installed.</p>" +
                              "<p>If no tool is available, sharpening is done using MultiscaleLinearTransform.</p>" },
                   { text: "BlurXTerminator", param: this.par.use_blurxterminator,
                     toolTip: "<p>Use BlurXTerminator for sharpening and deconvolution.</p>" +
@@ -960,16 +951,12 @@ createImageToolsControl(parent)
                              "But it is always good to experiment what " +
                              "is best for your own data.</p>" +
                              "<p>" + this.BXT_no_PSF_tip + "</p>" },
-                  { text: "GraXpert deconvolution", param: this.par.use_graxpert_deconvolution,
-                    toolTip: "<p>Use GraXpert deconvolution for stellar and non-stellar sharpening.</p>" +
-                             "<p>Settings for GraXpert deconvolution are in <i>Postprocessing / Sharpening and deconvolution</i> section.</p>" +
-                             GraXpert_note },
                   { text: "MultiscaleLinearTransform", param: this.par.use_mlt_sharpening,
                     toolTip: "<p>Use MultiscaleLinearTransform for sharpening. It is a non-AI process included in PixInsight.</p>" +
                              "<p>Sharpening is done on the non-linear image using a luminance and star mask to target light parts of the image. " +
                              "No deconvolution is done on the linear image.</p>" }
             ],
-            [ this.par.use_blurxterminator, this.par.use_graxpert_deconvolution, this.par.use_mlt_sharpening ]);
+            [ this.par.use_blurxterminator, this.par.use_mlt_sharpening ]);
 
       // Create separate sizer for tools so we use Vertical sizer in tools control.
       // We may add more items below tools.
@@ -1640,7 +1627,7 @@ getExclusionAreas()
       let exclusionArea = new AutoIntegrateExclusionArea(this.global, this.util, this.engine, win, this.global.exclusion_areas);
       if (exclusionArea.execute()) {
             var exclusion_areas = exclusionArea.getExclusionAreas();
-            if (this.current_preview.imgWin != null) {
+            if (this.exclusionAreasTargetImageName == "Auto" && this.current_preview.imgWin != null && !this.current_preview.imgWin.isNull) {
                   // We have saved original image window, scale exclusion areas to the original image size
                   this.global.exclusion_areas = this.util.getScaledExclusionAreas(exclusion_areas, this.current_preview.imgWin, false);
             } else {
@@ -1702,9 +1689,39 @@ createGradientCorrectionSizer(parent, level = 1)
             this.mgc_strucure_separation_Label = this.newLabel(parent, "Structure separation", "Structure separation for MultiscaleGradientCorrection.", true);
             this.mgc_strucure_separation_SpinBox = this.newSpinBox(parent, this.par.mgc_structure_separation, 1, 5, this.mgc_strucure_separation_Label.toolTip);
 
+            this.mgc_auto_scale_factors_CheckBox = this.newCheckBox(parent, "Auto scale factors", this.par.mgc_auto_scale_factors,
+                  "<p>Compute the scale factor of each channel automatically. The factor of each channel minimizes the image structures " +
+                  "that remain in the gradient model.</p>" +
+                  "<p>When checked, the Scale value is not used. This is the default, like in WBPP.</p>" +
+                  "<p>With dual narrowband mode the cleaning factors of the green and blue channels are also optimized.</p>" +
+                  "<p>If automatic scale factors fail, MultiscaleGradientCorrection is run again with the Scale value.</p>");
+            this.mgc_edge_correction_CheckBox = this.newCheckBox(parent, "Edge correction", this.par.mgc_edge_correction,
+                  "<p>Add gradient models at 1/2, 1/4 and 1/8 of the gradient scale along the edges of the image.</p>" +
+                  "<p>Aggressiveness of the edge correction is from 1 to 3.</p>");
+            this.mgc_edge_aggressiveness_Label = this.newLabel(parent, "Aggressiveness", "<p>Aggressiveness of the edge correction, from 1 to 3.</p>", true);
+            this.mgc_edge_aggressiveness_SpinBox = this.newSpinBox(parent, this.par.mgc_edge_aggressiveness, 1, 3, this.mgc_edge_aggressiveness_Label.toolTip);
+            this.mgc_allow_mars_mosaics_CheckBox = this.newCheckBox(parent, "Allow MARS mosaics", this.par.mgc_allow_mars_mosaics,
+                  "<p>Compose a reference image from several MARS images when no single MARS image contains the target image.</p>" +
+                  "<p>This is a fallback that is used only when needed. It can avoid falling back to another gradient correction method.</p>");
+
             this.MGCGroupBoxSizer0 = this.newHorizontalSizer(6, true, [this.mgc_scale_Label, this.mgc_scale_ComboBox, this.mgs_scale_factor_Edit,
                                                                   this.mgc_strucure_separation_Label, this.mgc_strucure_separation_SpinBox,], 12);
-            this.MGCGroupBoxSizer = this.newVerticalSizer(6, true, [this.MGCGroupBoxSizer0]);
+            this.MGCGroupBoxSizer1 = this.newHorizontalSizer(6, true, [this.mgc_auto_scale_factors_CheckBox, this.mgc_edge_correction_CheckBox,
+                                                                  this.mgc_edge_aggressiveness_Label, this.mgc_edge_aggressiveness_SpinBox, this.mgc_allow_mars_mosaics_CheckBox], 12);
+            this.mgc_dual_narrowband_Label = this.newLabel(parent, "Dual narrowband",
+                  "<p>Dual narrowband mode for color images acquired with dual narrowband filters that pass the H-alpha and [O III] lines. " +
+                  "The red channel is corrected with the Ha MARS data and the green and blue channels with the OIII MARS data. " +
+                  "Gradient models are computed on channels cleaned of the contribution of the other emission line, and the " +
+                  "corrected image keeps its original channel content.</p>" +
+                  "<p>With <i>Auto scale factors</i> the cleaning factors are also optimized for each image.</p>" +
+                  "<p><b>Auto</b> uses dual narrowband mode when the SPCC filter set is a dual narrowband filter, " +
+                  "like Seestar LP, Optolong L-eXtreme or IDAS NBZ II. With SPCC filter set Auto, Seestar LP filter is detected " +
+                  "from image keywords. It is not used if the image is combined from mono filter files.</p>" +
+                  "<p><b>On</b> uses dual narrowband mode for all color images, <b>Off</b> never uses it.</p>" +
+                  "<p>Has no effect on mono images. Requires PixInsight 1.9.6 build 1725 or newer.</p>", true);
+            this.mgc_dual_narrowband_ComboBox = this.newComboBox(parent, this.par.mgc_dual_narrowband, [ 'Auto', 'On', 'Off' ], this.mgc_dual_narrowband_Label.toolTip);
+            this.MGCGroupBoxSizer2 = this.newHorizontalSizer(6, true, [this.mgc_dual_narrowband_Label, this.mgc_dual_narrowband_ComboBox], 12);
+            this.MGCGroupBoxSizer = this.newVerticalSizer(6, true, [this.MGCGroupBoxSizer0, this.MGCGroupBoxSizer1, this.MGCGroupBoxSizer2]);
 
             this.MGCSettingsSection = this.newSectionBarAddArray(parent, null, "MultiscaleGradientCorrection settings", "MGC_Settings_Section",
                                           [ this.MGCGroupBoxSizer ], level);
@@ -1812,13 +1829,6 @@ createGradientCorrectionSizer(parent, level = 1)
                                           [ this.DBEMainSizer ], level);
       this.DBESettingsSection.control.visible = true;
 
-#ifndef AUTOINTEGRATE_STANDALONE
-      /*
-            GraXpert settings, standalone script adds them separately
-      */
-      var graxpertSettingsSection = this.createGraXpertGradientCorrectionSizer(parent, level);
-#endif
-
       /*
             Final sizer. Processes are in the same order as in Settings / Tools.
       */
@@ -1833,10 +1843,6 @@ createGradientCorrectionSizer(parent, level = 1)
             processes.push(this.MGCSettingsSection.section);
             processes.push(this.MGCSettingsSection.control);
       }
-#ifndef AUTOINTEGRATE_STANDALONE
-      processes.push(graxpertSettingsSection.section);
-      processes.push(graxpertSettingsSection.control);
-#endif
       processes.push(this.ABESettingsSection.section);
       processes.push(this.ABESettingsSection.control);
       processes.push(this.DBESettingsSection.section);
@@ -1847,30 +1853,6 @@ createGradientCorrectionSizer(parent, level = 1)
       return this.GCSizer;
 }
 
-createGraXpertGradientCorrectionSizer(parent, level = 1)
-{
-      if (this.global.debug) console.writeln("AutoIntegrateGUITools::createGraXpertGradientCorrectionSizer");
-
-      this.graxpertCorrectionLabel = this.newLabel(parent, "Gradient correction", "Correction method for GraXpert.", true);
-      this.graxpertCorrectionComboBox = this.newComboBox(parent, this.par.graxpert_correction, this.graxpert_correction_values, this.graxpertCorrectionLabel.toolTip);
-      this.graxpertSmoothingEdit = this.newNumericEdit(parent, "Smoothing", this.par.graxpert_smoothing, 0, 1, "Smoothing for GraXpert gradient correction.");
-      this.graxpertGradientCorrectionSizer1 = this.newHorizontalSizer(2, true, [this.graxpertCorrectionLabel, this.graxpertCorrectionComboBox, this.graxpertSmoothingEdit]);
-
-#ifdef AUTOINTEGRATE_STANDALONE
-      this.GraXpertPathSizer = this.createGraXpertPathSizer(parent)
-      this.graxpertGradientCorrectionSizer = this.newVerticalSizer(2, true, [this.graxpertGradientCorrectionSizer1, this.GraXpertPathSizer]);
-      this.graxpertSettingsSection = this.newSectionBarAddArray(parent, null, "GraXpert settings", "GraXpert_Settings_Section",
-                                                [ this.graxpertGradientCorrectionSizer ]);
-      return this.graxpertSettingsSection;
-#else
-      // GraXpert path is set in the Tools tab
-      this.graxpertSettingsSection = this.newSectionBarAddArray(parent, null, "GraXpert settings", "GraXpert_GC_Settings_Section",
-                                                [ this.graxpertGradientCorrectionSizer1 ], level);
-      return this.graxpertSettingsSection;
-#endif
-     
-}
- 
 /* Function
 this.newVerticalSizer = newVerticalSizer;
 this.newHorizontalSizer = newHorizontalSizer;
@@ -1901,7 +1883,6 @@ this.newSectionBarAddArray = newSectionBarAddArray;
 this.getSectionVisible = getSectionVisible;
 
 this.createImageToolsControl = createImageToolsControl;
-this.createGraXpertPathSizer = createGraXpertPathSizer;
 this.createStrechingChoiceSizer = createStrechingChoiceSizer;
 this.createStretchingSettingsSizer = createStretchingSettingsSizer;
 this.createClippedSizer = createClippedSizer;
@@ -1909,7 +1890,6 @@ this.createNarrowbandCustomPaletteSizer = createNarrowbandCustomPaletteSizer;
 this.newJsonSizerObj = newJsonSizerObj;
 this.createGradientCorrectionChoiceSizer = createGradientCorrectionChoiceSizer;
 this.createGradientCorrectionSizer = createGradientCorrectionSizer;
-this.createGraXpertGradientCorrectionSizer = createGraXpertGradientCorrectionSizer;
 this.getExclusionAreas = getExclusionAreas;
 */
 

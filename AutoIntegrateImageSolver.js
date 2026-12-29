@@ -15,12 +15,17 @@ by Pleiades Astrophoto and its contributors (https://pixinsight.com/).
 
 #ifndef NO_SOLVER_LIBRARY
 
-/* Settings to ImageSolver script. This is copied from WBPP script. */
-#define USE_SOLVER_LIBRARY true
+/* ImageSolver engine is a PJSR library since PixInsight 1.9.6.1723. It has
+ * its own signature, so it is not part of the code signed for AutoIntegrate.
+ * The library needs SETTINGS_MODULE and TITLE.
+ */
 #define SETTINGS_MODULE "AutoIntegrateSolver"
-#define STAR_CSV_FILE   File.systemTempDirectory + "/stars.csv"
+#ifndef TITLE
+#define TITLE "AutoIntegrate"
+#endif
 
-#include "../ImageSolver/ImageSolver.js"
+#include <pjsr/astrometry/ImageSolverEngine.js>
+#include <pjsr/astrometry/SearchCoordinatesDialog.js>
 
 #endif // NO_SOLVER_LIBRARY
 
@@ -35,7 +40,13 @@ constructor(global, util, flowchart, engine) {
       this.par = global.par;
 
       this.solved_imageId = null;           // successfully solved image, used to copy astrometric solution
+      // In the flowchart run ImageSolver is not run. Images that would be solved are marked
+      // with this keyword so imageIsAlreadySolved gives the same result as in processing.
+      // Keywords are copied with the image like the astrometric solution.
+      this.flowchartSolvedKeyword = "AIFCSOLV";
       this.current_telescope_name = "";
+      this.blind_solver_available = false;  // set by runImageSolverEx
+      this.last_solve_error = "";           // set by runImageSolverEx
 
       this.telescope_info = [
             [ 'AUS-2-CMOS', 382, 3.76 ],
@@ -75,6 +86,8 @@ find_pixel_size()
       return 0;
 }
 
+// Set telescope name from the image. If the image has no telescope name then
+// the name found from the light files of the current run is kept.
 findCurrentTelescope(imgWin)
 {
       // Read imgWin.keywords only once, it is expensive with a large
@@ -83,8 +96,11 @@ findCurrentTelescope(imgWin)
       for (var i = 0; i < keywords.length; i++) {
             switch (keywords[i].name) {
                   case "TELESCOP":
-                        this.current_telescope_name = keywords[i].strippedValue.trim();
-                        console.writeln("TELESCOP=" +  this.current_telescope_name);
+                        var value = keywords[i].strippedValue.trim();
+                        console.writeln("TELESCOP=" + value);
+                        if (value != "") {
+                              this.current_telescope_name = value;
+                        }
                         return;
                   default:
                         break;
@@ -103,7 +119,7 @@ findBinning(imgWin)
                         var value = keywords[i].strippedValue.trim();
                         console.writeln("XBINNING=" + value);
                         var binning = parseInt(value);
-                        return binning;
+                        return binning > 0 ? binning : 1;       // 1 also if value is not a number
                   default:
                         break;
             }
@@ -166,12 +182,75 @@ printImageSolverMetadata(solver)
 
 imageIsAlreadySolved(imgWin)
 {
+      if (this.global.get_flowchart_data && this.util.findKeywordName(imgWin, this.flowchartSolvedKeyword)) {
+            return true;
+      }
       return imgWin.astrometricSolutionSummary().length > 0;
 }
 
-runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
+// If an image has already been solved, copy its astrometric solution to imgWin.
+// Images processed together are registered to each other, so the solution is the same.
+// Returns true if the solution was copied.
+copySolutionFromSolvedImage(imgWin)
 {
-      console.writeln("runImageSolverEx: image " + id + ", use default info " + use_defaults + ", use dialog " + use_dialog);
+      if (this.par.target_forcesolve.val || !this.solved_imageId || this.solved_imageId == imgWin.mainView.id) {
+            return false;
+      }
+      let solved_imageWin = ImageWindow.windowById(this.solved_imageId);
+      if (solved_imageWin == null || solved_imageWin.isNull) {
+            return false;
+      }
+      if (this.global.get_flowchart_data) {
+            // Flowchart images are not solved, mark the image as solved like the solved image
+            if (!this.imageIsAlreadySolved(solved_imageWin)) {
+                  return false;
+            }
+            this.util.setFITSKeyword(imgWin, this.flowchartSolvedKeyword, "T", "AutoIntegrate flowchart: image is solved");
+            return true;
+      }
+      if (solved_imageWin.astrometricSolutionSummary().length == 0) {
+            return false;
+      }
+      if (solved_imageWin.mainView.image.width != imgWin.mainView.image.width ||
+          solved_imageWin.mainView.image.height != imgWin.mainView.image.height)
+      {
+            console.writeln("copySolutionFromSolvedImage: image size differs from solved image " + this.solved_imageId + ", not copying");
+            return false;
+      }
+      console.writeln("copySolutionFromSolvedImage: copy astrometric solution from an already solved image " + this.solved_imageId + " to " + imgWin.mainView.id);
+      imgWin.copyAstrometricSolution(solved_imageWin);
+      return true;
+}
+
+// Get a user given number option, or null if the option is empty. An invalid value is
+// a fatal error. Number does not accept extra characters like parseFloat, for example
+// decimal comma in 3,76.
+getNumberOption(param, name)
+{
+      var txt = String(param.val).trim();
+      if (txt == '') {
+            return null;
+      }
+      var value = Number(txt);
+      if (!isFinite(value) || value <= 0) {
+            this.util.throwFatalError("Invalid " + name + " '" + txt + "', it must be empty or a positive number like 3.76");
+      }
+      return value;
+}
+
+getUserFocalLength()
+{
+      return this.getNumberOption(this.par.target_focal, "focal length");
+}
+
+getUserPixelSize()
+{
+      return this.getNumberOption(this.par.target_pixel_size, "pixel size");
+}
+
+runImageSolverEx(id, use_defaults, xpixsz_multiplier)
+{
+      console.writeln("runImageSolverEx: image " + id + ", use default info " + use_defaults);
       this.engine.checkCancel();
 
       var imgWin = ImageWindow.windowById(id);
@@ -189,18 +268,14 @@ runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
                   return true;
             }
       }
-      if (!this.par.target_forcesolve.val && this.solved_imageId) {
-            let solved_imageWin = ImageWindow.windowById(this.solved_imageId);
-            if (solved_imageWin != null && solved_imageWin.astrometricSolutionSummary().length > 0) {
-                  // Image does not have astrometric solution but we have already solved an image.
-                  // Copy the astrometric solution from the solved image.
-                  console.writeln("runImageSolverEx: copy astrometric solution from an already solved image image " + this.solved_imageId + " to " + imgWin.mainView.id);
-                  imgWin.copyAstrometricSolution(solved_imageWin);
-                  return true;
-            }
+      if (this.copySolutionFromSolvedImage(imgWin)) {
+            return true;
       }
 
       this.util.addProcessingStepAndStatusInfo("ImageSolver on image " + imgWin.mainView.id);
+
+      var user_focal = this.getUserFocalLength();           // null if not given
+      var user_pixel_size = this.getUserPixelSize();        // null if not given
 
       var succ = false;
       var solver = null;
@@ -208,14 +283,17 @@ runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
 
       try {
             solver = new ImageSolver();
+            solver.interactive = false;     // no dialogs during processing
 
             solver.initialize(imgWin);
 
-            if (!this.current_telescope_name || this.current_telescope_name == "") {
-                  this.findCurrentTelescope(imgWin);
-            } else {
-                  console.writeln("Using current telescope " + this.current_telescope_name);
-            }
+            // Blind solver is used when the image has no trusted coordinates and scale,
+            // or when the alignment fails. It needs an astrometric index file in Gaia preferences.
+            this.blind_solver_available = solver.solverCfg.blindSolver != BlindSolverMode.Disabled
+                                          && solver.astrometricIndexFilePath().length > 0;
+            console.writeln("Blind solver available: " + this.blind_solver_available);
+
+            this.findCurrentTelescope(imgWin);
 
             /*
              * Initialize solver.metadata values with the current image metadata.
@@ -254,13 +332,14 @@ runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
                   }
                   solver.metadata.ra = parseFloat(radec[0]) * 15;
                   solver.metadata.dec = parseFloat(radec[1]);
+                  solver.userSeed.coordinates = true;     // trusted by the blind solver
                   console.writeln("Using user given coordinates RA DEC: " + solver.metadata.ra + " " + solver.metadata.dec);
             } else {
                   console.writeln("Using image metadata coordinates RA DEC: " + solver.metadata.ra + " " + solver.metadata.dec);
             }
             var metadata_changed = false;
-            if (this.par.target_focal.val != '') {
-                  var focal_len = parseFloat(this.par.target_focal.val);
+            if (user_focal != null) {
+                  var focal_len = user_focal;
                   console.writeln("Using user given focal length: " + focal_len);
                   solver.metadata.focal = focal_len;
                   metadata_changed = true;
@@ -277,8 +356,8 @@ runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
             if (focal_len == 0) {
                   console.writeln("Using image metadata focal length: " + solver.metadata.focal);
             }
-            if (this.par.target_pixel_size.val != '') {
-                  var pixel_size = parseFloat(this.par.target_pixel_size.val);
+            if (user_pixel_size != null) {
+                  var pixel_size = user_pixel_size;
                   console.writeln("Using user given pixel size: " + pixel_size);
                   solver.metadata.xpixsz = pixel_size;
                   metadata_changed = true;
@@ -296,7 +375,8 @@ runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
                   console.writeln("Using image metadata pixel size: " + solver.metadata.xpixsz);
                   pixel_size = solver.metadata.xpixsz;
             }
-            if (pixel_size != 0) {
+            // Pixel size can be null, undefined or NaN if it is missing from the image metadata
+            if (pixel_size > 0) {
                   if (this.par.target_binning.val != 'None') {
                         if (this.par.target_binning.val == 'Auto') {
                               if (!use_defaults) {
@@ -332,10 +412,15 @@ runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
                         metadata_changed = true;
                   }
             }
-            if (xpixsz_multiplier != 1) {
+            if (xpixsz_multiplier != 1 && !(solver.metadata.xpixsz > 0)) {
+                  console.writeln("Pixel size is not known, multiplier " + xpixsz_multiplier + " is not used");
+            } else if (xpixsz_multiplier != 1) {
                   solver.metadata.xpixsz = solver.metadata.xpixsz * xpixsz_multiplier;
                   console.writeln("Using adjusted pixel size: " + solver.metadata.xpixsz + " (multiplier " + xpixsz_multiplier + ")");
                   metadata_changed = true;
+            }
+            if (user_focal != null && user_pixel_size != null) {
+                  solver.userSeed.scale = true;           // trusted by the blind solver
             }
             if (solver.metadata.xpixsz && solver.metadata.focal && metadata_changed) {
                   solver.metadata.resolution = solver.metadata.xpixsz / solver.metadata.focal * 0.18 / Math.PI;
@@ -346,25 +431,6 @@ runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
 
             this.printImageSolverMetadata(solver);
 
-            if (use_dialog) {
-                  //imgWin.show();
-                  //console.hide();
-                  imgWin.bringToFront();
-                  let dialog = new ImageSolverDialog( solver.solverCfg, solver.metadata, false /*showTargetImage*/ );
-                  succ = dialog.execute();
-                  if (0 && !this.global.console_hidden) {
-                        console.show();
-                  }
-                  if (!succ) {
-                        console.writeln("ImageSolver dialog cancelled");
-                        return false;
-                  }
-                  solver.solverCfg = dialog.solverCfg;
-                  solver.metadata = dialog.metadata;
-
-                  console.writeln("Image metadata from dialog:");
-                  this.printImageSolverMetadata(solver);
-            }
             /*
              * Solve image
              */
@@ -392,6 +458,7 @@ runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
             // Not an error yet, the caller may retry with different settings
             // and reports if solving finally fails
             console.warningln("runImageSolverEx: exception error, solveImage failed on image " + id + ": " + err.toString());
+            this.last_solve_error = err.toString();
             succ = false;
       }
       if (!succ) {
@@ -413,18 +480,31 @@ runImageSolverEx(id, use_defaults, use_dialog, xpixsz_multiplier)
 
 runImageSolverVariations(id)
 {
-      var solved = this.runImageSolverEx(id, true, false, 1);
+      this.blind_solver_available = false;
+      this.last_solve_error = "";
+      var solved = this.runImageSolverEx(id, true, 1);
+      if (!solved && this.last_solve_error.indexOf("Catalog error") != -1) {
+            // Retries with a different pixel size use the same catalog
+            console.writeln("runImageSolver: star catalog failed, no retries. Check the Gaia process database configuration.");
+            return false;
+      }
+      if (!solved && this.blind_solver_available) {
+            // In automatic blind solver mode an alignment failure was already retried with
+            // the blind solver which does not use the pixel size, retries would repeat it
+            console.writeln("runImageSolver: blind solver is available, no retries with a different pixel size");
+            return false;
+      }
       if (!solved) {
             console.writeln("runImageSolver: retrying with smaller xpixsz");
-            solved = this.runImageSolverEx(id, true, false, 0.5);
+            solved = this.runImageSolverEx(id, true, 0.5);
       }
       if (!solved) {
             console.writeln("runImageSolver: retrying with bigger xpixsz");
-            solved = this.runImageSolverEx(id, true, false, 2);
+            solved = this.runImageSolverEx(id, true, 2);
       }
       if (!solved) {
             console.writeln("runImageSolver: retrying with telescope info");
-            solved = this.runImageSolverEx(id, false, false, 1);
+            solved = this.runImageSolverEx(id, false, 1);
       }
       return solved;
 }
@@ -436,24 +516,18 @@ runImageSolver(id, fail_is_error = true)
       console.writeln("runImageSolver on image " + id);
       var node = this.flowchart.flowchartOperation("ImageSolver");
       if (this.global.get_flowchart_data) {
+            var imgWin = ImageWindow.windowById(id);
+            if (imgWin != null && !imgWin.isNull) {
+                  this.util.setFITSKeyword(imgWin, this.flowchartSolvedKeyword, "T", "AutoIntegrate flowchart: image is solved");
+                  this.solved_imageId = id;
+            }
             return true;
       }
       var solved = this.runImageSolverVariations(id);
-      if (!solved && this.par.target_interactivesolve.val && fail_is_error) {
-            do {
-                  solved = this.runImageSolverEx(id, true, true, 1);
-                  if (!solved) {
-                        var txt = "ImageSolver failed. Do you want to retry?";
-                        var response = new MessageBox(txt, "AutoIntegrate", StdIcon_Question, StdButton.Yes, StdButton.No ).execute();
-                        if (response != StdButton.Yes) {
-                              break;
-                        }
-                  }
-            } while (!solved);
-      }
       if (!solved && node) {
             // Show in the flowchart that solving failed
             node.txt = "ImageSolver failed";
+            node.failed = true;
       }
       this.engine.engine_end_process(node);
       if (!solved) {

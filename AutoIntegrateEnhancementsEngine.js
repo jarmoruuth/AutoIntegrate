@@ -49,11 +49,13 @@ enhancementsRescaleImage(imgWin)
       P.newImageColorSpace = PixelMath.RGB;
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+      try {
+            P.executeOn(imgWin.mainView);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
-      P.executeOn(imgWin.mainView);
-
-      imgWin.mainView.endProcess();
-
+      this.engine.printAndSaveProcessValues(P, "rescale", imgWin.mainView.id);
       this.engine.engine_end_process(node);
 }
 
@@ -101,7 +103,8 @@ enhancementsNormalizeImage(imgWin)
 
       if (this.par.enhancements_normalize_channels_mask.val) {
             this.util.closeOneWindowById("AutoNormalizeMask");
-            this.engine.setNewMaskWindow(this.engine.newMaskWindow(imgWin, "AutoNormalizeMask", false, true));
+            // Use a separate mask, engine.mask_win may be needed by later enhancements
+            var normalizeMaskWin = this.engine.newMaskWindow(imgWin, "AutoNormalizeMask", false, true);
       }
 
       console.writeln("Expressions " + expressions[0] + ", " + expressions[1] + ", " + expressions[2]);
@@ -122,21 +125,23 @@ enhancementsNormalizeImage(imgWin)
       }
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+      try {
+            if (this.par.enhancements_normalize_channels_mask.val) {
+                  this.engine.setMaskChecked(imgWin, normalizeMaskWin);
+                  /* Normalize only light parts of the image. */
+                  imgWin.maskInverted = false;
+            }
 
-      if (this.par.enhancements_normalize_channels_mask.val) {
-            this.engine.setMaskChecked(imgWin, this.engine.mask_win);
-            /* Normalize only light parts of the image. */
-            imgWin.maskInverted = false;
+            P.executeOn(imgWin.mainView);
+      } finally {
+            if (this.par.enhancements_normalize_channels_mask.val) {
+                  imgWin.removeMask();
+                  this.util.closeOneWindow(normalizeMaskWin);
+            }
+            imgWin.mainView.endProcess();
       }
 
-      P.executeOn(imgWin.mainView);
-
-      if (this.par.enhancements_normalize_channels_mask.val) {
-            imgWin.removeMask();
-            this.util.closeOneWindow(this.engine.mask_win);
-      }
-      imgWin.mainView.endProcess();
-
+      this.engine.printAndSaveProcessValues(P, "normalize", imgWin.mainView.id);
       this.engine.engine_end_process(node);
 }
 
@@ -154,8 +159,11 @@ addMildBlur(imgWin)
       ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgWin.mainView);
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, "blur");
       this.engine.engine_end_process(null);
@@ -179,11 +187,13 @@ enhancementsNarrowbandOrangeHueShift(imgView)
       ];
       
       imgView.beginProcess(UndoFlag.NoSwapFile);
+      try {
+            P.executeOn(imgView, false);
+      } finally {
+            imgView.endProcess();
+      }
 
-      P.executeOn(imgView, false);
-
-      imgView.endProcess();
-
+      this.engine.printAndSaveProcessValues(P, "orange hue shift", imgView.id);
       this.engine.engine_end_process(node);
 
       this.engine.guiUpdatePreviewId(imgView.id);
@@ -214,8 +224,11 @@ invertImage(targetView)
       var P = new Invert;
 
       targetView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(targetView, true);
-      targetView.endProcess();
+      try {
+            P.executeOn(targetView, true);
+      } finally {
+            targetView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, this.engine.findChannelFromNameIf(targetView.id), targetView.id);
       this.engine.engine_end_process(node);
@@ -248,8 +261,11 @@ createStarFixMask(imgView)
       P.smoothness = 8;
 
       imgView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgView, false);
-      imgView.endProcess();
+      try {
+            P.executeOn(imgView, false);
+      } finally {
+            imgView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, "", imgView.id);
       this.engine.engine_end_process(node);
@@ -277,14 +293,16 @@ enhancementsRemoveMagentaColor(targetWin)
  * SCNR to remove the now green cast on stars and then inverting back.
  * If we are not removing all green case we use mask to protect
  * other areas than stars.
+ *
+ * Parameter all_green_removed tells if all green was removed from the image.
  */
-enhancementsFixNarrowbandStarColor(targetWin)
+enhancementsFixNarrowbandStarColor(targetWin, all_green_removed)
 {
       var use_mask;
 
       if (this.par.skip_star_fix_mask.val || this.global.get_flowchart_data) {
             use_mask = false;
-      } else if (!this.par.run_narrowband_SCNR.val || this.par.leave_some_green.val) {
+      } else if (!all_green_removed) {
             // If we do not remove all green we use mask protect
             // other than stars.
             use_mask = true;
@@ -322,6 +340,9 @@ enhancementsFixNarrowbandStarColor(targetWin)
 addEnhancementsStep(txt)
 {
       this.global.enhancements_info.push(txt);
+      if (this.util.step_recorder != null) {
+            this.util.step_recorder.recordEnhancementBegin(txt);
+      }
       this.util.addProcessingStepAndStatusInfo("Processing: " + txt);
 }
 
@@ -454,16 +475,17 @@ enhancementsDarkerBackground(imgWin, maskWin)
       ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-
-      /* Darken only dark parts (background) of the image. */
-      this.engine.setMaskChecked(imgWin, maskWin);
-      imgWin.maskInverted = true;
+      try {
+            /* Darken only dark parts (background) of the image. */
+            this.engine.setMaskChecked(imgWin, maskWin);
+            imgWin.maskInverted = true;
       
-      P.executeOn(imgWin.mainView, false);
+            P.executeOn(imgWin.mainView, false);
 
-      imgWin.removeMask();
-
-      imgWin.mainView.endProcess();
+            imgWin.removeMask();
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, "", imgWin.mainView.id);
       this.engine.engine_end_process(node);
@@ -485,16 +507,17 @@ enhancementsDarkerHighlights(imgWin, maskWin)
       ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+      try {
+            /* Darken only bright parts of the image. */
+            this.engine.setMaskChecked(imgWin, maskWin);
+            imgWin.maskInverted = false;
 
-      /* Darken only bright parts of the image. */
-      this.engine.setMaskChecked(imgWin, maskWin);
-      imgWin.maskInverted = false;
+            P.executeOn(imgWin.mainView, false);
 
-      P.executeOn(imgWin.mainView, false);
-
-      imgWin.removeMask();
-
-      imgWin.mainView.endProcess();
+            imgWin.removeMask();
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, "", imgWin.mainView.id);
       this.engine.engine_end_process(node);
@@ -520,7 +543,7 @@ enhancementsAdjustChannels(imgWin)
 // PixelMath expressions for adjust channels, one expression for all channels or one per RGB channel
 enhancementsAdjustChannelsExpressions()
 {
-      if (this.par.enhancements_adjust_channels_only_k.val || (this.par.enhancements_adjust_G.val == 0 && this.par.enhancements_adjust_B.val == 0)) {
+      if (this.par.enhancements_adjust_channels_only_k.val) {
             return [ "$T * " + this.par.enhancements_adjust_R.val ];
       } else {
             return [ "$T[0] * " + this.par.enhancements_adjust_R.val,
@@ -564,16 +587,17 @@ enhancementsHDRMultiscaleTransform(imgWin, maskWin)
             }
 
             imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-
-            /* Transform only light parts of the image. */
-            this.engine.setMaskChecked(imgWin, maskWin);
-            imgWin.maskInverted = false;
+            try {
+                  /* Transform only light parts of the image. */
+                  this.engine.setMaskChecked(imgWin, maskWin);
+                  imgWin.maskInverted = false;
             
-            P.executeOn(imgWin.mainView, false);
+                  P.executeOn(imgWin.mainView, false);
 
-            imgWin.removeMask();
-
-            imgWin.mainView.endProcess();
+                  imgWin.removeMask();
+            } finally {
+                  imgWin.mainView.endProcess();
+            }
 
             this.engine.printAndSaveProcessValues(P, "", imgWin.mainView.id);
             this.engine.engine_end_process(node);
@@ -594,8 +618,11 @@ enhancementsHDRMultiscaleTransform(imgWin, maskWin)
                   var win = imgWin;
 
                   win.mainView.beginProcess(UndoFlag.NoSwapFile);
-                  P.executeOn(win.mainView);
-                  win.mainView.endProcess();
+                  try {
+                        P.executeOn(win.mainView);
+                  } finally {
+                        win.mainView.endProcess();
+                  }
                   this.engine.engine_end_process(null);
             }
             // this.guiUpdatePreviewWin(imgWin);
@@ -626,47 +653,84 @@ enhancementsLocalHistogramEqualization(imgWin, maskWin)
       P.amount = 1.000;
       
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+      try {
+            var adjusttype = this.par.enhancements_LHE_adjusttype.val;
+            if (this.par.enhancements_range_mask.val) {
+                  adjusttype = 'range_mask';
+            }
 
-      var adjusttype = this.par.enhancements_LHE_adjusttype.val;
-      if (this.par.enhancements_range_mask.val) {
-            adjusttype = 'range_mask';
-      }
-
-      switch (adjusttype) {
-            case 'All':
-                  /* Transform whole image. */
-                  break;
-            case 'Lights':
-                  /* Transform only light parts of the image. */
-                  this.engine.setMaskChecked(imgWin, maskWin);
-                  imgWin.maskInverted = false;
-                  break;
-            case 'Darks':
-                  /* Transform only dark parts of the image. */
-                  this.engine.setMaskChecked(imgWin, maskWin);
-                  imgWin.maskInverted = true;
-                  break;
-            case 'range_mask':
-                  /* User created mask. */
-                  this.engine.setMaskChecked(imgWin, maskWin);
-                  imgWin.maskInverted = false;
-                  break;
-            default:
-                  this.util.throwFatalError("Invalid LocalHistogramEqualization mask type " + this.par.enhancements_LHE_adjusttype.val);
-      }
+            switch (adjusttype) {
+                  case 'All':
+                        /* Transform whole image. */
+                        break;
+                  case 'Lights':
+                        /* Transform only light parts of the image. */
+                        this.engine.setMaskChecked(imgWin, maskWin);
+                        imgWin.maskInverted = false;
+                        break;
+                  case 'Darks':
+                        /* Transform only dark parts of the image. */
+                        this.engine.setMaskChecked(imgWin, maskWin);
+                        imgWin.maskInverted = true;
+                        break;
+                  case 'range_mask':
+                        /* User created mask. */
+                        this.engine.setMaskChecked(imgWin, maskWin);
+                        imgWin.maskInverted = false;
+                        break;
+                  default:
+                        this.util.throwFatalError("Invalid LocalHistogramEqualization mask type " + this.par.enhancements_LHE_adjusttype.val);
+            }
       
-      P.executeOn(imgWin.mainView, false);
+            P.executeOn(imgWin.mainView, false);
 
-      if (this.par.enhancements_LHE_adjusttype.val != 'All') {
-            imgWin.removeMask();
+            if (adjusttype != 'All') {
+                  imgWin.removeMask();
+            }
+      } finally {
+            imgWin.mainView.endProcess();
       }
-
-      imgWin.mainView.endProcess();
 
       this.engine.printAndSaveProcessValues(P, "", imgWin.mainView.id);
       this.engine.engine_end_process(node);
 
       // this.guiUpdatePreviewWin(imgWin);
+}
+
+enhancementsLocalContrastTransformation(imgWin)
+{
+      this.addEnhancementsStep("LocalContrastTransformation, amount " + this.par.enhancements_LCT_amount.val +
+                               ", edge threshold " + this.par.enhancements_LCT_edge_threshold.val +
+                               ", maximum scale " + this.par.enhancements_LCT_max_scale.val +
+                               ", noise threshold " + this.par.enhancements_LCT_noise_threshold.val);
+      var node = this.flowchart.flowchartOperation("LocalContrastTransformation");
+
+      var P = this.runLocalContrastTransformation(imgWin, 1);
+
+      this.engine.printAndSaveProcessValues(P, "", imgWin.mainView.id);
+      this.engine.engine_end_process(node);
+}
+
+// Run LocalContrastTransformation. Scales are in pixels so they are multiplied by scale
+// for a downsampled preview image. A mask is not needed since edges like stars are not
+// changed. No logging, returns the process.
+runLocalContrastTransformation(imgWin, scale)
+{
+      var P = new LocalContrastTransformation;
+      P.amount = this.par.enhancements_LCT_amount.val;
+      P.edgeThreshold = this.par.enhancements_LCT_edge_threshold.val;
+      P.noiseThreshold = this.par.enhancements_LCT_noise_threshold.val;
+      // Default minimum scale is the smallest scale of the option
+      P.maxScale = Math.max(P.minScale, this.par.enhancements_LCT_max_scale.val * scale);
+
+      imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
+
+      return P;
 }
 
 enhancementsExponentialTransformation(imgWin, maskWin)
@@ -696,39 +760,40 @@ runExponentialTransformation(imgWin, maskWin, order, adjusttype)
       P.sigma = 0.00;
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+      try {
+            switch (adjusttype) {
+                  case 'All':
+                        /* Transform whole image. */
+                        break;
+                  case 'Lights':
+                        /* Transform only light parts of the image. */
+                        this.engine.setMaskChecked(imgWin, maskWin);
+                        imgWin.maskInverted = false;
+                        P.useLightnessMask = true;
+                        break;
+                  case 'Darks':
+                        /* Transform only dark parts of the image. */
+                        this.engine.setMaskChecked(imgWin, maskWin);
+                        imgWin.maskInverted = true;
+                        P.useLightnessMask = false;
+                        break;
+                  case 'range_mask':
+                        /* User created mask. */
+                        this.engine.setMaskChecked(imgWin, maskWin);
+                        imgWin.maskInverted = false;
+                        break;
+                  default:
+                        this.util.throwFatalError("Invalid ExponentialTransformation mask type " + adjusttype);
+            }
 
-      switch (adjusttype) {
-            case 'All':
-                  /* Transform whole image. */
-                  break;
-            case 'Lights':
-                  /* Transform only light parts of the image. */
-                  this.engine.setMaskChecked(imgWin, maskWin);
-                  imgWin.maskInverted = false;
-                  P.useLightnessMask = true;
-                  break;
-            case 'Darks':
-                  /* Transform only dark parts of the image. */
-                  this.engine.setMaskChecked(imgWin, maskWin);
-                  imgWin.maskInverted = true;
-                  P.useLightnessMask = false;
-                  break;
-            case 'range_mask':
-                  /* User created mask. */
-                  this.engine.setMaskChecked(imgWin, maskWin);
-                  imgWin.maskInverted = false;
-                  break;
-            default:
-                  this.util.throwFatalError("Invalid ExponentialTransformation mask type " + adjusttype);
+            P.executeOn(imgWin.mainView, false);
+
+            if (adjusttype != 'All') {
+                  imgWin.removeMask();
+            }
+      } finally {
+            imgWin.mainView.endProcess();
       }
-
-      P.executeOn(imgWin.mainView, false);
-
-      if (adjusttype != 'All') {
-            imgWin.removeMask();
-      }
-
-      imgWin.mainView.endProcess();
 
       return P;
 }
@@ -744,8 +809,11 @@ createNewStarMaskWin(imgWin)
       P.smoothness = 8;                   // default: 16
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgWin.mainView, false);
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, "", imgWin.mainView.id);
       this.engine.engine_end_process(node);
@@ -901,22 +969,23 @@ enhancementsSmallerStars(imgWin, is_star_image)
       }
       
       targetWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-
-      if (use_mask) {
-            /* Use a star mask to target operation only on 
-             * selected stars. Star mask leaves out biggest stars.
-             */
-            this.engine.setMaskChecked(targetWin, this.engine.star_mask_win);
-            targetWin.maskInverted = false;
-      }
+      try {
+            if (use_mask) {
+                  /* Use a star mask to target operation only on 
+                   * selected stars. Star mask leaves out biggest stars.
+                   */
+                  this.engine.setMaskChecked(targetWin, this.engine.star_mask_win);
+                  targetWin.maskInverted = false;
+            }
       
-      P.executeOn(targetWin.mainView, false);
+            P.executeOn(targetWin.mainView, false);
 
-      if (use_mask) {
-            targetWin.removeMask();
+            if (use_mask) {
+                  targetWin.removeMask();
+            }
+      } finally {
+            targetWin.mainView.endProcess();
       }
-
-      targetWin.mainView.endProcess();
 
       this.engine.printAndSaveProcessValues(P, "", targetWin.mainView.id);
       this.engine.engine_end_process(node);
@@ -938,10 +1007,11 @@ enhancementsContrast(imgWin)
          ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-
-      P.executeOn(imgWin.mainView, false);
-
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, "", imgWin.mainView.id);
       this.engine.engine_end_process(node);
@@ -984,8 +1054,11 @@ runCurvesTransformationPoints(imgWin, pts)
       P.K = pts;
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgWin.mainView, false);
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       return P;
 }
@@ -1305,8 +1378,11 @@ runUnsharpMask(imgWin, maskWin, sigma, amount)
       }
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgWin.mainView, false);
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
       if (maskWin != null) {
             imgWin.removeMask();
@@ -1337,8 +1413,6 @@ enhancementsSharpen(enhancementsWin, mask_win)
       if (this.par.use_blurxterminator.val) {
             this.addEnhancementsStep("Sharpening using BlurXTerminator");
             this.engine.runBlurXTerminator(enhancementsWin, false);
-      } else if (this.par.use_graxpert_deconvolution.val) {
-            this.engine.runGraXpertDeconvolution(enhancementsWin);
       } else {
             this.addEnhancementsStep("Sharpening using MLT with " + this.par.enhancements_sharpen_iterations.val + " iterations");
             for (var i = 0; i < this.par.enhancements_sharpen_iterations.val; i++) {
@@ -1410,8 +1484,11 @@ runSaturationAmount(imgWin, maskWin, amount, increase)
                   P.S = this.saturationCurvePoints(increase, strengths[i]);
             }
             imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-            P.executeOn(imgWin.mainView, false);
-            imgWin.mainView.endProcess();
+            try {
+                  P.executeOn(imgWin.mainView, false);
+            } finally {
+                  imgWin.mainView.endProcess();
+            }
       }
 
       if (maskWin != null) {
@@ -1446,8 +1523,11 @@ enhancementsHighlightColor(enhancementsWin)
       P.newImageColorSpace = PixelMath.RGB;
 
       enhancementsWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(enhancementsWin.mainView);
-      enhancementsWin.mainView.endProcess();
+      try {
+            P.executeOn(enhancementsWin.mainView);
+      } finally {
+            enhancementsWin.mainView.endProcess();
+      }
 
       this.engine.printAndSaveProcessValues(P, "enhance highlight color", enhancementsWin.mainView.id);
       this.engine.engine_end_process(node);
@@ -1477,15 +1557,16 @@ enhancementsGradientCorrection(enhancementsWin)
       } else {
             var gc_method = this.par.enhancements_GC_method.val;
       }
-      if (gc_method == 'GraXpert') {
-            this.addEnhancementsStep("Extract background using GraXpert, correction " + this.par.graxpert_correction.val + ', smoothing ' + this.par.graxpert_smoothing.val);
-      } else if (gc_method == 'ABE') {
+      if (gc_method == 'ABE') {
             this.addEnhancementsStep("Extract background using ABE, degree " + this.par.ABE_degree.val + ", correction " + this.par.ABE_correction.val);
       } else if (gc_method == 'DBE') {
             this.addEnhancementsStep("Extract background using DBE, bn " + this.par.dbe_use_background_neutralization.val + ", ABE " + this.par.dbe_use_abe.val + 
                                     ", normalize " + this.par.dbe_normalize.val + ", samples " + this.par.dbe_samples_per_row.val + ", min weight " + this.par.dbe_min_weight.val);
       } else if (gc_method == 'MultiscaleGradientCorrection') {
-            this.addEnhancementsStep("Extract background using MultiscaleGradientCorrection");
+            this.addEnhancementsStep("Extract background using MultiscaleGradientCorrection, scale " + this.par.mgc_scale.val +
+                                    (this.par.mgc_auto_scale_factors.val ? ", auto scale factors" : ", scale factor " + this.par.mgc_scale_factor.val) +
+                                    (this.par.mgc_edge_correction.val ? ", edge correction " + this.par.mgc_edge_aggressiveness.val : "") +
+                                    (this.par.mgc_allow_mars_mosaics.val ? ", allow MARS mosaics" : ""));
       } else {
             this.addEnhancementsStep("Extract background using GradientCorrection" +
                                     (this.par.gc_smoothness.val != this.par.gc_smoothness.def ? ", Smoothness " + this.par.gc_smoothness.val : "") + 
@@ -1514,9 +1595,13 @@ enhancementsSHOHueShift(imgWin)
       ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgWin.mainView, false);
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
+      this.engine.printAndSaveProcessValues(P, "hue 1", imgWin.mainView.id);
       this.engine.engine_end_process(null);
 
       // Hue 2
@@ -1531,9 +1616,13 @@ enhancementsSHOHueShift(imgWin)
       ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgWin.mainView, false);
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
+      this.engine.printAndSaveProcessValues(P, "hue 2", imgWin.mainView.id);
       this.engine.engine_end_process(null);
 
       // Hue 3
@@ -1548,8 +1637,12 @@ enhancementsSHOHueShift(imgWin)
       ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(imgWin.mainView, false);
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
+      this.engine.printAndSaveProcessValues(P, "hue 3", imgWin.mainView.id);
       this.engine.engine_end_process(node);
       // this.guiUpdatePreviewWin(imgWin);
 }
@@ -1558,6 +1651,16 @@ enhancementsSelectiveColor(imgWin)
 {
       this.addEnhancementsStep("Selective Color");
       this.engine.selectiveColor.apply(imgWin.mainView);
+      if (this.util.step_recorder != null) {
+            // Selective color is not a process, record adjustments as text
+            var selectiveColor = this.engine.selectiveColor;
+            for (var i = 0; i < selectiveColor.ColorRangeNames.length; i++) {
+                  let adj = selectiveColor.data.adjustments[i];
+                  if (adj.some((val) => val != 0)) {
+                        this.util.step_recorder.recordLog(selectiveColor.ColorRangeNames[i] + ": C " + adj[0] + ", M " + adj[1] + ", Y " + adj[2] + ", K " + adj[3]);
+                  }
+            }
+      }
       this.engine.engine_end_process(null);
 }
 
@@ -1577,11 +1680,13 @@ narrowbandRedToOrangeHueShift(imgWin)
       ];
       
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
-      P.executeOn(imgWin.mainView, false);
-
-      imgWin.mainView.endProcess();
-
+      this.engine.printAndSaveProcessValues(P, "red to orange", imgWin.mainView.id);
       this.engine.engine_end_process(null);
 }
 
@@ -1601,11 +1706,13 @@ narrowbandOrangeBlueSaturation(imgWin)
       ];
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
 
-      P.executeOn(imgWin.mainView, false);
-
-      imgWin.mainView.endProcess();
-
+      this.engine.printAndSaveProcessValues(P, "orange blue saturation", imgWin.mainView.id);
       this.engine.engine_end_process(null);
 }
 
@@ -1698,36 +1805,6 @@ enhancementsNarrowbandMappingRGB(imgWin, source_palette_name, target_palette_nam
       this.runEnhancementsNarrowbandMappingRGB(imgWin, source_palette_name, target_palette);
 }
 
-enhancementsAnnotateImage(enhancementsWin, apply_directly)
-{
-      this.addEnhancementsStep("Annotate image " + enhancementsWin.mainView.id);
-
-      let annotationengine = new AnnotationEngine;
-      annotationengine.Init(enhancementsWin);
-      annotationengine.graphicsScale = this.par.enhancements_annotate_image_scale.val;
-      if (apply_directly) {
-            annotationengine.outputMode = Output_Overlay;
-      }
-      try {
-            annotationengine.Render();
-      } catch (ex) {
-            this.util.throwFatalError( "*** Annotate image error: " + ex.toString() );
-      }
-
-      var annotatedImgWin = this.util.findWindow(enhancementsWin.mainView.id + "_Annotated");
-      
-      if (apply_directly) {
-            enhancementsWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-            var bitmap = this.util.getWindowBitmap(annotatedImgWin);
-            enhancementsWin.mainView.image.blend(bitmap);
-            enhancementsWin.mainView.endProcess();
-            this.util.closeOneWindow(annotatedImgWin);
-            bitmap.clear();
-      }
-
-      return annotatedImgWin;
-}
-
 enhancementsAddSignature(enhancementsWin)
 {
       this.addEnhancementsStep("Add signature " + this.par.enhancements_signature_path.val + " to image " + enhancementsWin.mainView.id);
@@ -1749,7 +1826,7 @@ enhancementsAddSignature(enhancementsWin)
             var scale = 1;
       }
       console.writeln("enhancementsAddSignature: scale " + scale);
-      var signature_bitmap = this.util.getWindowBitmap(signatureWin).scaledTo(scale * signature_width, scale * signature_height);
+      var signature_bitmap = this.util.getScaledWindowBitmap(signatureWin, scale * signature_width, scale * signature_height);
       console.writeln("enhancementsAddSignature: scaled signature_bitmap " + signature_bitmap.width + "x" + signature_bitmap.height);
 
       var graphics = new Graphics(enhancements_bitmap);
@@ -1787,8 +1864,11 @@ enhancementsAddSignature(enhancementsWin)
       graphics.end();
 
       enhancementsWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      enhancementsWin.mainView.image.blend(enhancements_bitmap);
-      enhancementsWin.mainView.endProcess();
+      try {
+            enhancementsWin.mainView.image.blend(enhancements_bitmap);
+      } finally {
+            enhancementsWin.mainView.endProcess();
+      }
 
       enhancements_bitmap.clear();
       signature_bitmap.clear();
@@ -1819,10 +1899,12 @@ enhancementsRotate(imgWin)
       P.noGUIMessages = true;
 
       imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-
-      P.executeOn(imgWin.mainView, false);
-
-      imgWin.mainView.endProcess();
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+      }
+      this.engine.printAndSaveProcessValues(P, "rotate", imgWin.mainView.id);
 }
 
 find_range_mask()
@@ -1845,6 +1927,9 @@ enhancementsOptionCompleted(param)
             }
       }
       this.util.addProcessingStepAndStatusInfo("Completed: " + this.global.enhancements_info[this.global.enhancements_info.length - 1]);
+      if (this.util.step_recorder != null) {
+            this.util.step_recorder.recordEnhancementEnd();
+      }
       this.engine.checkCancel();
 }
 
@@ -1853,20 +1938,28 @@ enhancementsProcessing(parent, id, apply_directly)
       console.noteln("Enhancements processing " + id + ", apply directly " + apply_directly + ", process_narrowband " + this.engine.process_narrowband);
 
       this.global.enhancements_info = [];
+      if (this.util.step_recorder != null) {
+            this.util.step_recorder.recordEnhancementsBegin(id);
+      }
 
       this.engine.resolveAutoTools();
 
       var enhancements_image_id = id;
       var enhancements_stars_image_id = null;
       var enhancements_starless_image_id = null;
+
+      // Save options that are checked also in later steps, enhancementsOptionCompleted may reset them
+      var stars_removed = this.par.enhancements_remove_stars.val;
+      var all_green_removed = this.par.run_narrowband_SCNR.val && !this.par.leave_some_green.val;
+
       var need_L_mask = this.par.enhancements_darker_background.val || 
                         this.par.enhancements_darker_highlights.val ||
                         this.par.enhancements_ET.val || 
                         this.par.enhancements_HDRMLT.val || 
                         this.par.enhancements_LHE.val ||
-                        (this.par.enhancements_noise_reduction.val && !(this.par.use_noisexterminator.val || this.par.use_graxpert_denoise.val || this.par.use_deepsnr.val || this.par.use_mldenoise.val)) ||
+                        (this.par.enhancements_noise_reduction.val && !(this.par.use_noisexterminator.val || this.par.use_deepsnr.val || this.par.use_mldenoise.val)) ||
                         this.par.enhancements_ACDNR.val ||
-                        (this.par.enhancements_sharpen.val && !this.par.use_blurxterminator.val && !this.par.use_graxpert_deconvolution.val) ||
+                        (this.par.enhancements_sharpen.val && !this.par.use_blurxterminator.val) ||
                         this.par.enhancements_unsharpmask.val ||
                         (this.par.enhancements_highpass_sharpen.val && !this.par.enhancements_highpass_sharpen_combine_only.val) ||
                         this.par.enhancements_saturation.val ||
@@ -1878,10 +1971,12 @@ enhancementsProcessing(parent, id, apply_directly)
 
       this.engine.checkWinFilePathForOutputDir(enhancementsWin);
       this.util.ensureDir(this.global.outputRootDir);
-      this.util.ensureDir(this.util.combinePath(this.global.outputRootDir, this.global.AutoOutputDir));
-      this.util.ensureDir(this.util.combinePath(this.global.outputRootDir, this.global.AutoProcessedDir));
-
       if (!apply_directly) {
+            // Images are saved to disk only here. Apply does not save images, and its output directory
+            // is the directory of the image which often already is AutoProcessed.
+            this.util.ensureDir(this.util.combinePath(this.global.outputRootDir, this.global.AutoOutputDir));
+            this.util.ensureDir(this.util.combinePath(this.global.outputRootDir, this.global.AutoProcessedDir));
+
             enhancements_image_id = this.util.ensure_win_prefix(id + "_enh");
             enhancementsWin = this.util.copyWindow(enhancementsWin, enhancements_image_id);
       }
@@ -1940,7 +2035,7 @@ enhancementsProcessing(parent, id, apply_directly)
                   this.enhancementsOptionCompleted(this.par.remove_magenta_color);
             }
             if (this.par.fix_narrowband_star_color.val) {
-                  this.enhancementsFixNarrowbandStarColor(enhancementsWin);
+                  this.enhancementsFixNarrowbandStarColor(enhancementsWin, all_green_removed);
                   this.enhancementsOptionCompleted(this.par.fix_narrowband_star_color);
             }
       }
@@ -2054,6 +2149,14 @@ enhancementsProcessing(parent, id, apply_directly)
             this.enhancementsLocalHistogramEqualization(enhancementsWin, this.engine.mask_win);
             this.enhancementsOptionCompleted(this.par.enhancements_LHE);
       }
+      if (this.par.enhancements_LCT.val) {
+            if (this.engine.isLocalContrastTransformationAvailable()) {
+                  this.enhancementsLocalContrastTransformation(enhancementsWin);
+                  this.enhancementsOptionCompleted(this.par.enhancements_LCT);
+            } else {
+                  this.util.addWarningStatus("LocalContrastTransformation is not available, it needs PixInsight 1.9.6 build 1727 or newer");
+            }
+      }
       if (this.par.enhancements_contrast.val) {
             this.addEnhancementsStep("Increase contrast, iterations " + this.par.enhancements_contrast_iterations.val);
             for (var i = 0; i < this.par.enhancements_contrast_iterations.val; i++) {
@@ -2102,7 +2205,7 @@ enhancementsProcessing(parent, id, apply_directly)
             this.enhancementsOptionCompleted(this.par.enhancements_clarity);
       }
       if (this.par.enhancements_smaller_stars.val) {
-            if (this.par.enhancements_remove_stars.val) {
+            if (stars_removed) {
                   this.enhancementsSmallerStars(ImageWindow.windowById(enhancements_stars_image_id), true);
             } else {
                   this.enhancementsSmallerStars(enhancementsWin, false);
@@ -2111,7 +2214,7 @@ enhancementsProcessing(parent, id, apply_directly)
       }
       if (this.par.enhancements_star_noise_reduction.val) {
             this.addEnhancementsStep("Star noise reduction");
-            if (this.par.enhancements_remove_stars.val) {
+            if (stars_removed) {
                   this.engine.starReduceNoise(ImageWindow.windowById(enhancements_stars_image_id));
             } else {
                   this.engine.starReduceNoise(enhancementsWin);
@@ -2145,16 +2248,6 @@ enhancementsProcessing(parent, id, apply_directly)
             this.engine.imageSolver.runImageSolver(enhancementsWin.mainView.id);
             this.enhancementsOptionCompleted(this.par.enhancements_solve_image);
       }
-      if (this.par.enhancements_annotate_image.val) {
-            this.addEnhancementsStep("Annotate image");
-            let autoIntegrateAnnotateImage = new AutoIntegrateAnnotateImage(this.util, this.engine);
-            let annotatedImgWin = autoIntegrateAnnotateImage.annotateImage(enhancementsWin, apply_directly);
-            if (!apply_directly) {
-                  // There is a new window with the annotated image
-                  enhancementsWin = annotatedImgWin;
-            }
-            this.enhancementsOptionCompleted(this.par.enhancements_annotate_image);
-      }
       if (this.par.enhancements_signature.val) {
             this.addEnhancementsStep("Add signature");
             this.enhancementsAddSignature(enhancementsWin);
@@ -2172,10 +2265,13 @@ enhancementsProcessing(parent, id, apply_directly)
             this.engine.saveEnhancementsHistoryToImage(this.engine.final_win);
             this.engine.setFinalImageKeyword(this.engine.final_win);
             this.engine.saveProcessedWindow(enhancements_image_id); /* Enhancements window */
-            if (this.par.enhancements_remove_stars.val) {
+            if (stars_removed) {
                   this.engine.saveProcessedWindow(enhancements_starless_image_id);      /* Enhancements starless window */
                   this.engine.saveProcessedWindow(enhancements_stars_image_id);         /* Enhancements stars window */
             }
+      }
+      if (this.util.step_recorder != null) {
+            this.util.step_recorder.recordEnhancementsEnd(enhancements_image_id, apply_directly);
       }
       console.writeln("Enhancements processing done " + enhancements_image_id);
 
@@ -2190,14 +2286,46 @@ enhancementsProcessing(parent, id, apply_directly)
  */
 enhancementsProcessingEngine(parent, enhancements_target_image, enhancements_narrowband)
 {
+       try {
+             this.enhancementsProcessingEngineEx(parent, enhancements_target_image, enhancements_narrowband);
+       } finally {
+             // Clean up also after an error. A failing cleanup must not hide the original
+             // error or leave the state set, otherwise live preview and new runs are blocked.
+             this.global.creating_mask = false;
+             if (this.util.step_recorder != null) {
+                   // Does nothing if enhancements were completed
+                   this.util.step_recorder.recordEnhancementsCancel();
+             }
+             try {
+                   this.engine.setNewMaskWindow(null);        /* AutoMask window is always closed */
+                   this.util.closeTempWindows();
+             } catch (err) {
+                   console.warningln("Enhancements cleanup failed: " + err);
+             }
+             this.global.is_processing = this.global.processing_state.none;
+             this.util.runGarbageCollection();
+       }
+}
+
+enhancementsProcessingEngineEx(parent, enhancements_target_image, enhancements_narrowband)
+{
+       this.engine.auto_decisions = [];       // Decisions are made again for these enhancements
        this.engine.get_local_copies_of_parameters();
 
        this.engine.engineInit();
+       // Keep the current flowchart, enhancements are added to it if the image is from the same run
+       var flowchartData = this.global.flowchartData;
        this.flowchart.flowchartReset();
+       this.global.flowchartData = flowchartData;
 
        this.global.is_processing = this.global.processing_state.enhancements_processing;
        this.global.cancel_processing = false;
        this.engine.medianFWHM = null;
+
+       // Target can be a different image than in the previous run, do not use the
+       // astrometric solution or telescope of the previous image
+       this.engine.imageSolver.solved_imageId = null;
+       this.engine.imageSolver.current_telescope_name = "";
 
        this.engine.process_narrowband = enhancements_narrowband;
 
@@ -2221,7 +2349,6 @@ enhancementsProcessingEngine(parent, enhancements_target_image, enhancements_nar
  
        console.noteln("enhancementsProcessingEngine " + enhancements_target_image + " completed.");
  
-       this.engine.setNewMaskWindow(null);                                                    /* AutoMask window is always closed */
        this.engine.endProcessingIconizeAndKeywordif(this.engine.star_mask_win_id, false, true);      /* AutoStarMask or star_mask window */
        this.engine.endProcessingIconizeAndKeywordif(this.engine.star_fix_mask_win_id, false, true);  /* AutoStarFixMask or star_fix_mask window */
 
@@ -2245,12 +2372,7 @@ enhancementsProcessingEngine(parent, enhancements_target_image, enhancements_nar
             console.writeln("");
             this.global.processing_errors = "";
        }
-       this.util.closeTempWindows();
        console.noteln("Enhancements processing completed.");
-
-       this.global.is_processing = this.global.processing_state.none;
- 
-       this.util.runGarbageCollection();
 }
 
 } // class AutoIntegrateEnhancementsEngine

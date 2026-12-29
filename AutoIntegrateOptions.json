@@ -1,6 +1,6 @@
 {
- "version": "AutoIntegrate v1.88.2",
- "generated": "Mon Nov 02 2026 22:16:46 GMT+0200 (FLE Standard Time)",
+ "version": "AutoIntegrate v1.91.0",
+ "generated": "Sat Dec 26 2026 00:02:54 GMT+0200 (FLE Standard Time)",
  "options": [
   {
    "key": "local_normalization",
@@ -81,14 +81,31 @@
    "def": false,
    "tip": "",
    "applies": "",
-   "controls": [],
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Fix column defects",
+     "tooltip": "If checked, fix linear column defects by using linear defect detection algorithm from LinearDefectDetection.js script. Defect information is used by CosmeticCorrection to fix the defects.",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Other",
+     "section": "Other parameters",
+     "expert": true,
+     "located": true
+    }
+   ],
    "expert": true,
-   "tabs": [],
-   "sections": [],
-   "in_gui": false,
-   "kind": "",
-   "label": "",
-   "tooltip": "",
+   "tabs": [
+    "Other"
+   ],
+   "sections": [
+    "Other parameters"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Fix column defects",
+   "tooltip": "If checked, fix linear column defects by using linear defect detection algorithm from LinearDefectDetection.js script. Defect information is used by CosmeticCorrection to fix the defects.",
    "values": null,
    "min": null,
    "max": null
@@ -100,14 +117,31 @@
    "def": false,
    "tip": "",
    "applies": "",
-   "controls": [],
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Fix row defects",
+     "tooltip": "If checked, fix linear row defects by using linear defect detection algorithm from LinearDefectDetection.js script. Defect information is used by CosmeticCorrection to fix the defects.",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Other",
+     "section": "Other parameters",
+     "expert": true,
+     "located": true
+    }
+   ],
    "expert": true,
-   "tabs": [],
-   "sections": [],
-   "in_gui": false,
-   "kind": "",
-   "label": "",
-   "tooltip": "",
+   "tabs": [
+    "Other"
+   ],
+   "sections": [
+    "Other parameters"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Fix row defects",
+   "tooltip": "If checked, fix linear row defects by using linear defect detection algorithm from LinearDefectDetection.js script. Defect information is used by CosmeticCorrection to fix the defects.",
    "values": null,
    "min": null,
    "max": null
@@ -149,8 +183,8 @@
    "max": null
   },
   {
-   "key": "skip_subframeselector",
-   "name": "No SubframeSelector",
+   "key": "skip_imageanalysis",
+   "name": "No ImageAnalysis",
    "type": "B",
    "def": false,
    "tip": "",
@@ -158,8 +192,8 @@
    "controls": [
     {
      "kind": "checkbox",
-     "label": "No SubframeSelector",
-     "tooltip": "<p>Do not run SubframeSelector to get image weights.</p><p>When this option is used then the first image in the list is used as a reference image unless reference image is selected manually.</p>",
+     "label": "No ImageAnalysis",
+     "tooltip": "<p>Do not run ImageAnalysis to get image weights.</p><p>When this option is used then the first image in the list is used as a reference image unless reference image is selected manually.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -178,8 +212,8 @@
    ],
    "in_gui": true,
    "kind": "checkbox",
-   "label": "No SubframeSelector",
-   "tooltip": "<p>Do not run SubframeSelector to get image weights.</p><p>When this option is used then the first image in the list is used as a reference image unless reference image is selected manually.</p>",
+   "label": "No ImageAnalysis",
+   "tooltip": "<p>Do not run ImageAnalysis to get image weights.</p><p>When this option is used then the first image in the list is used as a reference image unless reference image is selected manually.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -375,7 +409,7 @@
     {
      "kind": "text",
      "label": "",
-     "tooltip": "<p>Coordinates for the first comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator or StarNet2) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
+     "tooltip": "<p>Coordinates for the first comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator, StarNet2 or MLStarExtraction) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
      "values": null,
      "min": null,
      "max": null,
@@ -395,7 +429,7 @@
    "in_gui": true,
    "kind": "text",
    "label": "",
-   "tooltip": "<p>Coordinates for the first comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator or StarNet2) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
+   "tooltip": "<p>Coordinates for the first comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator, StarNet2 or MLStarExtraction) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
    "values": null,
    "min": null,
    "max": null
@@ -411,7 +445,7 @@
     {
      "kind": "text",
      "label": "",
-     "tooltip": "<p>Coordinates for the last comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator or StarNet2) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
+     "tooltip": "<p>Coordinates for the last comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator, StarNet2 or MLStarExtraction) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
      "values": null,
      "min": null,
      "max": null,
@@ -431,7 +465,7 @@
    "in_gui": true,
    "kind": "text",
    "label": "",
-   "tooltip": "<p>Coordinates for the last comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator or StarNet2) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
+   "tooltip": "<p>Coordinates for the last comet image.</p><p>Below is the suggested workflow with comet processing in AutoIntegrate:</p><ul><li>Run a normal workflow to get correct stars and background objects.</li><li>Load star aligned *_r.xisf files as light files. Those can be found from the AutoOutput directory.</li><li>Set a Window prefix to avoid overwriting files in the first step.</li><li>Check <i>Comet align</i> in <i>Settings / Image processing parameters</i> section.</li><li>Check star removal option (StarXTerminator, StarNet2 or MLStarExtraction) in <i>Settings / Tools</i> section.</li><li>Check <i>Remove stars from lights</i> in <i>Postprocessing / Star stretching and removing</i> section.</li><li>Check <i>No CosmeticCorrection</i> in <i>Other / Other parameters</i> section.</li><li>Go to the <i>Preprocessing / CometAlignment</i> section.</li><li>Fill in first and last comet position coordinates. To get the coordinates click the <i>Preview</i> button for the first or last image, go to preview, zoom to 1:1 view and click the comet nucleus with the left mouse button. Note that the first and last images are selected automatically based on image timestamps from the DATE-OBS keyword when images are loaded.</li><li>Copy coordinates from the preview coordinates box and paste them to the comet coordinates box. There are arrow buttons in the preview to automatically copy coordinates.</li><li>Use the <i>Run</i> button to process images.</li></ul><p>Comet alignment will automatically skip star alignment and SCNR. Since already star aligned images (*_r.xisf) are used then Star alignment could invalidate coordinates given here and thus it is not used.</p><p>Note that using starless images may cause problems for example with ImageIntegration or BlurXTerminator. With missing PSF error in ImageIntegration you can use an option <i>ImageIntegration use ssweight</i>. Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p><p>It is also possible to manually run the CometAlignment process. Below are the steps to use AutoIntegrate with manual comet alignment:</p><ul><li>Run normal workflow to get correct stars and background objects.</li><li>Manually run the CometAlignment on star aligned *_r.xisf files. This will create *_ca.xisf files.</li><li>Remove stars from *_ca.xisf files. StarXTerminator has a batch mode that makes this easier.</li><li>Load comet aligned files into AutoIntegrate as lights files.</li><li>Check <i>Start from ImageIntegration</i> in <i>Other parameters</i>.</li><li>Use the <i>Run</i> button to process images.</li></ul>",
    "values": null,
    "min": null,
    "max": null
@@ -563,7 +597,7 @@
     {
      "kind": "checkbox",
      "label": "Gradient correction on light images",
-     "tooltip": "<p>Use gradient correction on all light images. It is run early in the processing after cosmetic correction and debayering, before SubframeSelector and star alignment.</p><p>Not used with integrated master images like WBPP master lights, then gradient correction is run on integrated images.</p>",
+     "tooltip": "<p>Use gradient correction on all light images. It is run early in the processing after cosmetic correction and debayering, before ImageAnalysis and star alignment.</p><p>Not used with integrated master images like WBPP master lights, then gradient correction is run on integrated images.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -583,7 +617,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Gradient correction on light images",
-   "tooltip": "<p>Use gradient correction on all light images. It is run early in the processing after cosmetic correction and debayering, before SubframeSelector and star alignment.</p><p>Not used with integrated master images like WBPP master lights, then gradient correction is run on integrated images.</p>",
+   "tooltip": "<p>Use gradient correction on all light images. It is run early in the processing after cosmetic correction and debayering, before ImageAnalysis and star alignment.</p><p>Not used with integrated master images like WBPP master lights, then gradient correction is run on integrated images.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -656,114 +690,6 @@
    "kind": "checkbox",
    "label": "Gradient correction on stretched images",
    "tooltip": "<p>Use gradient correction on L and RGB images after they have been stretched to non-linear mode.</p><p>Note that this option should not be used with GradientCorrection process.</p>",
-   "values": null,
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "use_graxpert",
-   "name": "Use GraXpert",
-   "type": "B",
-   "def": false,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "radiobutton",
-     "label": "Gradient correction / GraXpert",
-     "tooltip": "<p>Use GraXpert instead of GradientCorrection process to correct gradients in images.</p><p>GraXpert always uses the AI background model. Settings for GraXpert are in <i>Postprocessing / Gradient correction</i> section.</p><p><b>NOTE!</b> A path to GraXpert file must be set in the <i>Tools / GraXpert</i> section before it can be used.</p><p><b>NOTE2!</b> You need to manually start GraXpert once to ensure that the correct AI model is loaded into your computer.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Settings",
-     "section": "Tools",
-     "expert": false,
-     "located": true
-    }
-   ],
-   "expert": false,
-   "tabs": [
-    "Settings"
-   ],
-   "sections": [
-    "Tools"
-   ],
-   "in_gui": true,
-   "kind": "radiobutton",
-   "label": "Gradient correction / GraXpert",
-   "tooltip": "<p>Use GraXpert instead of GradientCorrection process to correct gradients in images.</p><p>GraXpert always uses the AI background model. Settings for GraXpert are in <i>Postprocessing / Gradient correction</i> section.</p><p><b>NOTE!</b> A path to GraXpert file must be set in the <i>Tools / GraXpert</i> section before it can be used.</p><p><b>NOTE2!</b> You need to manually start GraXpert once to ensure that the correct AI model is loaded into your computer.</p>",
-   "values": null,
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "use_graxpert_denoise",
-   "name": "Use GraXpert denoise",
-   "type": "B",
-   "def": false,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "radiobutton",
-     "label": "Noise removal / GraXpert denoise",
-     "tooltip": "<p>Use GraXpert for noise reduction.</p><p>Settings for GraXpert denoise are in <i>Postprocessing / Noise reduction</i> section.</p><p><b>NOTE!</b> A path to GraXpert file must be set in the <i>Tools / GraXpert</i> section before it can be used.</p><p><b>NOTE2!</b> You need to manually start GraXpert once to ensure that the correct AI model is loaded into your computer.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Settings",
-     "section": "Tools",
-     "expert": false,
-     "located": true
-    }
-   ],
-   "expert": false,
-   "tabs": [
-    "Settings"
-   ],
-   "sections": [
-    "Tools"
-   ],
-   "in_gui": true,
-   "kind": "radiobutton",
-   "label": "Noise removal / GraXpert denoise",
-   "tooltip": "<p>Use GraXpert for noise reduction.</p><p>Settings for GraXpert denoise are in <i>Postprocessing / Noise reduction</i> section.</p><p><b>NOTE!</b> A path to GraXpert file must be set in the <i>Tools / GraXpert</i> section before it can be used.</p><p><b>NOTE2!</b> You need to manually start GraXpert once to ensure that the correct AI model is loaded into your computer.</p>",
-   "values": null,
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "use_graxpert_deconvolution",
-   "name": "Use GraXpert deconvolution",
-   "type": "B",
-   "def": false,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "radiobutton",
-     "label": "Deconvolution/sharpening / GraXpert deconvolution",
-     "tooltip": "<p>Use GraXpert deconvolution for stellar and non-stellar sharpening.</p><p>Settings for GraXpert deconvolution are in <i>Postprocessing / Sharpening and deconvolution</i> section.</p><p><b>NOTE!</b> A path to GraXpert file must be set in the <i>Tools / GraXpert</i> section before it can be used.</p><p><b>NOTE2!</b> You need to manually start GraXpert once to ensure that the correct AI model is loaded into your computer.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Settings",
-     "section": "Tools",
-     "expert": false,
-     "located": true
-    }
-   ],
-   "expert": false,
-   "tabs": [
-    "Settings"
-   ],
-   "sections": [
-    "Tools"
-   ],
-   "in_gui": true,
-   "kind": "radiobutton",
-   "label": "Deconvolution/sharpening / GraXpert deconvolution",
-   "tooltip": "<p>Use GraXpert deconvolution for stellar and non-stellar sharpening.</p><p>Settings for GraXpert deconvolution are in <i>Postprocessing / Sharpening and deconvolution</i> section.</p><p><b>NOTE!</b> A path to GraXpert file must be set in the <i>Tools / GraXpert</i> section before it can be used.</p><p><b>NOTE2!</b> You need to manually start GraXpert once to ensure that the correct AI model is loaded into your computer.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -851,7 +777,7 @@
     {
      "kind": "radiobutton",
      "label": "Gradient correction / MultiscaleGradientCorrection",
-     "tooltip": "<p>Use MultiscaleGradientCorrection instead of GradientCorrection process to correct gradients in images.</p><p>Settings for MultiscaleGradientCorrection are in <i>Postprocessing / Gradient correction</i> section.</p><p>Note that you need to set up MARS database settings using the PixInsight MultiscaleGradientCorrection process before using this option.</p><p>If MultiscaleGradientCorrection fails, the GradientCorrection process is used.</p><p>When MultiscaleGradientCorrection is selected, image solving and SpectrophotometricFluxCalibration are run automatically for the image.</p><p>MultiscaleGradientCorrection may fail if the image is not part of the sky area in the MARS database. In that case the script reverts to another gradient correction method. If other gradient correction methods are checked then they are selected in the following order: GraXpert, ABE, DBE, GradientCorrection.</p>",
+     "tooltip": "<p>Use MultiscaleGradientCorrection instead of GradientCorrection process to correct gradients in images.</p><p>Settings for MultiscaleGradientCorrection are in <i>Postprocessing / Gradient correction</i> section.</p><p>Note that you need to set up MARS database settings using the PixInsight MultiscaleGradientCorrection process before using this option.</p><p>If MultiscaleGradientCorrection fails, the GradientCorrection process is used.</p><p>When MultiscaleGradientCorrection is selected, image solving and SpectrophotometricFluxCalibration are run automatically for the image.</p><p>MultiscaleGradientCorrection may fail if the image is not part of the sky area in the MARS database. In that case the script reverts to another gradient correction method. If other gradient correction methods are checked then they are selected in the following order: ABE, DBE, GradientCorrection.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -871,7 +797,7 @@
    "in_gui": true,
    "kind": "radiobutton",
    "label": "Gradient correction / MultiscaleGradientCorrection",
-   "tooltip": "<p>Use MultiscaleGradientCorrection instead of GradientCorrection process to correct gradients in images.</p><p>Settings for MultiscaleGradientCorrection are in <i>Postprocessing / Gradient correction</i> section.</p><p>Note that you need to set up MARS database settings using the PixInsight MultiscaleGradientCorrection process before using this option.</p><p>If MultiscaleGradientCorrection fails, the GradientCorrection process is used.</p><p>When MultiscaleGradientCorrection is selected, image solving and SpectrophotometricFluxCalibration are run automatically for the image.</p><p>MultiscaleGradientCorrection may fail if the image is not part of the sky area in the MARS database. In that case the script reverts to another gradient correction method. If other gradient correction methods are checked then they are selected in the following order: GraXpert, ABE, DBE, GradientCorrection.</p>",
+   "tooltip": "<p>Use MultiscaleGradientCorrection instead of GradientCorrection process to correct gradients in images.</p><p>Settings for MultiscaleGradientCorrection are in <i>Postprocessing / Gradient correction</i> section.</p><p>Note that you need to set up MARS database settings using the PixInsight MultiscaleGradientCorrection process before using this option.</p><p>If MultiscaleGradientCorrection fails, the GradientCorrection process is used.</p><p>When MultiscaleGradientCorrection is selected, image solving and SpectrophotometricFluxCalibration are run automatically for the image.</p><p>MultiscaleGradientCorrection may fail if the image is not part of the sky area in the MARS database. In that case the script reverts to another gradient correction method. If other gradient correction methods are checked then they are selected in the following order: ABE, DBE, GradientCorrection.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -1031,7 +957,7 @@
     {
      "kind": "checkbox",
      "label": "Auto",
-     "tooltip": "<p>Use SPCC automatically for color calibration of RGB data when <i>Color calibration using SPCC</i> is not checked.</p><p>SPCC is not used with narrowband data.</p><p>If image solving or SPCC fails, for example when the Gaia DR3/SP database needed by SPCC is not installed, ColorCalibration is used instead. The decision is shown in the Auto decisions list at the end of processing.</p><p>When <i>Color calibration using SPCC</i> is checked, SPCC is always used and a failure stops the processing.</p>",
+     "tooltip": "<p>Use SPCC automatically for color calibration of RGB data when <i>Color calibration using SPCC</i> is not checked.</p><p>SPCC is not used with narrowband data.</p><p>If image solving or SPCC fails, for example when the Gaia DR4/SP or DR3/SP database needed by SPCC is not installed, ColorCalibration is used instead. The decision is shown in the Auto decisions list at the end of processing.</p><p>When <i>Color calibration using SPCC</i> is checked, SPCC is always used and a failure stops the processing.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -1051,7 +977,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Auto",
-   "tooltip": "<p>Use SPCC automatically for color calibration of RGB data when <i>Color calibration using SPCC</i> is not checked.</p><p>SPCC is not used with narrowband data.</p><p>If image solving or SPCC fails, for example when the Gaia DR3/SP database needed by SPCC is not installed, ColorCalibration is used instead. The decision is shown in the Auto decisions list at the end of processing.</p><p>When <i>Color calibration using SPCC</i> is checked, SPCC is always used and a failure stops the processing.</p>",
+   "tooltip": "<p>Use SPCC automatically for color calibration of RGB data when <i>Color calibration using SPCC</i> is not checked.</p><p>SPCC is not used with narrowband data.</p><p>If image solving or SPCC fails, for example when the Gaia DR4/SP or DR3/SP database needed by SPCC is not installed, ColorCalibration is used instead. The decision is shown in the Auto decisions list at the end of processing.</p><p>When <i>Color calibration using SPCC</i> is checked, SPCC is always used and a failure stops the processing.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -1679,7 +1605,7 @@
     {
      "kind": "checkbox",
      "label": "Image weight testing ",
-     "tooltip": "<p>Run only SubframeSelector to output image weight information and outlier filtering into AutoIntegrate.log AutoWeights.json. Json file can be loaded as input file list.</p><p>With this option no output image files are written.</p>",
+     "tooltip": "<p>Run only ImageAnalysis to output image weight information and outlier filtering into AutoIntegrate.log AutoWeights.json. Json file can be loaded as input file list.</p><p>With this option no output image files are written.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -1699,7 +1625,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Image weight testing ",
-   "tooltip": "<p>Run only SubframeSelector to output image weight information and outlier filtering into AutoIntegrate.log AutoWeights.json. Json file can be loaded as input file list.</p><p>With this option no output image files are written.</p>",
+   "tooltip": "<p>Run only ImageAnalysis to output image weight information and outlier filtering into AutoIntegrate.log AutoWeights.json. Json file can be loaded as input file list.</p><p>With this option no output image files are written.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -2039,7 +1965,7 @@
     {
      "kind": "checkbox",
      "label": "Fast mode",
-     "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like SubframeSelector see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
+     "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like ImageAnalysis see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -2059,7 +1985,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Fast mode",
-   "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like SubframeSelector see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
+   "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like ImageAnalysis see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -2075,7 +2001,7 @@
     {
      "kind": "list",
      "label": "",
-     "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like SubframeSelector see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
+     "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like ImageAnalysis see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
      "values": [
       "Subset",
       "S",
@@ -2099,7 +2025,7 @@
    "in_gui": true,
    "kind": "list",
    "label": "",
-   "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like SubframeSelector see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
+   "tooltip": "<p>Run in fast mode where only a subset of images is used, and optionally images are downsampled to a smaller size. Fast mode can be useful to do a quick overview of processing before committing to full processing, for example to check if a data set is good or to try out options or narrowband palettes.</p><p>Fast mode options:</p><ul><li>Subset uses 10%, or at least 10 light files for each filter with full image size. Calibration files are not changed so master files are created using all files. Only the selected light files are calibrated and processed.</li><li>S uses 10%, or at least 3 light and calibration files, and downsamples images so that the longest side is at most 2048 pixels.</li><li>M uses 10%, or at least 3 light and calibration files, and downsamples images so that the shortest side is at most 2048 pixels.</li></ul><p>Light files are picked evenly from the whole list. Fast mode works with both calibrated and uncalibrated light files.</p><p>Image quality checks like ImageAnalysis see only the selected files, so fast mode does not tell which individual files in the full data set are bad.</p><p>With AutoContinue, options S and M downsample all integrated images (Integration_[LRGBHSO]). Option Subset and other AutoContinue starting points ignore fast mode.</p>",
    "values": [
     "Subset",
     "S",
@@ -2587,7 +2513,7 @@
     {
      "kind": "checkbox",
      "label": "Auto",
-     "tooltip": "<p>Use drizzle automatically when <i>Drizzle</i> is not checked and images are undersampled.</p><p>Drizzle is used when the median FWHM measured by SubframeSelector is less than 2 pixels, every filter has at least 20 images and the drizzled image is not larger than 150 megapixels. Drizzle scale is taken from the <i>Drizzle, scale</i> value.</p><p>Drizzle needs dithered images. Auto drizzle cannot detect from the images whether they are dithered, so this option is off by default. Do not use this option with images that are not dithered.</p><p>Auto drizzle is not used in fast mode, with FastIntegration, comet alignment, or when SubframeSelector is not run. The decision is shown in the Auto decisions list at the end of processing.</p>",
+     "tooltip": "<p>Use drizzle automatically when <i>Drizzle</i> is not checked and images are undersampled.</p><p>Drizzle is used when the median FWHM measured by ImageAnalysis is less than 2 pixels, every filter has at least 20 images and the drizzled image is not larger than 150 megapixels. Drizzle scale is taken from the <i>Drizzle, scale</i> value.</p><p>Drizzle needs dithered images. Auto drizzle cannot detect from the images whether they are dithered, so this option is off by default. Do not use this option with images that are not dithered.</p><p>Auto drizzle is not used in fast mode, with FastIntegration, comet alignment, or when ImageAnalysis is not run. The decision is shown in the Auto decisions list at the end of processing.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -2607,7 +2533,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Auto",
-   "tooltip": "<p>Use drizzle automatically when <i>Drizzle</i> is not checked and images are undersampled.</p><p>Drizzle is used when the median FWHM measured by SubframeSelector is less than 2 pixels, every filter has at least 20 images and the drizzled image is not larger than 150 megapixels. Drizzle scale is taken from the <i>Drizzle, scale</i> value.</p><p>Drizzle needs dithered images. Auto drizzle cannot detect from the images whether they are dithered, so this option is off by default. Do not use this option with images that are not dithered.</p><p>Auto drizzle is not used in fast mode, with FastIntegration, comet alignment, or when SubframeSelector is not run. The decision is shown in the Auto decisions list at the end of processing.</p>",
+   "tooltip": "<p>Use drizzle automatically when <i>Drizzle</i> is not checked and images are undersampled.</p><p>Drizzle is used when the median FWHM measured by ImageAnalysis is less than 2 pixels, every filter has at least 20 images and the drizzled image is not larger than 150 megapixels. Drizzle scale is taken from the <i>Drizzle, scale</i> value.</p><p>Drizzle needs dithered images. Auto drizzle cannot detect from the images whether they are dithered, so this option is off by default. Do not use this option with images that are not dithered.</p><p>Auto drizzle is not used in fast mode, with FastIntegration, comet alignment, or when ImageAnalysis is not run. The decision is shown in the Auto decisions list at the end of processing.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -3272,7 +3198,7 @@
    "key": "run_get_flowchart_data",
    "name": "Run get flowchart data",
    "type": "B",
-   "def": false,
+   "def": true,
    "tip": "",
    "applies": "interface",
    "controls": [
@@ -3408,6 +3334,78 @@
    "kind": "checkbox",
    "label": "Flowchart save image",
    "tooltip": "<p>If checked then the flowchart image is saved into AutoProcessed directory after processing is complete.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "flowchart_savehtml",
+   "name": "Flowchart save HTML",
+   "type": "B",
+   "def": true,
+   "tip": "",
+   "applies": "interface",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Flowchart save HTML",
+     "tooltip": "<p>If checked then the flowchart is saved as an HTML file into AutoProcessed directory after processing is complete.</p><p>If processing fails then the steps done before the error are saved with a name AutoIntegrateFlowchart_failed.</p><p>The file can be opened in a web browser and shared with others. It has two views: a story that tells the processing from top to bottom, and the flowchart where you can click a step. Both show what was done, why it was done and which process parameters were used.</p><p>Directory names are removed from the file, only file names are included.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Interface",
+     "section": "Flowchart settings",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Interface"
+   ],
+   "sections": [
+    "Flowchart settings"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Flowchart save HTML",
+   "tooltip": "<p>If checked then the flowchart is saved as an HTML file into AutoProcessed directory after processing is complete.</p><p>If processing fails then the steps done before the error are saved with a name AutoIntegrateFlowchart_failed.</p><p>The file can be opened in a web browser and shared with others. It has two views: a story that tells the processing from top to bottom, and the flowchart where you can click a step. Both show what was done, why it was done and which process parameters were used.</p><p>Directory names are removed from the file, only file names are included.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "flowchart_images",
+   "name": "Flowchart small images",
+   "type": "B",
+   "def": true,
+   "tip": "",
+   "applies": "interface",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Flowchart small images",
+     "tooltip": "<p>If checked then small images of the main processing milestones are saved with the flowchart and shown in the flowchart HTML file. Milestones are integrated images, combined images, gradient correction, stretching, the final image and enhancements.</p><p>Images are saved during processing so this must be checked before processing is started. Images are saved also to the setup file, which makes the setup file bigger.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Interface",
+     "section": "Flowchart settings",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Interface"
+   ],
+   "sections": [
+    "Flowchart settings"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Flowchart small images",
+   "tooltip": "<p>If checked then small images of the main processing milestones are saved with the flowchart and shown in the flowchart HTML file. Milestones are integrated images, combined images, gradient correction, stretching, the final image and enhancements.</p><p>Images are saved during processing so this must be checked before processing is started. Images are saved also to the setup file, which makes the setup file bigger.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -3639,7 +3637,7 @@
     {
      "kind": "checkbox",
      "label": "Use median PSF",
-     "tooltip": "<p>Use median FWHM from subframe selector as PSF value. It can be useful when PSF cannot be calculated from the image.</p><p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p><p>Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p>",
+     "tooltip": "<p>Use median FWHM from ImageAnalysis as PSF value. It can be useful when PSF cannot be calculated from the image.</p><p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p><p>Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -3659,7 +3657,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Use median PSF",
-   "tooltip": "<p>Use median FWHM from subframe selector as PSF value. It can be useful when PSF cannot be calculated from the image.</p><p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p><p>Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p>",
+   "tooltip": "<p>Use median FWHM from ImageAnalysis as PSF value. It can be useful when PSF cannot be calculated from the image.</p><p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p><p>Sometimes on starless images PSF value can not be calculated. Then a manual value should be given or BlurXTerminator should not be used.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -4143,7 +4141,7 @@
     {
      "kind": "text",
      "label": "",
-     "tooltip": "<p>Path to the MLDenoise model file. Model files have a .xmlm extension.</p><p>MLDenoise model files must be downloaded separately and they can be saved to any directory.</p><p>Model file must be specified here, setting it in the PixInsight process does not suffice.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+     "tooltip": "<p>Path to the MLDenoise model file. Model files have a .xmlm extension.</p><p>MLDenoise model files must be downloaded separately and they can be saved to any directory.</p><p>If empty, the model file selected in the MLDenoise preferences (wrench icon) is used. This needs PixInsight 1.9.6 build 1725 or newer, with older versions the model file must be specified here.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -4163,7 +4161,7 @@
    "in_gui": true,
    "kind": "text",
    "label": "",
-   "tooltip": "<p>Path to the MLDenoise model file. Model files have a .xmlm extension.</p><p>MLDenoise model files must be downloaded separately and they can be saved to any directory.</p><p>Model file must be specified here, setting it in the PixInsight process does not suffice.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+   "tooltip": "<p>Path to the MLDenoise model file. Model files have a .xmlm extension.</p><p>MLDenoise model files must be downloaded separately and they can be saved to any directory.</p><p>If empty, the model file selected in the MLDenoise preferences (wrench icon) is used. This needs PixInsight 1.9.6 build 1725 or newer, with older versions the model file must be specified here.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -4277,6 +4275,186 @@
    "max": null
   },
   {
+   "key": "mldenoise_gpu_sessions",
+   "name": "MLDenoise GPU sessions",
+   "type": "I",
+   "def": 1,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "integer",
+     "label": "",
+     "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>Default is 1 session, GPU memory is more important than speed when several AI tools are run one after another.</p>",
+     "values": null,
+     "min": 1,
+     "max": 8,
+     "tab": "Postprocessing",
+     "section": "Noise reduction",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "Noise reduction"
+   ],
+   "in_gui": true,
+   "kind": "integer",
+   "label": "",
+   "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>Default is 1 session, GPU memory is more important than speed when several AI tools are run one after another.</p>",
+   "values": null,
+   "min": 1,
+   "max": 8
+  },
+  {
+   "key": "mlstarextraction_model_path",
+   "name": "MLStarExtraction model path",
+   "type": "S",
+   "def": "",
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "text",
+     "label": "",
+     "tooltip": "<p>Path to the MLStarExtraction model file. Model files have a .xmlm extension.</p><p>MLStarExtraction model files must be downloaded separately and they can be saved to any directory.</p><p>If empty, the model file selected in the MLStarExtraction preferences (wrench icon) is used. This needs PixInsight 1.9.6 build 1725 or newer, with older versions the model file must be specified here.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Tools",
+     "section": "MLStarExtraction",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Tools"
+   ],
+   "sections": [
+    "MLStarExtraction"
+   ],
+   "in_gui": true,
+   "kind": "text",
+   "label": "",
+   "tooltip": "<p>Path to the MLStarExtraction model file. Model files have a .xmlm extension.</p><p>MLStarExtraction model files must be downloaded separately and they can be saved to any directory.</p><p>If empty, the model file selected in the MLStarExtraction preferences (wrench icon) is used. This needs PixInsight 1.9.6 build 1725 or newer, with older versions the model file must be specified here.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "mlstarextraction_noise",
+   "name": "MLStarExtraction noise",
+   "type": "R",
+   "def": 1,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Noise",
+     "tooltip": "<p>Amount of synthetic background noise added to areas where stars have been removed. Use a value between 0.00 and 1.00.</p>",
+     "values": null,
+     "min": 0,
+     "max": 1,
+     "tab": "Postprocessing",
+     "section": "Star stretching and removing",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "Star stretching and removing"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Noise",
+   "tooltip": "<p>Amount of synthetic background noise added to areas where stars have been removed. Use a value between 0.00 and 1.00.</p>",
+   "values": null,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "mlstarextraction_high_precision",
+   "name": "MLStarExtraction high precision",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "High-precision inference",
+     "tooltip": "<p>Run GPU inference in full float32 precision. Results match CPU inference more closely but processing is somewhat slower.</p><p>Has no effect on CPU inference.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Postprocessing",
+     "section": "Star stretching and removing",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "Star stretching and removing"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "High-precision inference",
+   "tooltip": "<p>Run GPU inference in full float32 precision. Results match CPU inference more closely but processing is somewhat slower.</p><p>Has no effect on CPU inference.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "mlstarextraction_gpu_sessions",
+   "name": "MLStarExtraction GPU sessions",
+   "type": "I",
+   "def": 1,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "integer",
+     "label": "",
+     "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>Default is 1 session, GPU memory is more important than speed when several AI tools are run one after another.</p>",
+     "values": null,
+     "min": 1,
+     "max": 8,
+     "tab": "Postprocessing",
+     "section": "Star stretching and removing",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "Star stretching and removing"
+   ],
+   "in_gui": true,
+   "kind": "integer",
+   "label": "",
+   "tooltip": "<p>Number of concurrent GPU inference sessions. More sessions can be faster but use more GPU memory.</p><p>Default is 1 session, GPU memory is more important than speed when several AI tools are run one after another.</p>",
+   "values": null,
+   "min": 1,
+   "max": 8
+  },
+  {
    "key": "use_noisexterminator",
    "name": "Use NoiseXTerminator",
    "type": "B",
@@ -4323,7 +4501,7 @@
     {
      "kind": "radiobutton",
      "label": "Noise removal / MLDenoise",
-     "tooltip": "<p>Use MLDenoise for noise reduction.</p><p>MLDenoise is a noise reduction process included in PixInsight. It is available starting from PixInsight version 1.9.5.</p><p>You can change noise reduction settings in the <i>Postprocessing / Noise reduction</i> section.</p><p>Note that before using MLDenoise you need to download a model file and specify it in the <i>Tools / MLDenoise</i> section. If the model file is not specified, it is asked when this option is selected.</p>",
+     "tooltip": "<p>Use MLDenoise for noise reduction.</p><p>MLDenoise is a noise reduction process included in PixInsight. It is available starting from PixInsight version 1.9.5.</p><p>You can change noise reduction settings in the <i>Postprocessing / Noise reduction</i> section.</p><p>Note that before using MLDenoise you need to download a model file and select it in the MLDenoise preferences or specify it in the <i>Tools / MLDenoise</i> section. If the model file is not set, it is asked when this option is selected.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -4343,7 +4521,7 @@
    "in_gui": true,
    "kind": "radiobutton",
    "label": "Noise removal / MLDenoise",
-   "tooltip": "<p>Use MLDenoise for noise reduction.</p><p>MLDenoise is a noise reduction process included in PixInsight. It is available starting from PixInsight version 1.9.5.</p><p>You can change noise reduction settings in the <i>Postprocessing / Noise reduction</i> section.</p><p>Note that before using MLDenoise you need to download a model file and specify it in the <i>Tools / MLDenoise</i> section. If the model file is not specified, it is asked when this option is selected.</p>",
+   "tooltip": "<p>Use MLDenoise for noise reduction.</p><p>MLDenoise is a noise reduction process included in PixInsight. It is available starting from PixInsight version 1.9.5.</p><p>You can change noise reduction settings in the <i>Postprocessing / Noise reduction</i> section.</p><p>Note that before using MLDenoise you need to download a model file and select it in the MLDenoise preferences or specify it in the <i>Tools / MLDenoise</i> section. If the model file is not set, it is asked when this option is selected.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -4380,6 +4558,42 @@
    "kind": "radiobutton",
    "label": "Star removal / StarNet2",
    "tooltip": "<p>Use StarNet2 to remove stars from an image.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "use_mlstarextraction",
+   "name": "Use MLStarExtraction",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "radiobutton",
+     "label": "Star removal / MLStarExtraction",
+     "tooltip": "<p>Use MLStarExtraction to remove stars from an image.</p><p>MLStarExtraction is a star removal process included in PixInsight. It is available starting from PixInsight version 1.9.6.</p><p>You can change MLStarExtraction settings in the <i>Postprocessing / Star stretching and removing</i> section.</p><p>Note that before using MLStarExtraction you need to download a model file and select it in the MLStarExtraction preferences or specify it in the <i>Tools / MLStarExtraction</i> section. If the model file is not set, it is asked when this option is selected.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Settings",
+     "section": "Tools",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Settings"
+   ],
+   "sections": [
+    "Tools"
+   ],
+   "in_gui": true,
+   "kind": "radiobutton",
+   "label": "Star removal / MLStarExtraction",
+   "tooltip": "<p>Use MLStarExtraction to remove stars from an image.</p><p>MLStarExtraction is a star removal process included in PixInsight. It is available starting from PixInsight version 1.9.6.</p><p>You can change MLStarExtraction settings in the <i>Postprocessing / Star stretching and removing</i> section.</p><p>Note that before using MLStarExtraction you need to download a model file and select it in the MLStarExtraction preferences or specify it in the <i>Tools / MLStarExtraction</i> section. If the model file is not set, it is asked when this option is selected.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -4503,7 +4717,7 @@
     {
      "kind": "checkbox",
      "label": "Auto: built-in tools only",
-     "tooltip": "<p>When <i>Auto</i> is selected in the <i>Settings / Tools</i> section, use only tools that are included in PixInsight, like GradientCorrection, MLDenoise and MultiscaleLinearTransform. Installed external tools like RC Astro tools, StarNet2, DeepSNR and GraXpert are not selected automatically.</p><p>Tools that are selected explicitly are still used.</p><p>This option is mainly for testing default processing without external tools. In test mode Auto normally skips all AI tools, with this option built-in AI tools like MLDenoise are used.</p>",
+     "tooltip": "<p>When <i>Auto</i> is selected in the <i>Settings / Tools</i> section, use only tools that are included in PixInsight, like GradientCorrection, MLDenoise, MLStarExtraction and MultiscaleLinearTransform. Installed external tools like RC Astro tools, StarNet2 and DeepSNR are not selected automatically.</p><p>Tools that are selected explicitly are still used.</p><p>This option is mainly for testing default processing without external tools. In test mode Auto normally skips all AI tools, with this option built-in AI tools like MLDenoise and MLStarExtraction are used.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -4523,7 +4737,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Auto: built-in tools only",
-   "tooltip": "<p>When <i>Auto</i> is selected in the <i>Settings / Tools</i> section, use only tools that are included in PixInsight, like GradientCorrection, MLDenoise and MultiscaleLinearTransform. Installed external tools like RC Astro tools, StarNet2, DeepSNR and GraXpert are not selected automatically.</p><p>Tools that are selected explicitly are still used.</p><p>This option is mainly for testing default processing without external tools. In test mode Auto normally skips all AI tools, with this option built-in AI tools like MLDenoise are used.</p>",
+   "tooltip": "<p>When <i>Auto</i> is selected in the <i>Settings / Tools</i> section, use only tools that are included in PixInsight, like GradientCorrection, MLDenoise, MLStarExtraction and MultiscaleLinearTransform. Installed external tools like RC Astro tools, StarNet2 and DeepSNR are not selected automatically.</p><p>Tools that are selected explicitly are still used.</p><p>This option is mainly for testing default processing without external tools. In test mode Auto normally skips all AI tools, with this option built-in AI tools like MLDenoise and MLStarExtraction are used.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -6381,8 +6595,8 @@
   },
   {
    "key": "RGBHa_test_value",
-   "name": "Narrowband RGB mapping O bandwidth",
-   "type": "R",
+   "name": "Ha RGB mapping test value",
+   "type": "S",
    "def": "Mapping",
    "tip": "",
    "applies": "interface narrowband",
@@ -7158,7 +7372,7 @@
     {
      "kind": "checkbox",
      "label": "Auto",
-     "tooltip": "<p>Select automatically correct time for noise reduction.</p><p>Noise reduction is done on the processed linear image, that is, on the combined RGB or color/OSC image and on the luminance image. It is done after possible deconvolution with BlurXTerminator or GraXpert and before the image is stretched to non-linear.</p><p>Noise reduction is done on the combined image and not on the individual channel images.</p>",
+     "tooltip": "<p>Select automatically correct time for noise reduction.</p><p>Noise reduction is done on the processed linear image, that is, on the combined RGB or color/OSC image and on the luminance image. It is done after possible deconvolution with BlurXTerminator and before the image is stretched to non-linear.</p><p>Noise reduction is done on the combined image and not on the individual channel images.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -7178,7 +7392,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Auto",
-   "tooltip": "<p>Select automatically correct time for noise reduction.</p><p>Noise reduction is done on the processed linear image, that is, on the combined RGB or color/OSC image and on the luminance image. It is done after possible deconvolution with BlurXTerminator or GraXpert and before the image is stretched to non-linear.</p><p>Noise reduction is done on the combined image and not on the individual channel images.</p>",
+   "tooltip": "<p>Select automatically correct time for noise reduction.</p><p>Noise reduction is done on the processed linear image, that is, on the combined RGB or color/OSC image and on the luminance image. It is done after possible deconvolution with BlurXTerminator and before the image is stretched to non-linear.</p><p>Noise reduction is done on the combined image and not on the individual channel images.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -7478,7 +7692,7 @@
     {
      "kind": "checkbox",
      "label": "ACDNR noise reduction,",
-     "tooltip": "<p>Runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, GraXpert denoise, DeepSNR or MLDenoise is selected.</p>",
+     "tooltip": "<p>Runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, DeepSNR or MLDenoise is selected.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -7498,7 +7712,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "ACDNR noise reduction,",
-   "tooltip": "<p>Runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, GraXpert denoise, DeepSNR or MLDenoise is selected.</p>",
+   "tooltip": "<p>Runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, DeepSNR or MLDenoise is selected.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -7514,7 +7728,7 @@
     {
      "kind": "number",
      "label": "StdDev",
-     "tooltip": "<p>If non-zero, sets StdDev value and runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, GraXpert denoise, DeepSNR or MLDenoise is selected.</p><p>A mild ACDNR noise reduction with StdDev value between 1.0 and 2.0 can be useful to smooth image and reduce black spots left from previous noise reduction.</p>",
+     "tooltip": "<p>If non-zero, sets StdDev value and runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, DeepSNR or MLDenoise is selected.</p><p>A mild ACDNR noise reduction with StdDev value between 1.0 and 2.0 can be useful to smooth image and reduce black spots left from previous noise reduction.</p>",
      "values": null,
      "min": 0,
      "max": 5,
@@ -7534,7 +7748,7 @@
    "in_gui": true,
    "kind": "number",
    "label": "StdDev",
-   "tooltip": "<p>If non-zero, sets StdDev value and runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, GraXpert denoise, DeepSNR or MLDenoise is selected.</p><p>A mild ACDNR noise reduction with StdDev value between 1.0 and 2.0 can be useful to smooth image and reduce black spots left from previous noise reduction.</p>",
+   "tooltip": "<p>If non-zero, sets StdDev value and runs ACDNR noise reduction.</p><p>ACDNR is not used during processing if AI based noise reduction using NoiseXTerminator, DeepSNR or MLDenoise is selected.</p><p>A mild ACDNR noise reduction with StdDev value between 1.0 and 2.0 can be useful to smooth image and reduce black spots left from previous noise reduction.</p>",
    "values": null,
    "min": 0,
    "max": 5
@@ -7648,7 +7862,6 @@
       "FWHM",
       "Eccentricity",
       "PSFSignal",
-      "PSFPower",
       "SNR",
       "Stars",
       "File name"
@@ -7677,7 +7890,6 @@
     "FWHM",
     "Eccentricity",
     "PSFSignal",
-    "PSFPower",
     "SNR",
     "Stars",
     "File name"
@@ -7702,7 +7914,6 @@
       "FWHM",
       "Eccentricity",
       "PSFSignal",
-      "PSFPower",
       "SNR",
       "Stars"
      ],
@@ -7730,7 +7941,6 @@
     "FWHM",
     "Eccentricity",
     "PSFSignal",
-    "PSFPower",
     "SNR",
     "Stars"
    ],
@@ -7790,7 +8000,6 @@
       "FWHM",
       "Eccentricity",
       "PSFSignal",
-      "PSFPower",
       "SNR",
       "Stars"
      ],
@@ -7818,7 +8027,6 @@
     "FWHM",
     "Eccentricity",
     "PSFSignal",
-    "PSFPower",
     "SNR",
     "Stars"
    ],
@@ -7878,7 +8086,6 @@
       "FWHM",
       "Eccentricity",
       "PSFSignal",
-      "PSFPower",
       "SNR",
       "Stars"
      ],
@@ -7906,7 +8113,6 @@
     "FWHM",
     "Eccentricity",
     "PSFSignal",
-    "PSFPower",
     "SNR",
     "Stars"
    ],
@@ -7966,7 +8172,6 @@
       "FWHM",
       "Eccentricity",
       "PSFSignal",
-      "PSFPower",
       "SNR",
       "Stars"
      ],
@@ -7994,7 +8199,6 @@
     "FWHM",
     "Eccentricity",
     "PSFSignal",
-    "PSFPower",
     "SNR",
     "Stars"
    ],
@@ -8212,42 +8416,6 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "PSF Signal",
-   "tooltip": "<p>Skipping outliers can be useful when processing very large data sets and manual filtering gets too complicated</p><p>Option 'SSWEIGHT' will filter out outliers based on the calculated SSWEIGHT value. It is an alternative to using a fixed Limit value.</p><p>All other options will filter out outliers based on individual values.</p>",
-   "values": null,
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "outliers_psfpower",
-   "name": "Outliers PSF Power",
-   "type": "B",
-   "def": false,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "checkbox",
-     "label": "PSF Power",
-     "tooltip": "<p>Skipping outliers can be useful when processing very large data sets and manual filtering gets too complicated</p><p>Option 'SSWEIGHT' will filter out outliers based on the calculated SSWEIGHT value. It is an alternative to using a fixed Limit value.</p><p>All other options will filter out outliers based on individual values.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Preprocessing",
-     "section": "Weighting and filtering",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Preprocessing"
-   ],
-   "sections": [
-    "Weighting and filtering"
-   ],
-   "in_gui": true,
-   "kind": "checkbox",
-   "label": "PSF Power",
    "tooltip": "<p>Skipping outliers can be useful when processing very large data sets and manual filtering gets too complicated</p><p>Option 'SSWEIGHT' will filter out outliers based on the calculated SSWEIGHT value. It is an alternative to using a fixed Limit value.</p><p>All other options will filter out outliers based on individual values.</p>",
    "values": null,
    "min": null,
@@ -8888,6 +9056,194 @@
    "max": 5
   },
   {
+   "key": "mgc_auto_scale_factors",
+   "name": "MGC auto scale factors",
+   "type": "B",
+   "def": true,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Auto scale factors",
+     "tooltip": "<p>Compute the scale factor of each channel automatically. The factor of each channel minimizes the image structures that remain in the gradient model.</p><p>When checked, the Scale value is not used. This is the default, like in WBPP.</p><p>With dual narrowband mode the cleaning factors of the green and blue channels are also optimized.</p><p>If automatic scale factors fail, MultiscaleGradientCorrection is run again with the Scale value.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Postprocessing",
+     "section": "MultiscaleGradientCorrection settings",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "MultiscaleGradientCorrection settings"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Auto scale factors",
+   "tooltip": "<p>Compute the scale factor of each channel automatically. The factor of each channel minimizes the image structures that remain in the gradient model.</p><p>When checked, the Scale value is not used. This is the default, like in WBPP.</p><p>With dual narrowband mode the cleaning factors of the green and blue channels are also optimized.</p><p>If automatic scale factors fail, MultiscaleGradientCorrection is run again with the Scale value.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "mgc_edge_correction",
+   "name": "MGC edge correction",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Edge correction",
+     "tooltip": "<p>Add gradient models at 1/2, 1/4 and 1/8 of the gradient scale along the edges of the image.</p><p>Aggressiveness of the edge correction is from 1 to 3.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Postprocessing",
+     "section": "MultiscaleGradientCorrection settings",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "MultiscaleGradientCorrection settings"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Edge correction",
+   "tooltip": "<p>Add gradient models at 1/2, 1/4 and 1/8 of the gradient scale along the edges of the image.</p><p>Aggressiveness of the edge correction is from 1 to 3.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "mgc_edge_aggressiveness",
+   "name": "MGC edge aggressiveness",
+   "type": "I",
+   "def": 2,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "integer",
+     "label": "",
+     "tooltip": "<p>Aggressiveness of the edge correction, from 1 to 3.</p>",
+     "values": null,
+     "min": 1,
+     "max": 3,
+     "tab": "Postprocessing",
+     "section": "MultiscaleGradientCorrection settings",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "MultiscaleGradientCorrection settings"
+   ],
+   "in_gui": true,
+   "kind": "integer",
+   "label": "",
+   "tooltip": "<p>Aggressiveness of the edge correction, from 1 to 3.</p>",
+   "values": null,
+   "min": 1,
+   "max": 3
+  },
+  {
+   "key": "mgc_allow_mars_mosaics",
+   "name": "MGC allow MARS mosaics",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Allow MARS mosaics",
+     "tooltip": "<p>Compose a reference image from several MARS images when no single MARS image contains the target image.</p><p>This is a fallback that is used only when needed. It can avoid falling back to another gradient correction method.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Postprocessing",
+     "section": "MultiscaleGradientCorrection settings",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "MultiscaleGradientCorrection settings"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Allow MARS mosaics",
+   "tooltip": "<p>Compose a reference image from several MARS images when no single MARS image contains the target image.</p><p>This is a fallback that is used only when needed. It can avoid falling back to another gradient correction method.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "mgc_dual_narrowband",
+   "name": "MGC dual narrowband",
+   "type": "S",
+   "def": "Auto",
+   "tip": "",
+   "applies": "color",
+   "controls": [
+    {
+     "kind": "list",
+     "label": "",
+     "tooltip": "<p>Dual narrowband mode for color images acquired with dual narrowband filters that pass the H-alpha and [O III] lines. The red channel is corrected with the Ha MARS data and the green and blue channels with the OIII MARS data. Gradient models are computed on channels cleaned of the contribution of the other emission line, and the corrected image keeps its original channel content.</p><p>With <i>Auto scale factors</i> the cleaning factors are also optimized for each image.</p><p><b>Auto</b> uses dual narrowband mode when the SPCC filter set is a dual narrowband filter, like Seestar LP, Optolong L-eXtreme or IDAS NBZ II. With SPCC filter set Auto, Seestar LP filter is detected from image keywords. It is not used if the image is combined from mono filter files.</p><p><b>On</b> uses dual narrowband mode for all color images, <b>Off</b> never uses it.</p><p>Has no effect on mono images. Requires PixInsight 1.9.6 build 1725 or newer.</p>",
+     "values": [
+      "Auto",
+      "On",
+      "Off"
+     ],
+     "min": null,
+     "max": null,
+     "tab": "Postprocessing",
+     "section": "MultiscaleGradientCorrection settings",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Postprocessing"
+   ],
+   "sections": [
+    "MultiscaleGradientCorrection settings"
+   ],
+   "in_gui": true,
+   "kind": "list",
+   "label": "",
+   "tooltip": "<p>Dual narrowband mode for color images acquired with dual narrowband filters that pass the H-alpha and [O III] lines. The red channel is corrected with the Ha MARS data and the green and blue channels with the OIII MARS data. Gradient models are computed on channels cleaned of the contribution of the other emission line, and the corrected image keeps its original channel content.</p><p>With <i>Auto scale factors</i> the cleaning factors are also optimized for each image.</p><p><b>Auto</b> uses dual narrowband mode when the SPCC filter set is a dual narrowband filter, like Seestar LP, Optolong L-eXtreme or IDAS NBZ II. With SPCC filter set Auto, Seestar LP filter is detected from image keywords. It is not used if the image is combined from mono filter files.</p><p><b>On</b> uses dual narrowband mode for all color images, <b>Off</b> never uses it.</p><p>Has no effect on mono images. Requires PixInsight 1.9.6 build 1725 or newer.</p>",
+   "values": [
+    "Auto",
+    "On",
+    "Off"
+   ],
+   "min": null,
+   "max": null
+  },
+  {
    "key": "ABE_degree",
    "name": "ABE degree",
    "type": "I",
@@ -9266,422 +9622,6 @@
     "Favor center",
     "Favor edges"
    ],
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "graxpert_path",
-   "name": "GraXpert path",
-   "type": "S",
-   "def": "",
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "text",
-     "label": "",
-     "tooltip": "<p>Path to GraXpert executable.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Tools",
-     "section": "GraXpert",
-     "expert": false,
-     "located": true
-    }
-   ],
-   "expert": false,
-   "tabs": [
-    "Tools"
-   ],
-   "sections": [
-    "GraXpert"
-   ],
-   "in_gui": true,
-   "kind": "text",
-   "label": "",
-   "tooltip": "<p>Path to GraXpert executable.</p><p><b>NOTE!</b> Parameter is automatically saved the persistent module settings. The value is automatically restored when the script starts.</p><p>Note that this parameter is not reset or saved to Json file.</p>",
-   "values": null,
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "graxpert_correction",
-   "name": "GraXpert correction",
-   "type": "S",
-   "def": "Subtraction",
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "list",
-     "label": "",
-     "tooltip": "<p>Correction method for GraXpert.</p>",
-     "values": [
-      "Subtraction",
-      "Division"
-     ],
-     "min": null,
-     "max": null,
-     "tab": "Postprocessing",
-     "section": "GraXpert settings",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "GraXpert settings"
-   ],
-   "in_gui": true,
-   "kind": "list",
-   "label": "",
-   "tooltip": "<p>Correction method for GraXpert.</p>",
-   "values": [
-    "Subtraction",
-    "Division"
-   ],
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "graxpert_smoothing",
-   "name": "GraXpert smoothing",
-   "type": "R",
-   "def": 0.5,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "number",
-     "label": "Smoothing",
-     "tooltip": "Smoothing for GraXpert gradient correction.",
-     "values": null,
-     "min": 0,
-     "max": 1,
-     "tab": "Postprocessing",
-     "section": "GraXpert settings",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "GraXpert settings"
-   ],
-   "in_gui": true,
-   "kind": "number",
-   "label": "Smoothing",
-   "tooltip": "Smoothing for GraXpert gradient correction.",
-   "values": null,
-   "min": 0,
-   "max": 1
-  },
-  {
-   "key": "graxpert_denoise_strength",
-   "name": "GraXpert denoise strength",
-   "type": "R",
-   "def": 0.5,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "number",
-     "label": "Denoise smoothing",
-     "tooltip": "Strength for GraXpert denoise.",
-     "values": null,
-     "min": 0,
-     "max": 1,
-     "tab": "Postprocessing",
-     "section": "Noise reduction",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Noise reduction"
-   ],
-   "in_gui": true,
-   "kind": "number",
-   "label": "Denoise smoothing",
-   "tooltip": "Strength for GraXpert denoise.",
-   "values": null,
-   "min": 0,
-   "max": 1
-  },
-  {
-   "key": "graxpert_denoise_batch_size",
-   "name": "GraXpert denoise batch size",
-   "type": "S",
-   "def": "4",
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "list",
-     "label": "",
-     "tooltip": "<p>Batch size for GraXpert denoise.</p>",
-     "values": [
-      "1",
-      "2",
-      "4",
-      "8",
-      "16",
-      "32"
-     ],
-     "min": null,
-     "max": null,
-     "tab": "Postprocessing",
-     "section": "Noise reduction",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Noise reduction"
-   ],
-   "in_gui": true,
-   "kind": "list",
-   "label": "",
-   "tooltip": "<p>Batch size for GraXpert denoise.</p>",
-   "values": [
-    "1",
-    "2",
-    "4",
-    "8",
-    "16",
-    "32"
-   ],
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "graxpert_deconvolution_stellar_strength",
-   "name": "GraXpert deconvolution stellar strength",
-   "type": "R",
-   "def": 0.5,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "number",
-     "label": "Deconvolution stars strength",
-     "tooltip": "<p>Strength for GraXpert stars deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-     "values": null,
-     "min": 0,
-     "max": 1,
-     "tab": "Postprocessing",
-     "section": "Sharpening and deconvolution",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Sharpening and deconvolution"
-   ],
-   "in_gui": true,
-   "kind": "number",
-   "label": "Deconvolution stars strength",
-   "tooltip": "<p>Strength for GraXpert stars deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-   "values": null,
-   "min": 0,
-   "max": 1
-  },
-  {
-   "key": "graxpert_deconvolution_stellar_psf",
-   "name": "GraXpert deconvolution stellar PSF",
-   "type": "R",
-   "def": 2,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "number",
-     "label": "Stars FWHM",
-     "tooltip": "<p>FWHM in pixels for GraXpert stars deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-     "values": null,
-     "min": 0,
-     "max": 14,
-     "tab": "Postprocessing",
-     "section": "Sharpening and deconvolution",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Sharpening and deconvolution"
-   ],
-   "in_gui": true,
-   "kind": "number",
-   "label": "Stars FWHM",
-   "tooltip": "<p>FWHM in pixels for GraXpert stars deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-   "values": null,
-   "min": 0,
-   "max": 14
-  },
-  {
-   "key": "graxpert_deconvolution_nonstellar_strength",
-   "name": "GraXpert deconvolution nonstellar strength",
-   "type": "R",
-   "def": 0.5,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "number",
-     "label": "Deconvolution object strength",
-     "tooltip": "<p>Strength for GraXpert object deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-     "values": null,
-     "min": 0,
-     "max": 1,
-     "tab": "Postprocessing",
-     "section": "Sharpening and deconvolution",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Sharpening and deconvolution"
-   ],
-   "in_gui": true,
-   "kind": "number",
-   "label": "Deconvolution object strength",
-   "tooltip": "<p>Strength for GraXpert object deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-   "values": null,
-   "min": 0,
-   "max": 1
-  },
-  {
-   "key": "graxpert_deconvolution_nonstellar_psf",
-   "name": "GraXpert deconvolution nonstellar PSF",
-   "type": "R",
-   "def": 2,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "number",
-     "label": "Object FWHM",
-     "tooltip": "<p>FWHM in pixels for GraXpert object deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-     "values": null,
-     "min": 0,
-     "max": 14,
-     "tab": "Postprocessing",
-     "section": "Sharpening and deconvolution",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Sharpening and deconvolution"
-   ],
-   "in_gui": true,
-   "kind": "number",
-   "label": "Object FWHM",
-   "tooltip": "<p>FWHM in pixels for GraXpert object deconvolution.</p><p>GraXpert deconvolution is used for stellar and non-stellar sharpening.</p>",
-   "values": null,
-   "min": 0,
-   "max": 14
-  },
-  {
-   "key": "graxpert_median_psf",
-   "name": "GraXpert median PSF",
-   "type": "B",
-   "def": true,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "checkbox",
-     "label": "Use median FWHM",
-     "tooltip": "<p>Use median FWHM from subframe selector as FWHM value.</p><p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Postprocessing",
-     "section": "Sharpening and deconvolution",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Sharpening and deconvolution"
-   ],
-   "in_gui": true,
-   "kind": "checkbox",
-   "label": "Use median FWHM",
-   "tooltip": "<p>Use median FWHM from subframe selector as FWHM value.</p><p>Value is saved to the FITS header and used if available. Value is also printed to the AutoIntegrate.log file with a name AutoIntegrateMEDFWHM.</p>",
-   "values": null,
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "starxterminator_ai_model",
-   "name": "StarXTerminator AI model",
-   "type": "S",
-   "def": "",
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "text",
-     "label": "",
-     "tooltip": "<p>Select AI model for AI model</p><p>Use the selected AI model. Default AI model is default</p><p>AI models are stored in the PixInsight installation directory and have a .pb extension. At least in Windows they are in PixInsight/library directory.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Postprocessing",
-     "section": "Star stretching and removing",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Star stretching and removing"
-   ],
-   "in_gui": true,
-   "kind": "text",
-   "label": "",
-   "tooltip": "<p>Select AI model for AI model</p><p>Use the selected AI model. Default AI model is default</p><p>AI models are stored in the PixInsight installation directory and have a .pb extension. At least in Windows they are in PixInsight/library directory.</p>",
-   "values": null,
    "min": null,
    "max": null
   },
@@ -10178,12 +10118,13 @@
     {
      "kind": "list",
      "label": "",
-     "tooltip": "<p>Pixel combination operation</p>",
+     "tooltip": "<p>Pixel combination operation</p><p><b>Average</b> gives the best signal-to-noise ratio and is the default.</p><p><b>Biweight location</b> is a weighted Tukey's biweight location. It rejects outliers implicitly with practically the signal-to-noise ratio of Average. It is used together with the selected rejection. Needs ImageIntegration 1.8.0 or newer, otherwise Average is used.</p>",
      "values": [
       "Average",
       "Median",
       "Minimum",
-      "Maximum"
+      "Maximum",
+      "Biweight location"
      ],
      "min": null,
      "max": null,
@@ -10203,13 +10144,86 @@
    "in_gui": true,
    "kind": "list",
    "label": "",
-   "tooltip": "<p>Pixel combination operation</p>",
+   "tooltip": "<p>Pixel combination operation</p><p><b>Average</b> gives the best signal-to-noise ratio and is the default.</p><p><b>Biweight location</b> is a weighted Tukey's biweight location. It rejects outliers implicitly with practically the signal-to-noise ratio of Average. It is used together with the selected rejection. Needs ImageIntegration 1.8.0 or newer, otherwise Average is used.</p>",
    "values": [
     "Average",
     "Median",
     "Minimum",
-    "Maximum"
+    "Maximum",
+    "Biweight location"
    ],
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "imageintegration_weight_overshoot",
+   "name": "ImageIntegration weight overshoot protection",
+   "type": "B",
+   "def": true,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Weight overshoot protection",
+     "tooltip": "<p>Protection against abnormally high image weights, like in WBPP. A weight is abnormal when it is greater than ten times the upper quartile of the weights. Abnormal weights are replaced with the median weight.</p><p>Used only when ImageIntegration computes weights from image metadata, not with the SSWEIGHT keyword.</p><p>Needs ImageIntegration 1.8.0 or newer.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Integration",
+     "section": "Image integration",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Integration"
+   ],
+   "sections": [
+    "Image integration"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Weight overshoot protection",
+   "tooltip": "<p>Protection against abnormally high image weights, like in WBPP. A weight is abnormal when it is greater than ten times the upper quartile of the weights. Abnormal weights are replaced with the median weight.</p><p>Used only when ImageIntegration computes weights from image metadata, not with the SSWEIGHT keyword.</p><p>Needs ImageIntegration 1.8.0 or newer.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "imageintegration_weight_overshoot_reject",
+   "name": "ImageIntegration reject abnormally weighted images",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Reject abnormally weighted images",
+     "tooltip": "<p>With weight overshoot protection, give abnormally weighted images zero weight so they are excluded from the integration instead of using the median weight.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Integration",
+     "section": "Image integration",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Integration"
+   ],
+   "sections": [
+    "Image integration"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Reject abnormally weighted images",
+   "tooltip": "<p>With weight overshoot protection, give abnormally weighted images zero weight so they are excluded from the integration instead of using the median weight.</p>",
+   "values": null,
    "min": null,
    "max": null
   },
@@ -10224,7 +10238,7 @@
     {
      "kind": "list",
      "label": "",
-     "tooltip": "<p><b>Auto1</b><br>- Percentile clipping for 1-7 images<br>- Sigma clipping otherwise.</p><p><b>Auto2</b><br>- Percentile clipping for 1-7 images<br>- Sigma clipping for 8 - 19 images<br>- Linear fit clipping for 20 - 24 images<br>- ESD clipping for more than 25 images</p><p><b>Percentile</b> - Percentile clip</p><p><b>Sigma</b> - Sigma clipping. If you are not happy with the rejection result you can lower the High sigma for example to 2.8.</p><p><b>Winsorised</b> - Winsorised sigma clipping. To remove satellite trails with Winsorised sigma use lower high sigma value like 2.2 or even 1.8.</p><p><b>Averaged</b> - Averaged sigma clipping. If you are not happy with the rejection result you can lower the High sigma for example to 2.8.</p><p><b>Linear</b> - Linear fit clipping</p><p><b>ESD</b> - Extreme Studentized Deviate clipping. If you are not happy with the rejection result you can try higher ESD Significance like 0.2 and lower Low relaxation like 1.0.</p><p><b>None</b> - No rejection. Useful for example with a blown out comet core.</p>",
+     "tooltip": "<p><b>Auto1</b><br>- Percentile clipping for 1-7 images<br>- Sigma clipping otherwise.</p><p><b>Auto2</b> - Same rules as in WBPP<br>- Percentile clipping for 1 - 6 images<br>- Winsorised sigma clipping for 7 - 14 images, and always for 7 or more bias and dark images<br>- ESD clipping for 15 or more images</p><p><b>Percentile</b> - Percentile clip</p><p><b>Sigma</b> - Sigma clipping. If you are not happy with the rejection result you can lower the High sigma for example to 2.8.</p><p><b>Winsorised</b> - Winsorised sigma clipping. To remove satellite trails with Winsorised sigma use lower high sigma value like 2.2 or even 1.8.</p><p><b>Averaged</b> - Averaged sigma clipping. If you are not happy with the rejection result you can lower the High sigma for example to 2.8.</p><p><b>Linear</b> - Linear fit clipping</p><p><b>ESD</b> - Extreme Studentized Deviate clipping. If you are not happy with the rejection result you can try higher ESD Significance like 0.2 and lower Low relaxation like 1.0.</p><p><b>None</b> - No rejection. Useful for example with a blown out comet core.</p>",
      "values": [
       "Auto1",
       "Auto2",
@@ -10254,7 +10268,7 @@
    "in_gui": true,
    "kind": "list",
    "label": "",
-   "tooltip": "<p><b>Auto1</b><br>- Percentile clipping for 1-7 images<br>- Sigma clipping otherwise.</p><p><b>Auto2</b><br>- Percentile clipping for 1-7 images<br>- Sigma clipping for 8 - 19 images<br>- Linear fit clipping for 20 - 24 images<br>- ESD clipping for more than 25 images</p><p><b>Percentile</b> - Percentile clip</p><p><b>Sigma</b> - Sigma clipping. If you are not happy with the rejection result you can lower the High sigma for example to 2.8.</p><p><b>Winsorised</b> - Winsorised sigma clipping. To remove satellite trails with Winsorised sigma use lower high sigma value like 2.2 or even 1.8.</p><p><b>Averaged</b> - Averaged sigma clipping. If you are not happy with the rejection result you can lower the High sigma for example to 2.8.</p><p><b>Linear</b> - Linear fit clipping</p><p><b>ESD</b> - Extreme Studentized Deviate clipping. If you are not happy with the rejection result you can try higher ESD Significance like 0.2 and lower Low relaxation like 1.0.</p><p><b>None</b> - No rejection. Useful for example with a blown out comet core.</p>",
+   "tooltip": "<p><b>Auto1</b><br>- Percentile clipping for 1-7 images<br>- Sigma clipping otherwise.</p><p><b>Auto2</b> - Same rules as in WBPP<br>- Percentile clipping for 1 - 6 images<br>- Winsorised sigma clipping for 7 - 14 images, and always for 7 or more bias and dark images<br>- ESD clipping for 15 or more images</p><p><b>Percentile</b> - Percentile clip</p><p><b>Sigma</b> - Sigma clipping. If you are not happy with the rejection result you can lower the High sigma for example to 2.8.</p><p><b>Winsorised</b> - Winsorised sigma clipping. To remove satellite trails with Winsorised sigma use lower high sigma value like 2.2 or even 1.8.</p><p><b>Averaged</b> - Averaged sigma clipping. If you are not happy with the rejection result you can lower the High sigma for example to 2.8.</p><p><b>Linear</b> - Linear fit clipping</p><p><b>ESD</b> - Extreme Studentized Deviate clipping. If you are not happy with the rejection result you can try higher ESD Significance like 0.2 and lower Low relaxation like 1.0.</p><p><b>None</b> - No rejection. Useful for example with a blown out comet core.</p>",
    "values": [
     "Auto1",
     "Auto2",
@@ -10782,6 +10796,42 @@
    "max": 262144
   },
   {
+   "key": "localnormalization_integrated_reference",
+   "name": "LocalNormalization integrated reference",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Integrated reference",
+     "tooltip": "<p>Integrate the best images into a reference image for local normalization. By default the best single image is the reference.</p><p>For each filter the best third of the images is used, at least 3 and at most 20 images, like in WBPP. If the reference image cannot be created, the best single image is used.</p><p>An integrated reference depends less on one image, but it has the average gradient of the images in it. That can be smaller or bigger than the gradient of the best image, so compare the results.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Integration",
+     "section": "Local normalization and drizzle",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Integration"
+   ],
+   "sections": [
+    "Local normalization and drizzle"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Integrated reference",
+   "tooltip": "<p>Integrate the best images into a reference image for local normalization. By default the best single image is the reference.</p><p>For each filter the best third of the images is used, at least 3 and at most 20 images, like in WBPP. If the reference image cannot be created, the best single image is used.</p><p>An integrated reference depends less on one image, but it has the average gradient of the images in it. That can be smaller or bigger than the gradient of the best image, so compare the results.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
    "key": "use_localnormalization_multiscale",
    "name": "Use LocalNormalization Multiscale",
    "type": "B",
@@ -10926,8 +10976,8 @@
    "max": 4
   },
   {
-   "key": "fastintegration_fast_subframeselector",
-   "name": "FastIntegration fast SubframeSelector",
+   "key": "fastintegration_fast_imageanalysis",
+   "name": "FastIntegration fast ImageAnalysis",
    "type": "B",
    "def": true,
    "tip": "",
@@ -10935,8 +10985,8 @@
    "controls": [
     {
      "kind": "checkbox",
-     "label": "Fast SubframeSelector",
-     "tooltip": "<p>Run SubframeSelector only to a subset of images when using FastIntegration. SubframeSelector is used only to find the reference image.</p><p>When this option is used then 32 images picked evenly from the whole list are used to find the reference image unless reference image is selected manually. Outlier filtering is not done since only a subset of images is measured.</p>",
+     "label": "Fast ImageAnalysis",
+     "tooltip": "<p>Run ImageAnalysis only to a subset of images when using FastIntegration. ImageAnalysis is used only to find the reference image.</p><p>When this option is used then 32 images picked evenly from the whole list are used to find the reference image unless reference image is selected manually. Outlier filtering is not done since only a subset of images is measured.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -10955,8 +11005,8 @@
    ],
    "in_gui": true,
    "kind": "checkbox",
-   "label": "Fast SubframeSelector",
-   "tooltip": "<p>Run SubframeSelector only to a subset of images when using FastIntegration. SubframeSelector is used only to find the reference image.</p><p>When this option is used then 32 images picked evenly from the whole list are used to find the reference image unless reference image is selected manually. Outlier filtering is not done since only a subset of images is measured.</p>",
+   "label": "Fast ImageAnalysis",
+   "tooltip": "<p>Run ImageAnalysis only to a subset of images when using FastIntegration. ImageAnalysis is used only to find the reference image.</p><p>When this option is used then 32 images picked evenly from the whole list are used to find the reference image unless reference image is selected manually. Outlier filtering is not done since only a subset of images is measured.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -12162,7 +12212,7 @@
   {
    "key": "veralux_color_strategy",
    "name": "VeraLux color strategy",
-   "type": "I",
+   "type": "R",
    "def": 0,
    "tip": "",
    "applies": "color",
@@ -12610,7 +12660,7 @@
   {
    "key": "histogram_stretch_target",
    "name": "Histogram stretch target",
-   "type": "I",
+   "type": "R",
    "def": 0.25,
    "tip": "",
    "applies": "",
@@ -12646,7 +12696,7 @@
   {
    "key": "other_stretch_target",
    "name": "Logarithmic stretch target",
-   "type": "I",
+   "type": "R",
    "def": 0.25,
    "tip": "",
    "applies": "",
@@ -12999,42 +13049,6 @@
    "kind": "checkbox",
    "label": "Force solve",
    "tooltip": "<p>Force solving images even if it already solved.</p><p>Can be useful for example when using old data with a newer SPCC version.</p>",
-   "values": null,
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "target_interactivesolve",
-   "name": "Target interactive solve",
-   "type": "B",
-   "def": false,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "checkbox",
-     "label": "Interactive solve",
-     "tooltip": "<p>Try solving the image interactively using image solver dialog.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Postprocessing",
-     "section": "Image solving",
-     "expert": true,
-     "located": true
-    }
-   ],
-   "expert": true,
-   "tabs": [
-    "Postprocessing"
-   ],
-   "sections": [
-    "Image solving"
-   ],
-   "in_gui": true,
-   "kind": "checkbox",
-   "label": "Interactive solve",
-   "tooltip": "<p>Try solving the image interactively using image solver dialog.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -14800,7 +14814,7 @@
     {
      "kind": "checkbox",
      "label": "Remove stars",
-     "tooltip": "<p>Run Starnet2 or StarXTerminator on image to generate a starless image and a separate image for the stars.</p><p>When this is selected, enhancements are applied to the starless image. Smaller stars option is run on star images.</p><p>At the end of the processing a combined image can be created from starless and star images. Combine operation can be selected from the combo box.</p><p>Possible combine operations are:</p><ul><li>Add - Use stars+starless formula in Pixelmath</li><li>Screen - Similar to screen in Photoshop</li><li>Lighten - Similar to lighten in Photoshop</li></ul>",
+     "tooltip": "<p>Run StarXTerminator, StarNet2 or MLStarExtraction on image to generate a starless image and a separate image for the stars.</p><p>When this is selected, enhancements are applied to the starless image. Smaller stars option is run on star images.</p><p>At the end of the processing a combined image can be created from starless and star images. Combine operation can be selected from the combo box.</p><p>Possible combine operations are:</p><ul><li>Add - Use stars+starless formula in Pixelmath</li><li>Screen - Similar to screen in Photoshop</li><li>Lighten - Similar to lighten in Photoshop</li></ul>",
      "values": null,
      "min": null,
      "max": null,
@@ -14820,7 +14834,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Remove stars",
-   "tooltip": "<p>Run Starnet2 or StarXTerminator on image to generate a starless image and a separate image for the stars.</p><p>When this is selected, enhancements are applied to the starless image. Smaller stars option is run on star images.</p><p>At the end of the processing a combined image can be created from starless and star images. Combine operation can be selected from the combo box.</p><p>Possible combine operations are:</p><ul><li>Add - Use stars+starless formula in Pixelmath</li><li>Screen - Similar to screen in Photoshop</li><li>Lighten - Similar to lighten in Photoshop</li></ul>",
+   "tooltip": "<p>Run StarXTerminator, StarNet2 or MLStarExtraction on image to generate a starless image and a separate image for the stars.</p><p>When this is selected, enhancements are applied to the starless image. Smaller stars option is run on star images.</p><p>At the end of the processing a combined image can be created from starless and star images. Combine operation can be selected from the combo box.</p><p>Possible combine operations are:</p><ul><li>Add - Use stars+starless formula in Pixelmath</li><li>Screen - Similar to screen in Photoshop</li><li>Lighten - Similar to lighten in Photoshop</li></ul>",
    "values": null,
    "min": null,
    "max": null
@@ -14988,7 +15002,7 @@
     {
      "kind": "text",
      "label": "",
-     "tooltip": "<p>Text Auto or empty image uses default starless image.</p>",
+     "tooltip": "<p>Stars image that is combined with the starless target image. With text Auto or an empty text the stars image is searched automatically.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -15008,7 +15022,7 @@
    "in_gui": true,
    "kind": "text",
    "label": "",
-   "tooltip": "<p>Text Auto or empty image uses default starless image.</p>",
+   "tooltip": "<p>Stars image that is combined with the starless target image. With text Auto or an empty text the stars image is searched automatically.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -15219,8 +15233,7 @@
       "Auto",
       "ABE",
       "DBE",
-      "GradientCorrection",
-      "GraXpert"
+      "GradientCorrection"
      ],
      "min": null,
      "max": null,
@@ -15245,8 +15258,7 @@
     "Auto",
     "ABE",
     "DBE",
-    "GradientCorrection",
-    "GraXpert"
+    "GradientCorrection"
    ],
    "min": null,
    "max": null
@@ -15398,7 +15410,7 @@
   {
    "key": "enhancements_ET_order",
    "name": "Enh ExponentialTransformation Order",
-   "type": "I",
+   "type": "R",
    "def": 1,
    "tip": "",
    "applies": "",
@@ -15702,7 +15714,7 @@
   {
    "key": "enhancements_LHE_kernelradius",
    "name": "Enh LHE kernel radius",
-   "type": "I",
+   "type": "R",
    "def": 110,
    "tip": "",
    "applies": "",
@@ -15814,6 +15826,186 @@
    ],
    "min": null,
    "max": null
+  },
+  {
+   "key": "enhancements_LCT",
+   "name": "Enh LCT",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "LocalContrastTransformation",
+     "tooltip": "<p>Run LocalContrastTransformation on image. It enhances or softens local contrast, and does not create halos around stars and other sharp edges. A mask is not used.</p><p>LocalContrastTransformation is included in PixInsight starting from version 1.9.6 build 1727.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Enhancements",
+     "section": "Generic enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Generic enhancements"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "LocalContrastTransformation",
+   "tooltip": "<p>Run LocalContrastTransformation on image. It enhances or softens local contrast, and does not create halos around stars and other sharp edges. A mask is not used.</p><p>LocalContrastTransformation is included in PixInsight starting from version 1.9.6 build 1727.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "enhancements_LCT_amount",
+   "name": "Enh LCT amount",
+   "type": "R",
+   "def": 0.9,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Amount",
+     "tooltip": "<p>Positive values enhance local contrast and negative values soften it.</p>",
+     "values": null,
+     "min": -1,
+     "max": 1,
+     "tab": "Enhancements",
+     "section": "Generic enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Generic enhancements"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Amount",
+   "tooltip": "<p>Positive values enhance local contrast and negative values soften it.</p>",
+   "values": null,
+   "min": -1,
+   "max": 1
+  },
+  {
+   "key": "enhancements_LCT_edge_threshold",
+   "name": "Enh LCT edge threshold",
+   "type": "R",
+   "def": 0.15,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Edge threshold",
+     "tooltip": "<p>Brightness differences larger than this value are edges and they are not changed.</p><p>If stars or bright objects get fringes, use a smaller value. If the details you want are not enhanced enough, use a larger value.</p>",
+     "values": null,
+     "min": 0.01,
+     "max": 0.5,
+     "tab": "Enhancements",
+     "section": "Generic enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Generic enhancements"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Edge threshold",
+   "tooltip": "<p>Brightness differences larger than this value are edges and they are not changed.</p><p>If stars or bright objects get fringes, use a smaller value. If the details you want are not enhanced enough, use a larger value.</p>",
+   "values": null,
+   "min": 0.01,
+   "max": 0.5
+  },
+  {
+   "key": "enhancements_LCT_max_scale",
+   "name": "Enh LCT maximum scale",
+   "type": "R",
+   "def": 64,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Maximum scale",
+     "tooltip": "<p>Size in pixels of the largest structures that are changed.</p>",
+     "values": null,
+     "min": 2,
+     "max": 512,
+     "tab": "Enhancements",
+     "section": "Generic enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Generic enhancements"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Maximum scale",
+   "tooltip": "<p>Size in pixels of the largest structures that are changed.</p>",
+   "values": null,
+   "min": 2,
+   "max": 512
+  },
+  {
+   "key": "enhancements_LCT_noise_threshold",
+   "name": "Enh LCT noise threshold",
+   "type": "R",
+   "def": 0,
+   "tip": "",
+   "applies": "",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Noise threshold",
+     "tooltip": "<p>Prevents enhancing noise. Zero means that it is not used.</p><p>If noise is enhanced, start with value 3.</p>",
+     "values": null,
+     "min": 0,
+     "max": 10,
+     "tab": "Enhancements",
+     "section": "Generic enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Generic enhancements"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Noise threshold",
+   "tooltip": "<p>Prevents enhancing noise. Zero means that it is not used.</p><p>If noise is enhanced, start with value 3.</p>",
+   "values": null,
+   "min": 0,
+   "max": 10
   },
   {
    "key": "enhancements_contrast",
@@ -17036,7 +17228,7 @@
     {
      "kind": "checkbox",
      "label": "Noise reduction",
-     "tooltip": "<p>Noise reduction on image.</p><p>AI based noise reduction using NoiseXTerminator, GraXpert denoise, DeepSNR or MLDenoise do not use a mask.</p> <p>Default noise reduction using MultiscaleLinerTransform is done using a luminance mask to target noise reduction on darker areas of the image.</p>",
+     "tooltip": "<p>Noise reduction on image.</p><p>AI based noise reduction using NoiseXTerminator, DeepSNR or MLDenoise do not use a mask.</p> <p>Default noise reduction using MultiscaleLinerTransform is done using a luminance mask to target noise reduction on darker areas of the image.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -17056,7 +17248,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Noise reduction",
-   "tooltip": "<p>Noise reduction on image.</p><p>AI based noise reduction using NoiseXTerminator, GraXpert denoise, DeepSNR or MLDenoise do not use a mask.</p> <p>Default noise reduction using MultiscaleLinerTransform is done using a luminance mask to target noise reduction on darker areas of the image.</p>",
+   "tooltip": "<p>Noise reduction on image.</p><p>AI based noise reduction using NoiseXTerminator, DeepSNR or MLDenoise do not use a mask.</p> <p>Default noise reduction using MultiscaleLinerTransform is done using a luminance mask to target noise reduction on darker areas of the image.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -17180,7 +17372,7 @@
     {
      "kind": "checkbox",
      "label": "Sharpening",
-     "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator or GraXpert is used for sharpening then iterations parameter is ignored.</p>",
+     "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator is used for sharpening then iterations parameter is ignored.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -17200,7 +17392,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Sharpening",
-   "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator or GraXpert is used for sharpening then iterations parameter is ignored.</p>",
+   "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator is used for sharpening then iterations parameter is ignored.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -17216,7 +17408,7 @@
     {
      "kind": "integer",
      "label": "",
-     "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator or GraXpert is used for sharpening then iterations parameter is ignored.</p>",
+     "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator is used for sharpening then iterations parameter is ignored.</p>",
      "values": null,
      "min": 1,
      "max": 10,
@@ -17236,7 +17428,7 @@
    "in_gui": true,
    "kind": "integer",
    "label": "",
-   "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator or GraXpert is used for sharpening then iterations parameter is ignored.</p>",
+   "tooltip": "<p>Sharpening on image using a luminance mask.</p><p>Number of iterations specifies how many times the sharpening is run.</p><p>If BlurXTerminator is used for sharpening then iterations parameter is ignored.</p>",
    "values": null,
    "min": 1,
    "max": 10
@@ -17280,7 +17472,7 @@
   {
    "key": "enhancements_unsharpmask_stddev",
    "name": "Enh unsharpmask stddev",
-   "type": "I",
+   "type": "R",
    "def": 2,
    "tip": "",
    "applies": "",
@@ -17316,7 +17508,7 @@
   {
    "key": "enhancements_unsharpmask_amount",
    "name": "Enh unsharpmask amount",
-   "type": "I",
+   "type": "R",
    "def": 0.8,
    "tip": "",
    "applies": "",
@@ -17616,7 +17808,7 @@
   {
    "key": "enhancements_clarity_stddev",
    "name": "Enh clarity stddev",
-   "type": "I",
+   "type": "R",
    "def": 100,
    "tip": "",
    "applies": "",
@@ -17652,7 +17844,7 @@
   {
    "key": "enhancements_clarity_amount",
    "name": "Enh clarity amount",
-   "type": "I",
+   "type": "R",
    "def": 0.3,
    "tip": "",
    "applies": "",
@@ -18090,78 +18282,6 @@
    "max": null
   },
   {
-   "key": "enhancements_annotate_image",
-   "name": "Enh annotate image",
-   "type": "B",
-   "def": false,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "checkbox",
-     "label": "Annotate",
-     "tooltip": "<p>Use AnnotateImage script to annotate image.</p><p>Note that image must have a correct astrometric solution embedded for annotate to work. When using SPCC color calibration astrometric solution is automatically added.</p><p>When used with the Run or AutoContinue button a new image with _Annotated postfix is created.</p>",
-     "values": null,
-     "min": null,
-     "max": null,
-     "tab": "Enhancements",
-     "section": "Misc options",
-     "expert": false,
-     "located": true
-    }
-   ],
-   "expert": false,
-   "tabs": [
-    "Enhancements"
-   ],
-   "sections": [
-    "Misc options"
-   ],
-   "in_gui": true,
-   "kind": "checkbox",
-   "label": "Annotate",
-   "tooltip": "<p>Use AnnotateImage script to annotate image.</p><p>Note that image must have a correct astrometric solution embedded for annotate to work. When using SPCC color calibration astrometric solution is automatically added.</p><p>When used with the Run or AutoContinue button a new image with _Annotated postfix is created.</p>",
-   "values": null,
-   "min": null,
-   "max": null
-  },
-  {
-   "key": "enhancements_annotate_image_scale",
-   "name": "Enh annotate image scale",
-   "type": "B",
-   "def": 4,
-   "tip": "",
-   "applies": "",
-   "controls": [
-    {
-     "kind": "integer",
-     "label": "",
-     "tooltip": "<p>Graphics scale for AnnotateImage script.</p>",
-     "values": null,
-     "min": 1,
-     "max": 8,
-     "tab": "Enhancements",
-     "section": "Misc options",
-     "expert": false,
-     "located": true
-    }
-   ],
-   "expert": false,
-   "tabs": [
-    "Enhancements"
-   ],
-   "sections": [
-    "Misc options"
-   ],
-   "in_gui": true,
-   "kind": "integer",
-   "label": "",
-   "tooltip": "<p>Graphics scale for AnnotateImage script.</p>",
-   "values": null,
-   "min": 1,
-   "max": 8
-  },
-  {
    "key": "enhancements_ha_mapping",
    "name": "Enh ha mapping",
    "type": "B",
@@ -18494,7 +18614,7 @@
     {
      "kind": "checkbox",
      "label": "Use on lights",
-     "tooltip": "<p>Use bias files on light frames.</p><p>If there are master dark files, bias files are ignored on light frames unless explicitly enabled.</p>",
+     "tooltip": "<p>Use bias files on light frames.</p><p>If there are master dark files, bias files are ignored on light frames unless explicitly enabled. Bias files are always used if Optimize is checked in dark files.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -18514,7 +18634,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Use on lights",
-   "tooltip": "<p>Use bias files on light frames.</p><p>If there are master dark files, bias files are ignored on light frames unless explicitly enabled.</p>",
+   "tooltip": "<p>Use bias files on light frames.</p><p>If there are master dark files, bias files are ignored on light frames unless explicitly enabled. Bias files are always used if Optimize is checked in dark files.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -18602,7 +18722,7 @@
     {
      "kind": "checkbox",
      "label": "Pre-calibrate",
-     "tooltip": "<p>If checked darks are pre-calibrated with bias and not during ImageCalibration.</p>",
+     "tooltip": "<p>If checked darks are pre-calibrated with bias and not during ImageCalibration.</p><p>Bias files are subtracted from darks only if also Use on darks is checked in bias files.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -18622,7 +18742,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Pre-calibrate",
-   "tooltip": "<p>If checked darks are pre-calibrated with bias and not during ImageCalibration.</p>",
+   "tooltip": "<p>If checked darks are pre-calibrated with bias and not during ImageCalibration.</p><p>Bias files are subtracted from darks only if also Use on darks is checked in bias files.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -19045,7 +19165,7 @@
   {
    "key": "output_pedestal",
    "name": "Output pedestal",
-   "type": "B",
+   "type": "I",
    "def": 0,
    "tip": "",
    "applies": "",

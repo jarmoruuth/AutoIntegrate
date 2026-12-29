@@ -192,7 +192,15 @@ class AutoIntegratePreviewControl extends Frame
             }
             if (this.saveNonclippedBitmap) {
                   console.writeln("showNonclippedImage");
-                  this.UpdateImageBitmap(this.saveNonclippedBitmap, this.image_name_Label.text);
+                  // Clear the saved bitmap reference first, otherwise the bitmap would be
+                  // cleared as an old saved bitmap when it is set as the current bitmap.
+                  let nonclippedBitmap = this.saveNonclippedBitmap;
+                  this.saveNonclippedBitmap = null;
+                  this.UpdateImageBitmap(nonclippedBitmap, this.image_name_Label.text, this.fitWithoutZoomIn);
+                  return;
+            }
+            if (!this.bitmap) {
+                  console.noteln("No image to show");
                   return;
             }
 
@@ -247,7 +255,7 @@ class AutoIntegratePreviewControl extends Frame
             var saveNonclippedBitmap = this.bitmap;
             this.bitmap = null;
 
-            this.UpdateImageBitmap(imgWin.mainView.image.render(), this.image_name_Label.text);
+            this.UpdateImageBitmap(imgWin.mainView.image.render(), this.image_name_Label.text, this.fitWithoutZoomIn);
 
             imgWin.forceClose();
 
@@ -444,6 +452,10 @@ class AutoIntegratePreviewControl extends Frame
             this.maxPreview_Button.toolTip = "Open a new dialog to view the image in (almost) full screen size.";
             this.maxPreview_Button.onClick = () =>
             {
+                  if (!this.bitmap) {
+                        console.noteln("No image to show");
+                        return;
+                  }
                   let image = this.util.createImageFromBitmap(this.bitmap);
                   let maxPreviewDialog = new AutoIntegrateMaxPreviewDialog(this.engine, this.util, this.global, image, this.image_name_Label.text);
                   maxPreviewDialog.execute();
@@ -584,7 +596,7 @@ class AutoIntegratePreviewControl extends Frame
        {
             var preview = this.parent.parent;
             if (preview.par.debug.val) console.writeln(preview.name + ":onResize");
-            if(preview.image && preview.scaledBitmap != null)
+            if(preview.bitmap && preview.scaledBitmap != null)
              {
                    this.parent.maxHorizontalScrollPosition = Math.max(0, preview.scaledBitmap.width - wNew);
                    this.parent.maxVerticalScrollPosition = Math.max(0, preview.scaledBitmap.height - hNew);
@@ -605,6 +617,11 @@ class AutoIntegratePreviewControl extends Frame
             var preview = this.parent.parent;
             if (preview.par.debug.val) console.writeln(preview.name + ":onPaint");
              var graphics = new Graphics(this); // VectorGraphics
+             // Paint events that arrive while a process like SPCC is running may get an incomplete
+             // Graphics object without drawing methods, skip those.
+             if (typeof graphics.fillRect != 'function') {
+                   return;
+             }
              if (preview.global.ppar.preview.black_background) {
                   var background_color = 0xff000000; // black
                   var border_color = 0xff000000;     // black

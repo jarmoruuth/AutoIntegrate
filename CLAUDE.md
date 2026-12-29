@@ -65,7 +65,8 @@ var gui = new AutoIntegrateGUI(global, util, engine, flowchart);
 | `AutoIntegrateUtil.js` | Utility functions, PixInsight process wrappers, logging |
 | `AutoIntegrateGUITools.js` | GUI helper components and UI builders |
 | `AutoIntegrateEnhancementsGUI.js` | Post-processing enhancements UI |
-| `AutoIntegrateFlowchart.js` | Processing workflow visualization |
+| `AutoIntegrateFlowchart.js` | Processing workflow visualization, records details of each processing step |
+| `AutoIntegrateFlowchartReport.js` | Saves the flowchart and processing details as an interactive HTML file with story and flowchart views |
 | `AutoIntegrateLDD.js` | Linear Defect Detection |
 | `AutoIntegrateBanding.js` | Banding pattern correction |
 | `AutoIntegratePreview.js` | Image preview functionality |
@@ -85,7 +86,7 @@ These are standalone PixInsight scripts that reuse AutoIntegrate modules via `#i
 
 1. File selection (lights, calibration frames)
 2. Calibration (bias, dark, flat processing)
-3. Quality assessment (SubframeSelector)
+3. Quality assessment (ImageAnalysis)
 4. Star alignment (StarAlign)
 5. Image integration (ImageIntegration with rejection)
 6. Post-processing (crop, gradient correction, histogram, noise reduction)
@@ -117,6 +118,7 @@ HTML documentation is in `../website/ruuth.xyz/ai/`, split into pages:
 | `AutoIntegrateEnhancements.html` | Enhancements and standalone scripts |
 | `AutoIntegrateSetup.html` | Setup, settings, process icons |
 | `AutoIntegrateHelp.html` | Troubleshooting and tips |
+| `AutoIntegrateReleaseNotes.html` | Release notes for each version, see Release notes below |
 | `AutoIntegrateAbout.html` | About and supported tools |
 | `AutoIntegrate_JSON_Format.html` | Setup JSON file format |
 
@@ -126,10 +128,36 @@ Options reference pages `AutoIntegrateOptions.html`, `AutoIntegrateOptionsSimple
 `python GenerateOptionsPage.py --check` checks options and sources; new options in `this.par` need a
 grouping rule in `GenerateOptionsPage.py`.
 
+Links to videos open in a new tab, so that the documentation page stays open: add
+`target="_blank" rel="noopener"` to them. Other links open in the same tab.
+
+## Release notes
+
+`AutoIntegrateReleaseNotes.html` in the documentation is the master copy of the release notes. The user copies
+parts of it to the forum. Update it in the same work as the change, not from git commits before the release.
+
+- Each version lists changes since the previous released version, newest version first.
+- Add a line only if a user can notice the change: something new to use, a changed default, a different result,
+  a new requirement, or a fixed problem that was in a released version.
+- Leave out cleanup, tests, documentation and fixes to problems that were never released.
+- Write what the user sees, not what was changed in the code. Combine small fixes into one line.
+- Sections are *Highlights* (at most 5 lines, can be pasted to the forum as is), *New and changed* and *Fixes*.
+  Fixes that can change the result are listed separately if there are many fixes.
+- A version in test has the label "In test, currently testN". From test2 on, a short *New in testN* list for
+  testers is at the top of the version. The user decides the test number.
+- Before a release: review with the user, combine and drop lines, choose highlights, compare once with the commits
+  to see that nothing important is missing, and remove the test label and *New in testN* lists.
+
+`autointegrate_version_info` in `AutoIntegrateGlobal.js` is shown at startup and must be quick to read. It is a very
+brief version of the highlights: at most two lines for each item, about 60-70 characters in a line. This is
+a guide, not a hard limit. Details belong to the release notes.
+
 ## Dependencies
 
 - PixInsight application with PJSR support
-- ImageSolver script (must be in `../AdP` directory relative to AutoIntegrate)
+- PixInsight 1.9.6 build 1723 or newer: the ImageSolver engine is included from the PJSR library
+  `<pjsr/astrometry/ImageSolverEngine.js>`. Only `<pjsr/...>` includes stay outside the code
+  signature, so do not include other PixInsight scripts (ImageSolverDialog, AnnotateImage)
 
 ## Key Configuration Objects
 

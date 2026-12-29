@@ -28,19 +28,13 @@ super();
 
 /* Following variables are AUTOMATICALLY PROCESSED so do not change format.
  */
-this.autointegrate_version = "AutoIntegrate v1.88.2";       // Version, also updated into updates.xri
-this.autointegrate_info = "Auto processing decisions";      // For updates.xri
+this.autointegrate_version = "AutoIntegrate v1.91.0 test1"; // Version, also updated into updates.xri
+this.autointegrate_info = "Processing report as HTML page";  // For updates.xri
 
 this.autointegrate_version_info = [
         "Changes since the previous version:",
-        "- Auto stretching selects the stretching",
-        "  method by analyzing the image",
-        "- Auto tool selection in Settings / Tools",
-        "- Auto options for SPCC, Drizzle and Local Normalization",
-        "- Some enhancements use live preview",
-        "- By default only integrated images and the final images",
-        "  are left on the desktop at the end of processing",
-        "- Bug fixes and improvements"
+        "- Processing can be viewed and shared as an HTML page",
+        "- Full flowchart is shown from the start of processing"
   ];
 
 /* Interface version changes:
@@ -147,7 +141,7 @@ this.image_stretching_choice_values = [ 'Auto' ].concat(this.image_stretching_va
 this.image_stretching_choice_values = this.image_stretching_values;
 #endif
 
-this.enhancements_gradient_correction_values = [ 'Auto', 'ABE', 'DBE', 'GradientCorrection', 'GraXpert' ];
+this.enhancements_gradient_correction_values = [ 'Auto', 'ABE', 'DBE', 'GradientCorrection' ];
 
 #ifdef AUTOINTEGRATE_STANDALONE
 // Replace GradientCorrection with MultiscaleGradientCorrection for standalone version
@@ -240,7 +234,7 @@ this.par = {
       fix_column_defects: { val: false, def: false, name : "Fix column defects", type : 'B', ignore_used: true }, // Does not work in V8
       fix_row_defects: { val: false, def: false, name : "Fix row defects", type : 'B', ignore_used: true },       // Does not work in V8
       skip_cosmeticcorrection: { val: false, def: false, name : "No Cosmetic correction", type : 'B', oldname: "Cosmetic correction" },
-      skip_subframeselector: { val: false, def: false, name : "No SubframeSelector", type : 'B', oldname : "SubframeSelector" },
+      skip_imageanalysis: { val: false, def: false, name : "No ImageAnalysis", type : 'B', oldname : [ "No SubframeSelector", "SubframeSelector" ] },
       staralignment_sensitivity: { val: 0.5, def: 0.5, name : "StarAlignment sensitivity", type : 'R' },
       staralignment_maxstarsdistortion: { val: 0.6, def: 0.6, name : "StarAlignment distortion", type : 'R' },
       staralignment_structurelayers: { val: 5, def: 5, name : "StarAlignment layers", type : 'I' },
@@ -254,9 +248,6 @@ this.par = {
       GC_on_lights: { val: false, def: false, name : "GC on light images", type : 'B', oldname: "ABE on light images" },
       use_GC_on_L_RGB: { val: false, def: false, name : "Use GC on L, RGB", type : 'B', oldname: "Use ABE on L, RGB" },
       use_GC_on_L_RGB_stretched: { val: false, def: false, name : "Use GC on L, RGB stretched", type : 'B', oldname: "Use ABE on L, RGB stretched" },
-      use_graxpert: { val: false, def: false, name : "Use GraXpert", type : 'B' },
-      use_graxpert_denoise: { val: false, def: false, name : "Use GraXpert denoise", type : 'B' },
-      use_graxpert_deconvolution: { val: false, def: false, name : "Use GraXpert deconvolution", type : 'B' },
       use_abe: { val: false, def: false, name : "Use AutomaticBackgroundExtractor", type : 'B' },
       use_dbe: { val: false, def: false, name : "Use DynamicBackgroundExtractor", type : 'B' },
       use_multiscalegradientcorrection: { val: false, def: false, name : "Use MultiscaleGradientCorrection", type : 'B' },
@@ -330,10 +321,12 @@ this.par = {
       force_file_name_filter: { val: false, def: false, name : "Use file name for filters", type : 'B' },
       unique_file_names: { val: false, def: false, name : "Unique file names", type : 'B', applies : "interface" },
       use_starxterminator: { val: false, def: false, name : "Use StarXTerminator", type : 'B' },
-      run_get_flowchart_data: { val: false, def: false, name : "Run get flowchart data", type : 'B', skip_reset: true, applies : "interface" },
+      run_get_flowchart_data: { val: true, def: true, name : "Run get flowchart data", type : 'B', skip_reset: true, applies : "interface" },
       flowchart_background_image: { val: true, def: true, name : "Flowchart background image", type : 'B', skip_reset: true, applies : "interface" },
       flowchart_time: { val: true, def: true, name : "Flowchart time", type : 'B', skip_reset: true, applies : "interface" },
       flowchart_saveimage: { val: false, def: false, name : "Flowchart save image", type : 'B', skip_reset: true, applies : "interface" },
+      flowchart_savehtml: { val: true, def: true, name : "Flowchart save HTML", type : 'B', skip_reset: true, applies : "interface" },
+      flowchart_images: { val: true, def: true, name : "Flowchart small images", type : 'B', skip_reset: true, applies : "interface" },
 
       use_blurxterminator: { val: false, def: false, name : "Use BlurXTerminator", type : 'B' },
       bxt_sharpen_stars: { val: 0.25, def: 0.25, name : "BlurXTerminator sharpen stars", type : 'R' },
@@ -365,10 +358,17 @@ this.par = {
       mldenoise_amount: { val: 0.90, def: 0.90, name : "MLDenoise amount", type : 'R' },
       mldenoise_high_precision: { val: false, def: false, name : "MLDenoise high precision", type : 'B' },
       mldenoise_local_support: { val: false, def: false, name : "MLDenoise local support", type : 'B' },
-      
+      mldenoise_gpu_sessions: { val: 1, def: 1, name : "MLDenoise GPU sessions", type : 'I' },
+
+      mlstarextraction_model_path: { val: "", def: "", name : "MLStarExtraction model path", type : 'S', skip_reset: true },
+      mlstarextraction_noise: { val: 1.00, def: 1.00, name : "MLStarExtraction noise", type : 'R' },
+      mlstarextraction_high_precision: { val: false, def: false, name : "MLStarExtraction high precision", type : 'B' },
+      mlstarextraction_gpu_sessions: { val: 1, def: 1, name : "MLStarExtraction GPU sessions", type : 'I' },
+
       use_noisexterminator: { val: false, def: false, name : "Use NoiseXTerminator", type : 'B' },
       use_mldenoise: { val: false, def: false, name : "Use MLDenoise", type : 'B' },
       use_starnet2: { val: false, def: false, name : "Use StarNet2", type : 'B' },
+      use_mlstarextraction: { val: false, def: false, name : "Use MLStarExtraction", type : 'B' },
       use_deepsnr: { val: false, def: false, name : "Use DeepSNR", type : 'B' },
       use_mlt_noise_reduction: { val: false, def: false, name : "Use MultiscaleLinearTransform noise reduction", type : 'B' },
       use_mlt_sharpening: { val: false, def: false, name : "Use MultiscaleLinearTransform sharpening", type : 'B' },
@@ -430,7 +430,7 @@ this.par = {
       RGBHa_remove_stars: { val: false, def: false, name : "Ha RGB mapping remove stars", type : 'B', applies : "narrowband" },
       RGBHa_Combine_BoostFactor: { val: 1.0, def: 1.0, name : "Ha RGB mapping combine boost factor", type : 'R', applies : "narrowband" },
       RGBHa_Add_BoostFactor: { val: 0.5, def: 0.5, name : "Ha RGB mapping SPCC boost factor", type : 'R', applies : "narrowband" },
-      RGBHa_test_value: { val: 'Mapping', def: 'Mapping', name : "Narrowband RGB mapping O bandwidth", type : 'R', applies : "interface narrowband" },
+      RGBHa_test_value: { val: 'Mapping', def: 'Mapping', name : "Ha RGB mapping test value", type : 'S', applies : "interface narrowband" },
       
       // Narrowband to RGB mapping
       use_RGBNB_Mapping: { val: false, def: false, name : "Narrowband RGB mapping", type : 'B', applies : "narrowband" },
@@ -480,7 +480,6 @@ this.par = {
       outliers_ecc: { val: false, def: false, name : "Outliers eccentricity", type : 'B' },
       outliers_snr: { val: false, def: false, name : "Outliers SNR", type : 'B' },
       outliers_psfsignal: { val: false, def: false, name : "Outliers PSF Signal", type : 'B' },
-      outliers_psfpower: { val: false, def: false, name : "Outliers PSF Power", type : 'B' },
       outliers_stars: { val: false, def: false, name : "Outliers Stars", type : 'B' },
       outliers_method: { val: 'Two sigma', def: 'Two sigma', name : "Outlier method", type : 'S' },
       outliers_minmax: { val: false, def: false, name : "Outlier min max", type : 'B' },
@@ -499,6 +498,11 @@ this.par = {
       mgc_scale: { val: '1024', def: '1024', name : "MGC scale", type : 'S' },
       mgc_scale_factor: { val: 1.0, def: 1.0, name : "MGC scale factor", type : 'R' },
       mgc_structure_separation: { val: 3, def: 3, name : "MGC structure separation", type : 'I' },
+      mgc_auto_scale_factors: { val: true, def: true, name : "MGC auto scale factors", type : 'B' },
+      mgc_edge_correction: { val: false, def: false, name : "MGC edge correction", type : 'B' },
+      mgc_edge_aggressiveness: { val: 2, def: 2, name : "MGC edge aggressiveness", type : 'I' },
+      mgc_allow_mars_mosaics: { val: false, def: false, name : "MGC allow MARS mosaics", type : 'B' },
+      mgc_dual_narrowband: { val: 'Auto', def: 'Auto', name : "MGC dual narrowband", type : 'S', applies : "color" },
       
       ABE_degree: { val: 4, def: 4, name : "ABE degree", type : 'I' },
       ABE_correction: { val: 'Subtraction', def: 'Subtraction', name : "ABE correction", type : 'S' },
@@ -512,18 +516,6 @@ this.par = {
       dbe_weight_mode : { val: 'Balanced', def: 'Balanced', name : "DBE weight mode", type : 'S' },
       dbe_edge_weight : { val: 'Neutral', def: 'Neutral', name : "DBE edge weight", type : 'S' },
 
-      graxpert_path: { val: "", def: "", name : "GraXpert path", type : 'S', skip_reset: true },
-      graxpert_correction: { val: "Subtraction", def: "Subtraction", name : "GraXpert correction", type : 'S' },
-      graxpert_smoothing: { val: 0.5, def: 0.5, name : "GraXpert smoothing", type : 'R' },
-      graxpert_denoise_strength: { val: 0.5, def: 0.5, name : "GraXpert denoise strength", type : 'R' },
-      graxpert_denoise_batch_size: { val: '4', def: '4', name : "GraXpert denoise batch size", type : 'S' },
-      graxpert_deconvolution_stellar_strength: { val: 0.5, def: 0.5, name : "GraXpert deconvolution stellar strength", type : 'R' },
-      graxpert_deconvolution_stellar_psf: { val: 2.0, def: 2.0, name : "GraXpert deconvolution stellar PSF", type : 'R' },
-      graxpert_deconvolution_nonstellar_strength: { val: 0.5, def: 0.5, name : "GraXpert deconvolution nonstellar strength", type : 'R' },
-      graxpert_deconvolution_nonstellar_psf: { val: 2.0, def: 2.0, name : "GraXpert deconvolution nonstellar PSF", type : 'R' },
-      graxpert_median_psf: { val: true, def: true, name : "GraXpert median PSF", type : 'B' },
-
-      starxterminator_ai_model: { val: "", def: "", name : "StarXTerminator AI model", type : 'S', skip_reset: true },
       starxterminator_large_overlap: { val: false, def: false, name : "StarXTerminator large overlap", type : 'B' },
       crop_tolerance: { val: 2, def: 2, name : "Crop tolerance", type : 'I' },
       crop_use_rejection_low: { val: true, def: true, name : "Crop use rejection low", type : 'B' },
@@ -536,6 +528,8 @@ this.par = {
       STF_linking: { val: 'Auto', def: 'Auto', name : "RGB channel linking", type : 'S', applies : "color" },
       imageintegration_normalization: { val: 'Additive', def: 'Additive', name : "ImageIntegration Normalization", type : 'S' },
       integration_combination: { val: 'Average', def: 'Average', name : "ImageIntegration Combination", type : 'S' },
+      imageintegration_weight_overshoot: { val: true, def: true, name : "ImageIntegration weight overshoot protection", type : 'B' },
+      imageintegration_weight_overshoot_reject: { val: false, def: false, name : "ImageIntegration reject abnormally weighted images", type : 'B' },
       use_clipping: { val: 'Auto2', def: 'Auto2', name : "ImageIntegration rejection", type : 'S' },
 
       target_type: { val: 'Default', def: 'Default', name : "Target type", type : 'S' },
@@ -554,11 +548,12 @@ this.par = {
       imageintegration_buffer_size: { val: 0, def: 0, name : "ImageIntegration buffer size", type : 'I' },
       imageintegration_stack_size: { val: 0, def: 0, name : "ImageIntegration stack size", type : 'I' },
       // ESD_lowrelaxation: { val: 1.50, def: 1.50, name : "ESD low relaxation", type : 'R' }, deprecated, use default for old version
+      localnormalization_integrated_reference: { val: false, def: false, name : "LocalNormalization integrated reference", type : 'B' },
       use_localnormalization_multiscale: { val: false, def: false, name : "Use LocalNormalization Multiscale", type : 'B' },
       fastintegration_iterations: { val: 2, def: 2, name : "FastIntegration iterations", type : 'I' },
       fastintegration_max_flux: { val: 0.5, def: 0.5, name : "FastIntegration max flux", type : 'R' },
       fastintegration_errortolerance: { val: 1.5, def: 1.5, name : "FastIntegration error tolerance", type : 'R' },
-      fastintegration_fast_subframeselector: { val: true, def: true, name : "FastIntegration fast SubframeSelector", type : 'B' },
+      fastintegration_fast_imageanalysis: { val: true, def: true, name : "FastIntegration fast ImageAnalysis", type : 'B', oldname : "FastIntegration fast SubframeSelector" },
       fastintegration_skip_cosmeticcorrection: { val: true, def: true, name : "FastIntegration skip CosmeticCorrection", type : 'B' },
       drizzle_function: { val: 'Square', def: 'Square', name : "Drizzle function", type : 'S' },
       drizzle_fast_mode: { val: true, def: true, name : "Drizzle fast mode", type : 'B' },
@@ -593,7 +588,7 @@ this.par = {
       veralux_D_value: { val: 2.0, def: 2.0, name : "VeraLux D value", type : 'R' },
       veralux_b_value: { val: 6.0, def: 6.0, name : "VeraLux b value", type : 'R' },
       veralux_convergence_power: { val: 3.5, def: 3.5, name : "VeraLux convergence power", type : 'R' },
-      veralux_color_strategy: { val: 0, def: 0, name : "VeraLux color strategy", type : 'I', applies : "color" },
+      veralux_color_strategy: { val: 0, def: 0, name : "VeraLux color strategy", type : 'R', applies : "color" },
       veralux_color_grip: { val: 1.0, def: 1.0, name : "VeraLux color grip", type : 'R', applies : "color" },
       veralux_shadow_convergence: { val: 1.0, def: 1.0, name : "VeraLux shadow convergence", type : 'R' },
 
@@ -606,8 +601,8 @@ this.par = {
       stretch_adjust_shadows: { val: "none", def: "none", name : "Stretch adjust shadows", type : 'S' }, 
       stretch_adjust_shadows_perc: { val: 0.00, def: 0.00, name : "Stretch adjust shadows perc", type : 'R' }, 
       histogram_stretch_type: { val: 'Median', def: 'Median', name : "Histogram stretch type", type : 'S' }, 
-      histogram_stretch_target: { val: 0.25, def: 0.25, name : "Histogram stretch target", type : 'I' }, 
-      other_stretch_target: { val: 0.25, def: 0.25, name : "Logarithmic stretch target", type : 'I' }, 
+      histogram_stretch_target: { val: 0.25, def: 0.25, name : "Histogram stretch target", type : 'R' }, 
+      other_stretch_target: { val: 0.25, def: 0.25, name : "Logarithmic stretch target", type : 'R' }, 
       smoothbackground: { val: 0, def: 0, name : "Smooth background", type : 'R' },
       target_name: { val: '', def: '', name : "Target name", type : 'S' }, 
       target_radec: { val: '', def: '', name : "Target RA/DEC", type : 'S' }, 
@@ -616,7 +611,6 @@ this.par = {
       target_binning: { val: 'Auto', def: 'Auto', name : "Target binning", type : 'S' }, 
       target_drizzle: { val: 'Auto', def: 'Auto', name : "Target drizzle", type : 'S' }, 
       target_forcesolve: { val: false, def: false, name : "Target force solve", type : 'B' }, 
-      target_interactivesolve: { val: false, def: false, name : "Target interactive solve", type : 'B' }, 
       spcc_detection_scales: { val: 5, def: 5, name : "SPCC detection scales", type : 'I', applies : "color" }, 
       spcc_noise_scales: { val: 1, def: 1, name : "SPCC noise scales", type : 'I', applies : "color" }, 
       spcc_min_struct_size: { val: 0, def: 0, name : "SPCC min struct size", type : 'I', applies : "color" }, 
@@ -684,7 +678,7 @@ this.par = {
       enhancements_darker_background: { val: false, def: false, name : "Enh Darker background", type : 'B', oldname: "Extra Darker background" },
       enhancements_darker_highlights: { val: false, def: false, name : "Enh Darker highlights", type : 'B', oldname: "Extra Darker highlights" },
       enhancements_ET: { val: false, def: false, name : "Enh ExponentialTransformation", type : 'B', oldname: "Extra ExponentialTransformation" },
-      enhancements_ET_order: { val: 1.0, def: 1.0, name : "Enh ExponentialTransformation Order", type : 'I', oldname: "Extra ExponentialTransformation Order" },
+      enhancements_ET_order: { val: 1.0, def: 1.0, name : "Enh ExponentialTransformation Order", type : 'R', oldname: "Extra ExponentialTransformation Order" },
       enhancements_ET_adjusttype: { val: 'Lights', def: 'Lights', name : "Enh ExponentialTransformation adjust type", type : 'S', oldname: "Extra ExponentialTransformation adjust type" },
       enhancements_HDRMLT: { val: false, def: false, name : "Enh HDRMLT", type : 'B', oldname: "Extra HDRMLT" },
       enhancements_HDRMLT_layers: { val: 6, def: 6, name : "Enh HDRMLT layers", type : 'I', oldname: "Extra HDRMLT layers" },
@@ -692,9 +686,14 @@ this.par = {
       enhancements_HDRMLT_iterations: { val: 1, def: 1, name : "Enh HDRMLT iterations", type : 'I', oldname: "Extra HDRMLT iterations" },
       enhancements_HDRMLT_color: { val: 'None', def: 'None', name : "Enh HDRMLT hue", type : 'S', oldname: "Extra HDRMLT hue", applies : "color" },
       enhancements_LHE: { val: false, def: false, name : "Enh LHE", type : 'B', oldname: "Extra LHE" },
-      enhancements_LHE_kernelradius: { val: 110, def: 110, name : "Enh LHE kernel radius", type : 'I', oldname: "Extra LHE kernel radius" },
+      enhancements_LHE_kernelradius: { val: 110, def: 110, name : "Enh LHE kernel radius", type : 'R', oldname: "Extra LHE kernel radius" },
       enhancements_LHE_contrastlimit: { val: 1.3, def: 1.3, name : "Enh LHE contrast limit", type : 'R', oldname: "Extra LHE contrast limit" },
       enhancements_LHE_adjusttype: { val: 'Lights', def: 'Lights', name : "Enh LHE adjust type", type : 'S', oldname: "Extra LHE adjust type" },
+      enhancements_LCT: { val: false, def: false, name : "Enh LCT", type : 'B' },
+      enhancements_LCT_amount: { val: 0.9, def: 0.9, name : "Enh LCT amount", type : 'R' },
+      enhancements_LCT_edge_threshold: { val: 0.15, def: 0.15, name : "Enh LCT edge threshold", type : 'R' },
+      enhancements_LCT_max_scale: { val: 64, def: 64, name : "Enh LCT maximum scale", type : 'R' },
+      enhancements_LCT_noise_threshold: { val: 0, def: 0, name : "Enh LCT noise threshold", type : 'R' },
       enhancements_contrast: { val: false, def: false, name : "Enh contrast", type : 'B', oldname: "Extra contrast" },
       enhancements_contrast_iterations: { val: 1, def: 1, name : "Enh contrast iterations", type : 'I', oldname: "Extra contrast iterations" },
       enhancements_auto_contrast: { val: false, def: false, name : "Enh auto contrast", type : 'B', oldname: "Extra auto contrast" },
@@ -736,8 +735,8 @@ this.par = {
       enhancements_sharpen: { val: false, def: false, name : "Enh sharpen", type : 'B', oldname: "Extra sharpen" },
       enhancements_sharpen_iterations: { val: 1, def: 1, name : "Enh sharpen iterations", type : 'I', oldname: "Extra sharpen iterations" },
       enhancements_unsharpmask: { val: false, def: false, name : "Enh unsharpmask", type : 'B', oldname: "Extra unsharpmask" },
-      enhancements_unsharpmask_stddev: { val: 2, def: 2, name : "Enh unsharpmask stddev", type : 'I', oldname: "Extra unsharpmask stddev" },
-      enhancements_unsharpmask_amount: { val: 0.8, def: 0.8, name : "Enh unsharpmask amount", type : 'I', oldname: "Extra unsharpmask amount" },
+      enhancements_unsharpmask_stddev: { val: 2, def: 2, name : "Enh unsharpmask stddev", type : 'R', oldname: "Extra unsharpmask stddev" },
+      enhancements_unsharpmask_amount: { val: 0.8, def: 0.8, name : "Enh unsharpmask amount", type : 'R', oldname: "Extra unsharpmask amount" },
       enhancements_highpass_sharpen: { val: false, def: false, name : "Enh highpass sharpen", type : 'B', oldname: "Extra highpass sharpen" },
       enhancements_highpass_sharpen_method: { val: 'Default', def: 'Default', name : "Enh highpass sharpen method", type : 'S', oldname: "Extra highpass sharpen method" },
       enhancements_highpass_sharpen_layers: { val: 5, def: 5, name : "Enh highpass sharpen layers", type : 'I', oldname: "Extra highpass sharpen layers" },
@@ -745,8 +744,8 @@ this.par = {
       enhancements_highpass_sharpen_combine_only: { val: false, def: false, name : "Enh highpass sharpen combine only", type : 'B', oldname: "Extra highpass sharpen combine only" },
       enhancements_highpass_sharpen_noise_reduction: { val: false, def: false, name : "Enh highpass sharpen noise reduction", type : 'B', oldname: "Extra highpass sharpen noise reduction" },
       enhancements_clarity: { val: false, def: false, name : "Enh clarity", type : 'B', oldname: "Extra clarity" },
-      enhancements_clarity_stddev: { val: 100, def: 100, name : "Enh clarity stddev", type : 'I', oldname: "Extra clarity stddev" },
-      enhancements_clarity_amount: { val: 0.3, def: 0.3, name : "Enh clarity amount", type : 'I', oldname: "Extra clarity amount" },
+      enhancements_clarity_stddev: { val: 100, def: 100, name : "Enh clarity stddev", type : 'R', oldname: "Extra clarity stddev" },
+      enhancements_clarity_amount: { val: 0.3, def: 0.3, name : "Enh clarity amount", type : 'R', oldname: "Extra clarity amount" },
       enhancements_clarity_mask: { val: false, def: false, name : "Enh clarity mask", type : 'B', oldname: "Extra clarity mask" },
       enhancements_saturation: { val: false, def: false, name : "Enh saturation", type : 'B', oldname: "Extra saturation", applies : "color" },
       enhancements_saturation_amount: { val: 1, def: 1, name : "Enh saturation amount", type : 'R', applies : "color" },
@@ -758,8 +757,6 @@ this.par = {
       enhancements_rotate_degrees: { val: '180', def: '180', name : "Enh rotate degrees", type : 'S', oldname: "Extra rotate degrees" },
       enhancements_color_calibration: { val: false, def: false, name : "Enh color calibration", type : 'B', oldname: "Extra color calibration", applies : "color" },
       enhancements_solve_image: { val: false, def: false, name : "Enh solve image", type : 'B', oldname: "Extra solve image" },
-      enhancements_annotate_image: { val: false, def: false, name : "Enh annotate image", type : 'B', oldname: "Extra annotate image" },
-      enhancements_annotate_image_scale: { val: 4, def: 4, name : "Enh annotate image scale", type : 'B', oldname: "Extra annotate image scale" },
       enhancements_ha_mapping: { val: false, def: false, name : "Enh ha mapping", type : 'B', oldname: "Extra ha mapping", applies : "narrowband" },
       enhancements_highlight_color: { val: false, def: false, name : "Enh highlight color", type : 'B', applies : "color" },
 
@@ -786,7 +783,7 @@ this.par = {
       flatdarks_add_manually: { val: false, def: false, name : "Add flat darks manually", type : 'B', applies : "interface" },
       skip_blink: { val: false, def: false, name : "No blink", type : 'B', used: true, applies : "interface" },  // Only if not using preview
       auto_output_pedestal: { val: true, def: true, name : "Auto output pedestal", type : 'B' },
-      output_pedestal: { val: 0, def: 0, name : "Output pedestal", type : 'B' },
+      output_pedestal: { val: 0, def: 0, name : "Output pedestal", type : 'I' },
       
 
       // Misc settings
@@ -880,6 +877,7 @@ this.is_gc_process = true;          // true if we have GradientCorrection proces
 this.is_mgc_process = true;         // true if we have MultiscaleGradientCorrection process available
 
 this.outputRootDir = "";
+this.saved_outputRootDir = null;   // output directory before it was set from an image file path, null if not set from an image
 this.openedLightsDirectories = []; // we keep track of directories where we have opened lights files
 this.lightFileNames = null;
 this.darkFileNames = null;
@@ -897,7 +895,7 @@ this.exclusion_areas = {
       image_height: 0   // image height for exclusion areas
 };
 
-this.subframeselector_call_count = 0;     // number of times SubframeSelector was called, for debugging
+this.imageanalysis_call_count = 0;     // number of times ImageAnalysis was called, for debugging
 this.substack_number = 0;
 
 this.processed_channel_images = [];
@@ -1083,6 +1081,7 @@ if (this.autointegrate_version.indexOf("test") > 0) {
 
 this.rootingArr = [];            // for rooting objects
 this.debug = false;              // true to enable debug output to console and additional debug checks
+this.debug_ml_ignore_model_path = false;   // true to test MLDenoise and MLStarExtraction without setting modelPath, set manually
 
 /* Functions
 this.getDirectoryInfo = getDirectoryInfo;

@@ -35,6 +35,7 @@ constructor(global) {
       this.endLogCallback = null;
 
       this.executed_processes = [];
+      this.step_recorder = null;    // AutoIntegrateFlowchart, records details of processing steps
 
       this.last_memory_used_mb = null;
 
@@ -1428,6 +1429,7 @@ fixAllWindowArrays(new_prefix)
 
 setOutputRootDir(path)
 {
+      this.global.saved_outputRootDir = null;
       if (this.global.outputRootDir != path) {
             console.noteln("setOutputRootDir, new outputRootDir " + path);
             this.global.outputRootDir = path;
@@ -1447,6 +1449,25 @@ setOutputRootDir(path)
       }
 }
 
+// Set output directory from an image file path. The earlier value is saved so that
+// restoreOutputRootDir can return it before the next processing.
+setOutputRootDirFromImage(filePath)
+{
+      var saved_dir = this.global.saved_outputRootDir;
+      var old_dir = this.global.outputRootDir;
+      this.setOutputRootDir(this.getOutputDir(filePath));
+      this.global.saved_outputRootDir = this.global.outputRootDir != old_dir ? old_dir : saved_dir;
+}
+
+// If output directory was set from an image file path then return the earlier value.
+// Otherwise new output would go to a subdirectory of the directory of that image.
+restoreOutputRootDir()
+{
+      if (this.global.saved_outputRootDir != null) {
+            this.setOutputRootDir(this.global.saved_outputRootDir);
+      }
+}
+
 getOutputDir(filePath)
 {
       var outputDir = this.global.outputRootDir;
@@ -1460,13 +1481,14 @@ getOutputDir(filePath)
                   console.writeln("outputDir empty filePath");
             }
             // Check if some directory in this.global.openedLightsDirectories is a prefix
-            // for the outputDir, then we use the directory from the list
+            // for the outputDir, then we use the directory from the list. A relative output
+            // directory given by the user is a subdirectory of that directory.
             if (this.global.openedLightsDirectories.length > 0) {
                   for (var i = 0; i < this.global.openedLightsDirectories.length; i++) {
                         var dir = this.ensurePathEndSlash(this.global.openedLightsDirectories[i]);
                         console.writeln("getOutputDir, openedLightsDirectories[ " + i + "] " + dir);
                         if (outputDir.startsWith(dir)) {
-                              outputDir = dir;
+                              outputDir = this.normalizePath(this.ensurePathEndSlash(dir + this.global.outputRootDir));
                               console.noteln("getOutputDir, using openedLightsDirectory " + outputDir);
                               break;
                         }
@@ -1597,11 +1619,25 @@ readOneParameterFromPersistentModuleSettings(name, type)
       }
 }
 
+// Old names of a parameter as an array. Parameter oldname can be
+// a single name or an array of names, newest first.
+paramOldNames(param)
+{
+      if (param.oldname == undefined) {
+            return [];
+      } else if (Array.isArray(param.oldname)) {
+            return param.oldname;
+      } else {
+            return [ param.oldname ];
+      }
+}
+
 readParameterFromSettings(param)
 {
       var val = this.readOneParameterFromPersistentModuleSettings(param.name, param.type);
-      if (val == null && param.oldname != undefined) {
-            val = this.readOneParameterFromPersistentModuleSettings(param.oldname, param.type);
+      var oldnames = this.paramOldNames(param);
+      for (var i = 0; val == null && i < oldnames.length; i++) {
+            val = this.readOneParameterFromPersistentModuleSettings(oldnames[i], param.type);
       }
       if (val != null) {
             this.global.setParameterValue(param, val);
@@ -1670,9 +1706,10 @@ writeParameterToSettings(param)
                         this.throwFatalError("Unknown type '" + param.type + '" for parameter ' + name);
                         break;
             }
-            if (param.oldname != undefined) {
-                  // remove old name
-                  Settings.remove("AutoIntegrate" + '/' + this.mapBadChars(param.oldname));
+            // remove old names
+            var oldnames = this.paramOldNames(param);
+            for (var i = 0; i < oldnames.length; i++) {
+                  Settings.remove("AutoIntegrate" + '/' + this.mapBadChars(oldnames[i]));
             }
       } else {
             // default value, remove possible setting
@@ -2164,9 +2201,17 @@ createWindowFromBitmap(bitmap, id)
 
 getWindowBitmap(imgWin)
 {
-      var bmp = new Bitmap(imgWin.mainView.image.width, imgWin.mainView.image.height);
-      bmp.assign(imgWin.mainView.image.render());
-      return bmp;
+      // render returns a new bitmap, caller must clear it
+      return imgWin.mainView.image.render();
+}
+
+// Get window image as a bitmap scaled to the given size, caller must clear the bitmap
+getScaledWindowBitmap(imgWin, width, height)
+{
+      var bmp = this.getWindowBitmap(imgWin);
+      var scaled_bmp = bmp.scaledTo(width, height);
+      bmp.clear();
+      return scaled_bmp;
 }
 
 createWindowFromImage(image, name, allow_duplicate_name)
@@ -2252,6 +2297,9 @@ addProcessingStep(txt)
       this.printMemoryStatus(txt, true);
       this.testProgress(txt);
       this.global.processing_steps = this.global.processing_steps + "\n" + txt;
+      if (this.step_recorder != null) {
+            this.step_recorder.recordLog(txt);
+      }
 }
 
 updateStatusInfoLabel(txt, write_to_console = false)
@@ -2282,6 +2330,9 @@ addCriticalStatus(txt)
       }
       txt = txt.trim();
       console.criticalln("Error: " + txt);
+      if (this.step_recorder != null) {
+            this.step_recorder.recordWarning("Error: " + txt);
+      }
       if (this.global.processing_errors == "") {
             this.global.processing_errors = "Error: " + txt;
       } else {
@@ -2305,6 +2356,9 @@ addWarningStatus(txt)
       }
       txt = txt.trim();
       console.warningln("Warning: " + txt);
+      if (this.step_recorder != null) {
+            this.step_recorder.recordWarning("Warning: " + txt);
+      }
       if (this.global.processing_warnings == "") {
             this.global.processing_warnings = "Warning: " + txt;
       } else {
@@ -2355,46 +2409,54 @@ remove_autocontinue_prefix(id)
       }
 }
 
+getNonStarlessOptions()
+{
+      return [
+            this.par.enhancements_backgroundneutralization,
+            this.par.enhancements_GC,
+            this.par.enhancements_banding_reduction,
+            this.par.enhancements_darker_background,
+            this.par.enhancements_darker_highlights,
+            this.par.enhancements_ET,
+            this.par.enhancements_HDRMLT,
+            this.par.enhancements_LHE,
+            this.par.enhancements_LCT,
+            this.par.enhancements_contrast,
+            this.par.enhancements_stretch,
+            this.par.enhancements_autostf,
+            this.par.enhancements_shadowclipping,
+            this.par.enhancements_smoothbackground,
+            this.par.enhancements_noise_reduction,
+            this.par.enhancements_ACDNR,
+            this.par.enhancements_color_noise,
+            this.par.enhancements_star_noise_reduction,
+            this.par.enhancements_sharpen,
+            this.par.enhancements_unsharpmask,
+            this.par.enhancements_highpass_sharpen,
+            this.par.enhancements_saturation,
+            this.par.enhancements_clarity,
+            this.par.enhancements_smaller_stars,
+            this.par.enhancements_normalize_channels,
+            this.par.enhancements_adjust_channels,
+            this.par.enhancements_shadow_enhance,
+            this.par.enhancements_highlight_enhance,
+            this.par.enhancements_gamma,
+            this.par.enhancements_auto_contrast,
+            this.par.enhancements_color_calibration,
+            this.par.enhancements_ha_mapping,
+            this.par.enhancements_solve_image,
+            this.par.enhancements_signature,
+            this.par.enhancements_rotate,
+            this.par.enhancements_fix_star_cores,
+            this.par.enhancements_selective_color,
+            this.par.enhancements_curves,
+            this.par.enhancements_highlight_color
+      ];
+}
+
 is_non_starless_option()
 {
-      return this.par.enhancements_backgroundneutralization.val ||
-             this.par.enhancements_GC.val || 
-             this.par.enhancements_banding_reduction.val ||
-             this.par.enhancements_darker_background.val || 
-             this.par.enhancements_darker_highlights.val ||
-             this.par.enhancements_ET.val || 
-             this.par.enhancements_HDRMLT.val || 
-             this.par.enhancements_LHE.val || 
-             this.par.enhancements_contrast.val ||
-             this.par.enhancements_stretch.val ||
-             this.par.enhancements_autostf.val ||
-             this.par.enhancements_shadowclipping.val ||
-             this.par.enhancements_smoothbackground.val ||
-             this.par.enhancements_noise_reduction.val ||
-             this.par.enhancements_ACDNR.val ||
-             this.par.enhancements_color_noise.val ||
-             this.par.enhancements_sharpen.val ||
-             this.par.enhancements_unsharpmask.val ||
-             this.par.enhancements_highpass_sharpen.val ||
-             this.par.enhancements_saturation.val ||
-             this.par.enhancements_clarity.val ||
-             this.par.enhancements_smaller_stars.val ||
-             this.par.enhancements_normalize_channels.val ||
-             this.par.enhancements_adjust_channels.val ||
-             this.par.enhancements_shadow_enhance.val ||
-             this.par.enhancements_highlight_enhance.val ||
-             this.par.enhancements_gamma.val ||
-             this.par.enhancements_auto_contrast.val ||
-             this.par.enhancements_color_calibration.val ||
-             this.par.enhancements_ha_mapping.val ||
-             this.par.enhancements_solve_image.val ||
-             this.par.enhancements_annotate_image.val ||
-             this.par.enhancements_signature.val ||
-             this.par.enhancements_rotate.val ||
-             this.par.enhancements_fix_star_cores.val ||
-             this.par.enhancements_selective_color.val ||
-             this.par.enhancements_curves.val ||
-             this.par.enhancements_highlight_color.val;
+      return this.getNonStarlessOptions().some((param) => param.val);
 }
 
 is_enhancements_option()
@@ -2404,17 +2466,46 @@ is_enhancements_option()
              this.is_non_starless_option();
 }
 
+getNarrowbandOptions()
+{
+      return [
+            this.par.fix_narrowband_star_color,
+            this.par.run_orange_hue_shift,
+            this.par.run_hue_shift,
+            this.par.run_foraxx_mapping,
+            this.par.run_enhancements_narrowband_mapping,
+            this.par.run_orangeblue_colors,
+            this.par.run_narrowband_SCNR,
+            this.par.leave_some_green,
+            this.par.remove_magenta_color
+      ];
+}
+
 is_narrowband_option()
 {
-      return this.par.fix_narrowband_star_color.val ||
-             this.par.run_orange_hue_shift.val ||
-             this.par.run_hue_shift.val ||
-             this.par.run_foraxx_mapping.val ||
-             this.par.run_enhancements_narrowband_mapping.val ||
-             this.par.run_orangeblue_colors.val ||
-             this.par.run_narrowband_SCNR.val ||
-             this.par.leave_some_green.val ||
-             this.par.remove_magenta_color.val;
+      return this.getNarrowbandOptions().some((param) => param.val);
+}
+
+// Turn off enhancements options that do not have a control in the current dialog.
+// Used in standalone scripts, saved settings and Json files may have options that the
+// user cannot see in the dialog. If enabled_param is given then that option is always
+// set on, it is the option that the script is used for.
+resetHiddenEnhancementsOptions(enabled_param = null)
+{
+      var params = this.getNonStarlessOptions().concat(this.getNarrowbandOptions(), [
+            this.par.enhancements_remove_stars,
+            this.par.enhancements_combine_stars,
+            this.par.enhancements_apply_no_copy_image
+      ]);
+      for (let param of params) {
+            if (param.val && param != enabled_param && !this.global.gui_controls.some((c) => c.param == param)) {
+                  console.writeln("Option '" + param.name + "' is not available in this script, ignore saved value");
+                  param.val = false;
+            }
+      }
+      if (enabled_param != null) {
+            enabled_param.val = true;
+      }
 }
 
 validateViewIdCharacters(p)
@@ -2556,7 +2647,7 @@ getSettingsFromJson(settings)
                   var param = this.par[x];
                   if (param.name == settings[i][0]) {
                         var name_found = true;
-                  } else if (param.oldname != undefined && param.oldname == settings[i][0]) {
+                  } else if (this.paramOldNames(param).indexOf(settings[i][0]) >= 0) {
                         var name_found = true;
                   } else {
                         var name_found = false;
@@ -2582,13 +2673,14 @@ readJsonFile(fname, lights_only)
 {
       console.writeln("readJsonFile " + fname + " lights_only " + lights_only);
 
-      var jsonFile = File.openFileForReading(fname);
-      if (!jsonFile.isOpen) {
+      if (!File.exists(fname)) {
             console.criticalln("Could not open file " + fname);
             return null;
       }
-      var jsonStr = jsonFile.read(DataType.ByteArray, jsonFile.size);
-      jsonFile.close();
+      // Read as UTF-8 text. Reading a ByteArray and passing it to JSON.parse
+      // converts bytes one by one, so non-ASCII characters in file names
+      // (like ° in "Temp -9.50°C") become garbled and files are not found.
+      var jsonStr = File.readTextFile(fname);
 
       var saveInfo = JSON.parse(jsonStr);
       if (saveInfo == null) {
@@ -2624,8 +2716,7 @@ readJsonFile(fname, lights_only)
       if (saveInfo.output_dir != null && saveInfo.output_dir != undefined) {
             // in saveInfo.output_dir replace text "$(setupDir)" with saveDir
             console.writeln("Restored output directory " + saveInfo.output_dir);
-            let outputDir = saveInfo.output_dir.replace("$(setupDir)", saveDir);
-            outputDir = outputDir.replace("$(saveDir)", saveDir);   // for compatibility check also saveDir
+            let outputDir = this.expandSetupDir(saveInfo.output_dir, saveDir, fname);
             console.writeln("Updated output directory " + outputDir);
             if (this.gui) {
                   this.gui.updateOutputDirEdit(outputDir);
@@ -2686,8 +2777,14 @@ readJsonFile(fname, lights_only)
             }
       }
       if (saveInfo.saved_measurements != null && saveInfo.saved_measurements != undefined) {
-            console.writeln("Restored subframe selector measurements");
-            this.global.saved_measurements = saveInfo.saved_measurements;
+            if (saveInfo.saved_measurements_format == "ImageAnalysis") {
+                  console.writeln("Restored ImageAnalysis measurements");
+                  this.global.saved_measurements = saveInfo.saved_measurements;
+            } else {
+                  // Old SubframeSelector measurements have a different column layout
+                  console.writeln("Ignored old SubframeSelector measurements, files are measured again");
+                  this.global.saved_measurements = null;
+            }
             this.global.saved_measurements_sorted = null;
       }
       if (saveInfo.flowchartData != null && saveInfo.flowchartData != undefined) {
@@ -2797,6 +2894,44 @@ copy_user_selected_reference_image_array()
       return copyarr;
 }
 
+// If path is saveDir or inside it, replace saveDir with $(setupDir), for
+// example $(setupDir)/out. Otherwise return the full path. The result is the
+// same with and without a slash at the end of saveDir.
+makeSetupDirRelative(path, saveDir)
+{
+      let dir = this.ensurePathEndSlash(saveDir);
+      if (dir == "" || !this.ensurePathEndSlash(path).startsWith(dir)) {
+            return path;
+      }
+      let subdir = path.substring(dir.length);
+      return subdir == "" ? "$(setupDir)" : "$(setupDir)/" + subdir;
+}
+
+// Replace $(setupDir) at the start of the path with saveDir. For compatibility
+// check also $(saveDir).
+expandSetupDir(path, saveDir, json_filename)
+{
+      let marker = [ "$(setupDir)", "$(saveDir)" ].find((m) => path.startsWith(m));
+      if (marker == undefined) {
+            return path;
+      }
+      let subdir = path.substring(marker.length);
+      if (subdir == "") {
+            return saveDir;
+      }
+      if (subdir[0] == '/' || subdir[0] == '\\') {
+            return this.ensurePathEndSlash(saveDir) + subdir.substring(1);
+      }
+      // No slash after the marker, saved by an old version
+      if (File.extractName(json_filename).endsWith("AutosaveSetup")) {
+            // Autosave dropped the slash, $(setupDir)out is a subdirectory
+            return this.ensurePathEndSlash(saveDir) + subdir;
+      } else {
+            // Directory name starts with the setup directory name, like /M31_out with /M31
+            return saveDir + subdir;
+      }
+}
+
 initJsonSaveInfo(fileInfoList, save_settings, saveDir)
 {
       if (save_settings) {
@@ -2818,13 +2953,7 @@ initJsonSaveInfo(fileInfoList, save_settings, saveDir)
                    * used saveDir. This makes the Json easier to move or
                    * share since the path is relative.
                    */ 
-                  if (outputDirEditPath.startsWith(saveDir)) {
-                        // replace saveDir prefix with $(setupDir)
-                        saveInfo.output_dir = outputDirEditPath.replace(saveDir, "$(setupDir)");
-                  } else {
-                        // save full path
-                        saveInfo.output_dir = outputDirEditPath;
-                  }
+                  saveInfo.output_dir = this.makeSetupDirRelative(outputDirEditPath, saveDir);
             }
             if (this.global.user_selected_best_image != null) {
                   saveInfo.best_image = this.global.user_selected_best_image;
@@ -2844,6 +2973,8 @@ initJsonSaveInfo(fileInfoList, save_settings, saveDir)
             }
             if (this.global.saved_measurements != null) {
                   saveInfo.saved_measurements = this.global.saved_measurements;
+                  // Column layout of the measurements table
+                  saveInfo.saved_measurements_format = "ImageAnalysis";
             }
             if (this.global.flowchartData != null) {
                   saveInfo.flowchartData = this.global.flowchartData;
@@ -2967,6 +3098,7 @@ saveJsonFileEx(parent, save_settings, autosave_json_filename, default_json_filen
                               break;
                         case this.global.pages.FLAT_DARKS:
                               name = "FlatDarks";
+                              filterSet = this.global.flatDarkFilterSet;
                               break;
                         default:
                               name = "Unknown";
@@ -3210,23 +3342,27 @@ adjustDialogToScreen(dialog, preview_control, maxsize, preview_width, preview_he
             prev_preview_width = preview_width;
             prev_preview_height = preview_height;
       
-            /* With maxsize, try to make dialog bigger if it is smaller than target size.
+            /* With maxsize, dialog size should be between target size - limit and target size. Make
+             * dialog bigger if it is below that range and smaller if it is above it. Ranges must not
+             * overlap, otherwise steps cancel each other and the size does not change.
+             * Without maxsize, only make dialog smaller until it is below target size - limit.
              */
-            if (maxsize && dialog_width < target_width + limit) {
+            var max_width = maxsize ? target_width - 1 : target_width - limit;
+            var max_height = maxsize ? target_height - 1 : target_height - limit;
+
+            if (maxsize && dialog_width < target_width - limit) {
                   preview_width = preview_width + step;
                   if (this.par.debug.val) console.writeln("DEBUG:adjustDialogToScreen, increase preview width to " + preview_width);
             }
-            if (maxsize && dialog_height < target_height + limit) {
+            if (maxsize && dialog_height < target_height - limit) {
                   preview_height = preview_height + step;
                   if (this.par.debug.val) console.writeln("DEBUG:adjustDialogToScreen, increase preview height to " + preview_height);
             }
-            /* Make dialog smaller if it is bigger than target size.
-             */
-            if (dialog_width > target_width - limit) {
+            if (dialog_width > max_width) {
                   preview_width = preview_width - step;
                   if (this.par.debug.val) console.writeln("DEBUG:adjustDialogToScreen, decrease preview width to " + preview_width);
             }
-            if (dialog_height > target_height - limit) {
+            if (dialog_height > max_height) {
                   preview_height = preview_height - step;
                   if (this.par.debug.val) console.writeln("DEBUG:adjustDialogToScreen, decrease preview height to " + preview_height);
             }
@@ -3342,7 +3478,7 @@ getScaledExclusionAreas(exclusionAreas, targetImage, rescale = true)
             var scaledPolygon = [];
             for (var j = 0; j < polygon.length; j++) {
                   // console.writeln("Scaling point: " + polygon[j].x + ", " + polygon[j].y);
-                  scaledPolygon.push({ x: Math.floor(polygon[j].x * scaleX), y: Math.floor(polygon[j].y * scaleY) });
+                  scaledPolygon.push({ x: Math.round(polygon[j].x * scaleX), y: Math.round(polygon[j].y * scaleY) });
             }
             scaledExclusionAreas.push(scaledPolygon);
       }
@@ -3354,13 +3490,20 @@ addExecutedProcess(obj, txt = "", imageId = null)
 {
       if (!this.global.get_flowchart_data
           && this.global.is_processing != this.global.processing_state.none
-          && !this.global.creating_mask
           && !this.global.skip_process_value_save)
       {
+            var src_js = obj.toSource();
+            if (this.step_recorder != null) {
+                  // Also processes that create masks are recorded
+                  this.step_recorder.recordProcess(obj, src_js, txt, imageId);
+            }
+            if (this.global.creating_mask) {
+                  return;
+            }
             this.executed_processes.push(
                   { 
                         src: obj.toSource("XPSM 1.0"), 
-                        src_js: obj.toSource(), 
+                        src_js: src_js, 
                         processId: obj.processId(),
                         txt: txt,
                         imageId: imageId,
@@ -3374,7 +3517,6 @@ addExecutedProcessScriptAction(actiontxt, options)
 {
       if (!this.global.get_flowchart_data
           && this.global.is_processing != this.global.processing_state.none
-          && !this.global.creating_mask
           && !this.global.skip_process_value_save)
       {
             if (actiontxt == "rename") {
@@ -3391,6 +3533,12 @@ addExecutedProcessScriptAction(actiontxt, options)
 
             } else {
                   this.throwFatalError("addExecutedProcessScriptAction, unknown action " + actiontxt);
+                  return;
+            }
+            if (this.step_recorder != null) {
+                  this.step_recorder.recordWindowAction(action);
+            }
+            if (this.global.creating_mask) {
                   return;
             }
             this.executed_processes.push(
@@ -3476,7 +3624,7 @@ writeExecutedProcessesToScript(filename)
                         file.outTextLn("P.executeGlobal();");
                   }
                   var txt = this.executed_processes[i].txt ? " " + this.executed_processes[i].txt : "";
-                  file.outTextLn("printMemoryStatus('After " + this.executed_processes[i].processId + txt + "');");
+                  file.outTextLn("printMemoryStatus(" + JSON.stringify("After " + this.executed_processes[i].processId + txt) + ");");
             }
       }
       file.outTextLn("");
@@ -3484,7 +3632,8 @@ writeExecutedProcessesToScript(filename)
       file.outTextLn("console.noteln('Processing completed');");
       file.outTextLn("var logtxt = console.endLog();");
       file.outTextLn("var file = new File();");
-      file.outTextLn("file.createForWriting('" + filename.replace(/\.js$/, ".log") + "');");
+      // Use JSON.stringify to escape possible backslashes and quotes in the path
+      file.outTextLn("file.createForWriting(" + JSON.stringify(filename.replace(/\.js$/, ".log")) + ");");
       file.outTextLn("file.write(logtxt);");
       file.outTextLn("file.close();");
 
@@ -3510,7 +3659,7 @@ writeExecutedProcessesToXPSM(filename)
       file.outTextLn('-->');
 
       file.outText('<xpsm version=\"1.0\"');
-      file.outText(' mlns="http://www.pixinsight.com/xpsm"');
+      file.outText(' xmlns="http://www.pixinsight.com/xpsm"');
       file.outText(' xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"');
       file.outText(' xsi:schemaLocation="http://www.pixinsight.com/xpsm');
       file.outTextLn(' http://pixinsight.com/xpsm/xpsm-1.0.xsd">');
@@ -3530,15 +3679,24 @@ writeExecutedProcessesToXPSM(filename)
       }
 
       // write icons
+      var icon_count = 0;
       for (var i = 0; i < this.executed_processes.length; i++) {
+            if (this.executed_processes[i].src == null) {
+                  // Script action, there is no process instance for it
+                  continue;
+            }
+            icon_count++;
             var processId = this.executed_processes[i].processId;
             var txt = this.executed_processes[i].txt;
             if (txt != "" && txt != null) {
-                  txt = '_' + txt;
+                  // Icon id must be a valid identifier
+                  txt = '_' + txt.replace(/[^A-Za-z0-9_]/g, '_');
+            } else {
+                  txt = "";
             }
             file.outTextLn('<icon id="ai_' + processId + txt + '_' + (i+1) + '"' +
                            ' instance="ai_' + processId + '_instance' + (i+1) + '"' +
-                           ' xpos="' + (this.global.screen_width - 600) + '" ypos="' + (5 + 32 * (i+1)) + '" workspace="Workspace01"/>');
+                           ' xpos="' + (this.global.screen_width - 600) + '" ypos="' + (5 + 32 * icon_count) + '" workspace="Workspace01"/>');
       }
       file.outTextLn('</xpsm>\n');
       file.close();
@@ -3569,6 +3727,7 @@ endLog()
 
 initStandalone()
 {
+    this.init_pixinsight_version();
     this.readParametersFromPersistentModuleSettings();
     this.restoreLastDir();
     this.restoreMasterDir();
@@ -3608,6 +3767,8 @@ this.parseNewOutputDir = parseNewOutputDir;
 this.pathIsRelative = pathIsRelative;
 this.getOutputDir = getOutputDir;
 this.setOutputRootDir = setOutputRootDir;
+this.setOutputRootDirFromImage = setOutputRootDirFromImage;
+this.restoreOutputRootDir = restoreOutputRootDir;
 this.testDirectoryIsWriteable = testDirectoryIsWriteable;
 this.ensureDir = ensureDir;
 this.saveLastDir = saveLastDir;
@@ -3708,6 +3869,7 @@ this.copyAstrometricSolutionFromFile = copyAstrometricSolutionFromFile;
 this.createImageFromBitmap = createImageFromBitmap;
 this.createWindowFromBitmap = createWindowFromBitmap;
 this.getWindowBitmap = getWindowBitmap;
+this.getScaledWindowBitmap = getScaledWindowBitmap;
 this.createWindowFromImage = createWindowFromImage;
 this.createEmptyBitmap = createEmptyBitmap;
 

@@ -25,7 +25,8 @@ constructor() {
       // Filter sets, filters are names in the PixInsight filters database in R, G, B order.
       // A filter can also be { sensor, filter } where the curve is the sensor curve multiplied
       // by the filter curve, used for OSC data with a light pollution or dual-band filter when
-      // the filters database does not have combined curves.
+      // the filters database does not have combined curves. Dual_narrowband marks dual narrowband
+      // filters that pass the H-alpha and [O III] lines, used by MultiscaleGradientCorrection.
       this.filterSets = [
             { name: "Mono: Chroma", mono: true, filters: [ "Chroma R", "Chroma G", "Chroma B" ] },
             { name: "Mono: Astrodon I-series", mono: true, filters: [ "Astrodon I-series R", "Astrodon I-series G", "Astrodon I-series B" ] },
@@ -42,9 +43,9 @@ constructor() {
             { name: "OSC: Sony IMX294 UV/IR cut", mono: false, filters: [ "Sony IMX 294 UV-IR CUT R", "Sony IMX 294 UV-IR CUT G", "Sony IMX 294 UV-IR CUT B" ] },
             { name: "OSC: Sony IMX462/662/585 UV/IR cut", mono: false, filters: [ "Sony IMX 462-662-585-UVIRCut R", "Sony IMX 462-662-585-UVIRCut G", "Sony IMX 462-662-585-UVIRCut B" ] },
             { name: "OSC: Sony IMX533", mono: false, filters: [ "Sony-IMX533 R", "Sony-IMX533 G", "Sony-IMX533 B" ] },
-            { name: "OSC: Seestar LP", mono: false, filters: [ "Seestar-LP-R", "Seestar-LP-G", "Seestar-LP-B" ] },
-            { name: "OSC: Optolong L-eXtreme", mono: false, filters: [ "Sony CMOS R-UVIRcut / Opt. L-eXtreme", "Sony CMOS G-UVIRcut / Opt. L-eXtreme", "Sony CMOS B-UVIRcut / Opt. L-eXtreme" ] },
-            { name: "OSC: IDAS NBZ II", mono: false, filters: [
+            { name: "OSC: Seestar LP", mono: false, dual_narrowband: true, filters: [ "Seestar-LP-R", "Seestar-LP-G", "Seestar-LP-B" ] },
+            { name: "OSC: Optolong L-eXtreme", mono: false, dual_narrowband: true, filters: [ "Sony CMOS R-UVIRcut / Opt. L-eXtreme", "Sony CMOS G-UVIRcut / Opt. L-eXtreme", "Sony CMOS B-UVIRcut / Opt. L-eXtreme" ] },
+            { name: "OSC: IDAS NBZ II", mono: false, dual_narrowband: true, filters: [
                   { sensor: "Sony Color Sensor R", filter: "IDAS NBZ II" },
                   { sensor: "Sony Color Sensor G", filter: "IDAS NBZ II" },
                   { sensor: "Sony Color Sensor B", filter: "IDAS NBZ II" } ] }

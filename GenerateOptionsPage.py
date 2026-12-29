@@ -147,13 +147,13 @@ GROUPS = [
     ('cosmetic',     'Cosmetic correction and defects',
      'Hot and cold pixels, linear column and row defects, and banding.'),
     ('quality',      'Frame quality, weighting and filtering',
-     'SubframeSelector measurements, image weights, filter limits and outlier rejection.'),
+     'ImageAnalysis measurements, image weights, filter limits and outlier rejection.'),
     ('registration', 'Registration, binning, drizzle and cropping',
      'StarAlignment, comet alignment, binning, drizzle and cropping to the common area.'),
     ('integration',  'Image integration and pixel rejection',
      'ImageIntegration, normalization, rejection algorithms and FastIntegration.'),
     ('gradient',     'Gradient correction',
-     'When gradient correction is run, and the settings for GC, ABE, DBE, MGC and GraXpert.'),
+     'When gradient correction is run, and the settings for GC, ABE, DBE and MGC.'),
     ('colorcal',     'Color calibration and plate solving',
      'ColorCalibration, SPCC, and the image solver and target metadata they use.'),
     ('stretch',      'Stretching: linear to non-linear',
@@ -161,7 +161,7 @@ GROUPS = [
     ('noise',        'Noise reduction',
      'When noise reduction is applied and the settings of each noise reduction tool.'),
     ('sharpen',      'Sharpening and deconvolution',
-     'BlurXTerminator, GraXpert deconvolution and generic sharpening.'),
+     'BlurXTerminator and generic sharpening.'),
     ('stars',        'Star removal, star images and masks',
      'Removing stars, creating separate star images and the masks used in processing.'),
     ('narrowband',   'Narrowband palettes and mapping',
@@ -180,8 +180,8 @@ GROUPS = [
      'Post-processing steps that change hue, saturation and channel balance.'),
     ('enh_detail',   'Enhancements: noise reduction and sharpening',
      'Post-processing noise reduction, sharpening and clarity.'),
-    ('enh_other',    'Enhancements: background, geometry and annotation',
-     'Gradient correction, background smoothing, rotation, signature and annotation.'),
+    ('enh_other',    'Enhancements: background, geometry and signature',
+     'Gradient correction, background smoothing, rotation and signature.'),
     ('output',       'Saving and output files',
      'Which images are saved, in what format, and where they are written.'),
     ('runmodes',     'Run modes and partial processing',
@@ -203,7 +203,7 @@ RULES = [
     (r'^(debug|null_processing|flowchart_debug|print_process_values|create_executed_processes_js'
      r'|image_weight_testing|RGBHa_test_value|auto_builtin_tools_only|auto_options_in_testmode)$', 'debug'),
     (r'^(show_flowchart|preview_autostf|preview_browse_autostf|preview_resample|preview_resample_target'
-     r'|flowchart_background_image|flowchart_time|flowchart_saveimage|run_get_flowchart_data'
+     r'|flowchart_background_image|flowchart_time|flowchart_saveimage|flowchart_savehtml|flowchart_images|run_get_flowchart_data'
      r'|start_with_empty_window_prefix|use_manual_icon_column|windows_at_end|create_process_icons'
      r'|reset_on_setup_load|autosave_setup|skip_blink|open_directory|directory_files'
      r'|select_all_files)$', 'ui'),
@@ -222,19 +222,17 @@ RULES = [
      'calibration'),
     (r'^(fix_column_defects|fix_row_defects|skip_cosmeticcorrection|cosmetic_correction_'
      r'|banding_reduction)', 'cosmetic'),
-    (r'^(skip_subframeselector|use_weight|ssweight_limit|sort_order_type|filter_limit|outliers_'
+    (r'^(skip_imageanalysis|use_weight|ssweight_limit|sort_order_type|filter_limit|outliers_'
      r'|use_imageintegration_ssweight)', 'quality'),
     (r'^(staralignment_|comet_|binning|use_drizzle|auto_drizzle|drizzle_|crop_)', 'registration'),
-    (r'^(local_normalization|auto_local_normalization|use_localnormalization_multiscale|imageintegration_normalization'
-     r'|imageintegration_buffer_size|imageintegration_stack_size'
+    (r'^(local_normalization|auto_local_normalization|use_localnormalization_multiscale|localnormalization_integrated_reference|imageintegration_normalization'
+     r'|imageintegration_buffer_size|imageintegration_stack_size|imageintegration_weight_overshoot'
      r'|integration_combination|use_clipping|skip_imageintegration_clipping|percentile_|sigma_'
      r'|winsorised_cutoff|linearfit_|ESD_|large_scale_pixel_rejection|use_fastintegration'
      r'|fastintegration_)', 'integration'),
     (r'^(GC_|use_GC_|gc_|mgc_|ABE_|dbe_|use_abe|use_dbe|use_multiscalegradientcorrection|use_gradientcorrection'
-     r'|use_graxpert$|graxpert_(path|correction|smoothing)|smoothbackground$)', 'gradient'),
-    (r'^(use_graxpert_denoise|graxpert_denoise_)', 'noise'),
-    (r'^(use_graxpert_deconvolution|graxpert_deconvolution_|graxpert_median_psf'
-     r'|use_blurxterminator|bxt_|skip_sharpening|use_mlt_sharpening)', 'sharpen'),
+     r'|smoothbackground$)', 'gradient'),
+    (r'^(use_blurxterminator|bxt_|skip_sharpening|use_mlt_sharpening)', 'sharpen'),
     (r'^(skip_color_calibration|skip_auto_background|use_spcc|auto_spcc|spcc_|use_background_neutralization'
      r'|color_calibration_|solve_image|target_)', 'colorcal'),
     (r'^(image_stretching|stretching_sky_analysis|STF_targetBackground|STF_shadowsClipping|MaskedStretch_|Arcsinh_|MAS_|veralux_'
@@ -244,7 +242,7 @@ RULES = [
      r'|processed_image_noise_reduction|use_color_noise_reduction|use_ACDNR_noise_reduction'
      r'|ACDNR_noise_reduction|skip_noise_reduction|skip_star_noise_reduction|use_noisexterminator'
      r'|nxt_|use_deepsnr|deepsnr_|use_mldenoise|mldenoise_|use_mlt_noise_reduction)', 'noise'),
-    (r'^(use_starxterminator|use_starnet2|starxterminator_|unscreen_stars|remove_stars_'
+    (r'^(use_starxterminator|use_starnet2|starxterminator_|use_mlstarextraction|mlstarextraction_|unscreen_stars|remove_stars_'
      r'|create_RGB_stars|stars_stretching|stars_combine|skip_mask_contrast|force_new_mask)',
      'stars'),
     (r'^(narrowband_|custom_[RGBL]_mapping|mapping_on_nonlinear_data|force_narrowband_mapping'
@@ -256,7 +254,7 @@ RULES = [
     (r'^(enhancements_remove_stars|enhancements_unscreen_stars|enhancements_fix_star_cores'
      r'|enhancements_combine_stars|enhancements_star_noise_reduction|enhancements_smaller_stars'
      r'|fix_narrowband_star_color|skip_star_fix_mask)', 'enh_stars'),
-    (r'^enhancements_(darker_background|darker_highlights|ET|HDRMLT|LHE|contrast|auto_contrast'
+    (r'^enhancements_(darker_background|darker_highlights|ET|HDRMLT|LHE|LCT|contrast|auto_contrast'
      r'|stretch|autostf|shadowclipping|shadow_enhance|highlight_enhance|gamma|curves)',
      'enh_light'),
     (r'^(enhancements_(selective_color|saturation|less_saturation|normalize_channels'
@@ -289,7 +287,7 @@ TAGINFO = {
     'mono':       ('Mono / LRGB', 'Applies to mono data with separate filter channels.'),
     'tool':       ('External tool',
                    'Needs a separate PixInsight process or program: BlurXTerminator, '
-                   'NoiseXTerminator, StarXTerminator, StarNet2, DeepSNR or GraXpert.'),
+                   'NoiseXTerminator, StarXTerminator, StarNet2 or DeepSNR.'),
 }
 TAG_ORDER = ['processing', 'interface', 'color', 'osc', 'narrowband', 'mono', 'tool']
 
@@ -299,7 +297,7 @@ TAG_ORDER = ['processing', 'interface', 'color', 'osc', 'narrowband', 'mono', 't
 #
 # The external tool tag is recognized from the option name.
 TOOL_RE = re.compile(r'(blurxterminator|^bxt_|noisexterminator|^nxt_|starxterminator|starnet2'
-                     r'|deepsnr|graxpert)')
+                     r'|deepsnr)')
 
 
 # ---------------------------------------------------------------------------
@@ -422,7 +420,12 @@ def parse_options(srcdir):
 def parse_version(srcdir):
     text = read_source(srcdir, GLOBAL_FILE)
     m = re.search(r'autointegrate_version\s*=\s*"([^"]*)"', text)
-    return m.group(1) if m else 'AutoIntegrate'
+    return release_version(m.group(1)) if m else 'AutoIntegrate'
+
+
+def release_version(version):
+    """Version without the test part, like 'AutoIntegrate v1.90.2' for 'AutoIntegrate v1.90.2 test2'."""
+    return re.sub(r' test.*$', '', version)
 
 
 # ---------------------------------------------------------------------------
@@ -612,7 +615,7 @@ def metadata_version(srcdir):
     if not os.path.isfile(path):
         return None
     with open(path, encoding='utf-8') as f:
-        return json.load(f).get('version', '')
+        return release_version(json.load(f).get('version', ''))
 
 
 def apply_metadata(options, meta):

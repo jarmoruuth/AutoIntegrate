@@ -106,7 +106,7 @@ constructor(parent, guitools, util, global, engine, preview) {
       this.par = global.par;
       this.ppar = global.ppar;
 
-      this.apply_completed_callback = null;
+      this.before_apply_callback = null;
       this.target_image_selected_callback = null;
 
       this.Foraxx_palette_values = [ 'SHO', 'HOO' ];
@@ -123,7 +123,10 @@ constructor(parent, guitools, util, global, engine, preview) {
       this.enhancements_target_image_window_list = [];
       this.preview_control = null;
       this.live_preview_timer = null;
+      this.live_preview_pending_timer = null;
       this.live_preview_shown = false;            // true when preview shows a live preview image
+      this.live_preview_running = 0;              // > 0 while a live preview is calculated
+      this.live_preview_pending = null;           // button click to run after the live preview
       this.live_preview_cache = { key: null, image: null };
       this.live_preview_mask_cache = { key: null, image: null };
       this.live_preview_downsample_size = 2000;     // longest side of downsampled live preview image
@@ -164,10 +167,20 @@ update_enhancements_target_image_window_list(current_item)
 
       // update dialog
       if (current_item)  {
-            combobox.currentItem = this.enhancements_target_image_window_list.indexOf(current_item);
-            if (!combobox.currentItem) {
-                  combobox.currentItem = 0;
+            var item_index = this.enhancements_target_image_window_list.indexOf(current_item);
+            if (item_index < 0) {
+                  // Image is not in the list any more, use the first item
+                  item_index = 0;
+                  if (this.global.enhancements_target_image_id == current_item && this.util.findWindow(current_item) == null) {
+                        // Target image was closed, do not leave it as a hidden target
+                        this.close_undo_images();
+                        this.global.enhancements_target_image_id = null;
+                        if (this.enhancements_gui_info.save_button != null) {
+                              this.enhancements_gui_info.save_button.enabled = false;
+                        }
+                  }
             }
+            combobox.currentItem = item_index;
             if (this.enhancements_target_image_window_list 
                 && this.enhancements_target_image_window_list.length > 0
                 && this.enhancements_target_image_window_list[combobox.currentItem]) 
@@ -272,11 +285,13 @@ create_undo_image(id)
       return { image: new Image( undo_win.mainView.image ), keywords: this.util.copyKeywords(undo_win) };
 }
 
-add_undo_image(undo_image, histogramInfo)
+// enhancements_info has steps that were applied to get the image, empty for the original image
+// flowchart_enhancements is enhancements information saved with the flowchart, or null
+add_undo_image(undo_image, histogramInfo, enhancements_info, flowchart_enhancements = null)
 {
       if (this.global.debug) console.writeln("add_undo_image");
       while (this.enhancements_gui_info.undo_images.length > this.enhancements_gui_info.undo_images_pos + 1) {
-            this.enhancements_gui_info.undo_images.pop();
+            this.enhancements_gui_info.undo_images.pop().image.free();
             console.writeln("Remove undo image " + this.enhancements_gui_info.undo_images.length);
       }
       this.enhancements_gui_info.undo_images_pos++;
@@ -286,12 +301,48 @@ add_undo_image(undo_image, histogramInfo)
                   image: undo_image.image, 
                   keywords: undo_image.keywords,
                   histogramInfo: histogramInfo, 
-                  enhancements_info: this.global.enhancements_info.concat() 
+                  enhancements_info: enhancements_info.concat(),
+                  flowchart_enhancements: flowchart_enhancements
             };
 
       this.update_undo_buttons();
+}
 
-      this.print_enhancements_info("Applied enhancements:", this.global.enhancements_info);
+// Undone enhancements are not included in the exported flowchart
+set_flowchart_enhancements_undone(undo_pos, undone)
+{
+      var flowchart_enhancements = this.enhancements_gui_info.undo_images[undo_pos].flowchart_enhancements;
+      if (flowchart_enhancements != null) {
+            flowchart_enhancements.undone = undone;
+      }
+}
+
+// Restore target image to the state before a failed Apply. Failed Apply may have changed the
+// image partially and star removal may have renamed the window.
+restore_target_image(target_id, undo_image)
+{
+      var failed_id = this.global.enhancements_target_image_id;
+      this.global.enhancements_target_image_id = target_id;
+      this.global.enhancements_info = undo_image.enhancements_info.concat();
+
+      var target_win = this.util.findWindow(failed_id);
+      if (target_win == null) {
+            console.criticalln("Failed to find target image " + failed_id + ", image is not restored");
+            return;
+      }
+      // Failed step may have left a mask
+      target_win.removeMask();
+      target_win.mainView.beginProcess(UndoFlag.NoSwapFile);
+      target_win.mainView.image.assign( undo_image.image );
+      target_win.mainView.endProcess();
+      target_win.keywords = undo_image.keywords;
+
+      if (failed_id != target_id) {
+            this.global.enhancements_target_image_id = this.util.windowRenameKeepifEx(failed_id, target_id, true, true);
+            this.update_enhancements_target_image_window_list(this.global.enhancements_target_image_id);
+      }
+      this.preview.updatePreviewIdReset(this.global.enhancements_target_image_id, true, undo_image.histogramInfo);
+      console.noteln("Image " + this.global.enhancements_target_image_id + " restored to the state before Apply");
 }
 
 apply_undo()
@@ -328,6 +379,7 @@ apply_undo()
 
       this.preview.updatePreviewIdReset(this.global.enhancements_target_image_id, true, source_histogramInfo);
 
+      this.set_flowchart_enhancements_undone(this.enhancements_gui_info.undo_images_pos, true);
       this.enhancements_gui_info.undo_images_pos--;
       if (this.global.debug) console.writeln("undo_images_pos " + this.enhancements_gui_info.undo_images_pos);
       this.update_undo_buttons();
@@ -366,6 +418,7 @@ apply_redo()
       this.preview.updatePreviewIdReset(this.global.enhancements_target_image_id, true, source_histogramInfo);
       
       this.enhancements_gui_info.undo_images_pos++;
+      this.set_flowchart_enhancements_undone(this.enhancements_gui_info.undo_images_pos, false);
       if (this.global.debug) console.writeln("undo_images_pos " + this.enhancements_gui_info.undo_images_pos);
       this.update_undo_buttons();
 
@@ -403,18 +456,21 @@ save_as_undo()
       /* Save as 16 bit TIFF.
       */
       var copy_win = this.util.copyWindow(save_win, this.util.ensure_win_prefix(save_win.mainView.id + "_savetmp"));
-      if (copy_win.bitsPerSample != 16) {
-            console.writeln("saveFinalImageWindow:set bits to 16");
-            copy_win.setSampleFormat(16, false);
+      try {
+            if (copy_win.bitsPerSample != 16) {
+                  console.writeln("saveFinalImageWindow:set bits to 16");
+                  copy_win.setSampleFormat(16, false);
+            }
+            var filename = this.util.ensurePathEndSlash(save_dir) + save_id + ".tif";
+            console.noteln("Save " + this.global.enhancements_target_image_id + " as " + filename);
+            // Save image. No format options, no warning messages, 
+            // no strict mode, no overwrite checks.
+            if (!copy_win.saveAs(filename, false, false, false, false)) {
+                  this.util.throwFatalError("Failed to save image: " + filename);
+            }
+      } finally {
+            this.util.closeOneWindow(copy_win);
       }
-      var filename = this.util.ensurePathEndSlash(save_dir) + save_id + ".tif";
-      console.noteln("Save " + this.global.enhancements_target_image_id + " as " + filename);
-      // Save image. No format options, no warning messages, 
-      // no strict mode, no overwrite checks.
-      if (!copy_win.saveAs(filename, false, false, false, false)) {
-            this.util.throwFatalError("Failed to save image: " + filename);
-      }
-      this.util.closeOneWindow(copy_win);
 
       /* Save as XISF.
       */
@@ -429,13 +485,16 @@ save_as_undo()
       this.util.saveLastDir(save_dir);
       this.update_undo_buttons();
 
-      if (save_id != this.global.enhancements_target_image_id) {
-            // Rename old image
-            save_win.mainView.id = save_id;
+      // File name can have characters that are not allowed in a view id
+      var view_id = this.util.validateViewIdCharacters(save_id);
+      if (view_id != this.global.enhancements_target_image_id) {
+            // Rename old image. Id can be different from what we asked if the name is already used.
+            view_id = this.util.windowRenameKeepifEx(this.global.enhancements_target_image_id, view_id, true, true);
+            this.global.enhancements_target_image_id = view_id;
             // Update this.preview name
-            this.preview.updatePreviewTxt(save_win);
+            this.preview.updatePreviewTxt(view_id);
             // Update target list
-            this.update_enhancements_target_image_window_list(save_id);
+            this.update_enhancements_target_image_window_list(view_id);
       }
 }
 
@@ -497,6 +556,11 @@ newCurvesGraphControl(parent)
             var w = this.width;
             var h = this.height;
             var g = new Graphics(this);
+            // Paint events that arrive while a process like SPCC is running may get an incomplete
+            // Graphics object without drawing methods, skip those.
+            if (typeof g.fillRect != 'function') {
+                  return;
+            }
             g.antialiasing = true;
             g.fillRect(0, 0, w, h, new Brush(0xff000000));
             g.pen = new Pen(0xff404040, 0);
@@ -535,11 +599,33 @@ livePreviewUpdate()
             return;
       }
       if (this.live_preview_timer == null) {
+            // Short delay so that waiting mouse events are handled before isUnderMouse is checked
+            this.live_preview_pending_timer = new Timer();
+            this.live_preview_pending_timer.singleShot = true;
+            this.live_preview_pending_timer.interval = 0.05;
+            this.live_preview_pending_timer.onTimeout = () => {
+                  var pending = this.live_preview_pending;
+                  if (pending == null || this.live_preview_running > 0) {
+                        return;
+                  }
+                  this.live_preview_pending = null;
+                  if (pending.clicked || pending.button.isUnderMouse) {
+                        pending.func();
+                  }
+            };
             this.live_preview_timer = new Timer();
             this.live_preview_timer.singleShot = true;
             this.live_preview_timer.interval = 0.3;
             this.live_preview_timer.onTimeout = () => {
-                  this.livePreviewRunOptions();
+                  this.live_preview_running++;
+                  try {
+                        this.livePreviewRunOptions();
+                  } finally {
+                        this.live_preview_running--;
+                  }
+                  if (this.live_preview_running == 0 && this.live_preview_pending != null) {
+                        this.live_preview_pending_timer.start();
+                  }
             };
       }
       this.live_preview_timer.stop();
@@ -555,6 +641,28 @@ livePreviewSliderChanged(checkbox, user_changed)
             checkbox.checked = true;
       }
       this.livePreviewUpdate();
+}
+
+// Set a click function for a button that changes the target image. PixInsight handles
+// mouse events while a live preview is calculated. Then onClick is either called in the
+// middle of the live preview, or only onRelease is called and the click is lost. So a
+// click during a live preview is saved and run after the live preview is ready.
+// onRelease is called also when the mouse is moved out of the button before releasing it, so
+// without onClick the mouse must still be on the button after the live preview.
+livePreviewSetButtonClick(button, func)
+{
+      button.onClick = () => {
+            if (this.live_preview_running > 0) {
+                  this.live_preview_pending = { button: button, func: func, clicked: true };
+            } else if (!this.engine.enhancementsApply) {
+                  func();
+            }
+      };
+      button.onRelease = () => {
+            if (this.live_preview_running > 0 && button.enabled) {
+                  this.live_preview_pending = { button: button, func: func, clicked: false };
+            }
+      };
 }
 
 livePreviewStop()
@@ -707,8 +815,8 @@ livePreviewRun(name, operation)
 
 // Options that have a live preview, in the same order as in enhancements Apply.
 // Options with before_mask are run before the lightness mask is created, like in Apply,
-// and key gives their values for the mask cache. needs_mask tells if an option uses
-// the lightness mask.
+// and key gives their values for the mask cache. Other options are run after the mask is
+// created and do not affect it. needs_mask tells if an option uses the lightness mask.
 livePreviewOptions()
 {
       return [
@@ -750,6 +858,13 @@ livePreviewOptions()
                   needs_mask: () => this.livePreviewETAdjustType() != 'All',
                   run: (previewWin, maskWin) => {
                         this.engine.enhancements.runExponentialTransformation(previewWin, maskWin, this.par.enhancements_ET_order.val, this.livePreviewETAdjustType());
+                  }
+            },
+            {
+                  name: "LocalContrastTransformation", param: this.par.enhancements_LCT,
+                  enabled: () => this.engine.isLocalContrastTransformationAvailable(),
+                  run: (previewWin, maskWin, scale) => {
+                        this.engine.enhancements.runLocalContrastTransformation(previewWin, scale);
                   }
             },
             {     // StdDev is in pixels so it is scaled for a downsampled preview image
@@ -797,17 +912,20 @@ livePreviewRunOptions()
       }
       var name = options.map((option) => option.name).join(", ");
       this.livePreviewRun(name, (previewWin, context) => {
-            var options_key = "";
-            for (var i = 0; i < options.length; i++) {
-                  var option = options[i];
-                  var maskWin = null;
-                  if (option.before_mask) {
-                        options_key += option.key() + "|";
-                  } else if (option.needs_mask != undefined && option.needs_mask()) {
-                        maskWin = context.maskWin(options_key);
-                  }
-                  option.run(previewWin, maskWin, context.scale);
+            var needsMask = (option) => option.needs_mask != undefined && option.needs_mask();
+            var before_mask_options = options.filter((option) => option.before_mask);
+            var after_mask_options = options.filter((option) => !option.before_mask);
+
+            before_mask_options.forEach((option) => option.run(previewWin, null, context.scale));
+
+            // Create the mask before running any of the other options, like in Apply. Then the mask
+            // depends only on options that are in the mask cache key.
+            var maskWin = null;
+            if (after_mask_options.some(needsMask)) {
+                  maskWin = context.maskWin(before_mask_options.map((option) => option.key()).join("|"));
             }
+
+            after_mask_options.forEach((option) => option.run(previewWin, needsMask(option) ? maskWin : null, context.scale));
       });
 }
 
@@ -834,11 +952,15 @@ livePreviewShowTarget()
 close_undo_images(at_exit = false)
 {
       if (at_exit) {
+            this.live_preview_pending = null;
             this.livePreviewStop();
       }
       this.livePreviewClearCache();
       if (this.enhancements_gui_info.undo_images.length > 0) {
             console.writeln("Close undo images");
+            for (var i = 0; i < this.enhancements_gui_info.undo_images.length; i++) {
+                  this.enhancements_gui_info.undo_images[i].image.free();
+            }
             this.enhancements_gui_info.undo_images = [];
             this.enhancements_gui_info.undo_images_pos = -1;
             if (!at_exit) {
@@ -1031,7 +1153,7 @@ createEnhancementsControls(parent)
 
       // enhancements
       var enhancementsRemoveStars_Tooltip = 
-            "<p>Run Starnet2 or StarXTerminator on image to generate a starless image and a separate image for the stars.</p>" + 
+            "<p>Run StarXTerminator, StarNet2 or MLStarExtraction on image to generate a starless image and a separate image for the stars.</p>" + 
             "<p>When this is selected, enhancements are applied to the starless image. Smaller stars option is run on star images.</p>" + 
             "<p>At the end of the processing a combined image can be created from starless and star images. Combine operation can be " + 
             "selected from the combo box.</p>" +
@@ -1104,7 +1226,7 @@ createEnhancementsControls(parent)
       this.enhancementsCombineStars_Sizer2.toolTip = narrowbandEnhancementsLabeltoolTip;
       this.enhancementsCombineStars_Sizer2.addStretch();
 
-      this.enhancementsStarsImageLabel = this.guitools.newLabel(parent, "Starless image", "Text Auto or empty image uses default starless image.");
+      this.enhancementsStarsImageLabel = this.guitools.newLabel(parent, "Stars image", "<p>Stars image that is combined with the starless target image. With text Auto or an empty text the stars image is searched automatically.</p>");
       this.enhancementsStarsImageEdit = this.guitools.newTextEdit(parent, this.par.enhancements_combine_stars_image, this.enhancementsStarsImageLabel.toolTip);
       var enhancementsStarsImageEdit = this.enhancementsStarsImageEdit;
       this.enhancementsStarsImageSelectButton = new ToolButton(parent);
@@ -1277,6 +1399,36 @@ createEnhancementsControls(parent)
       this.enhancements_LHE_sizer.add( this.enhancements_LHE_sizer2 );
       this.enhancements_LHE_sizer.toolTip = enhancements_LHE_tooltip;
       this.enhancements_LHE_sizer.addStretch();
+
+      var LCT_tooltip = "<p>Run LocalContrastTransformation on image. It enhances or softens local contrast, and does not create " +
+                        "halos around stars and other sharp edges. A mask is not used.</p>" +
+                        "<p>LocalContrastTransformation is included in PixInsight starting from version 1.9.6 build 1727.</p>";
+      this.enhancements_LCT_CheckBox = this.guitools.newCheckBox(parent, "LocalContrastTransformation", this.par.enhancements_LCT, LCT_tooltip,
+                                                () => { this.livePreviewUpdate(); });
+      var LCTUpdated = (user_changed) => { this.livePreviewSliderChanged(this.enhancements_LCT_CheckBox, user_changed); };
+      this.enhancements_LCT_amount_edit = this.guitools.newNumericControl2(parent, "Amount", this.par.enhancements_LCT_amount, -1, 1,
+            "<p>Positive values enhance local contrast and negative values soften it.</p>", LCTUpdated);
+      this.enhancements_LCT_edge_threshold_edit = this.guitools.newNumericControl2(parent, "Edge threshold", this.par.enhancements_LCT_edge_threshold, 0.01, 0.5,
+            "<p>Brightness differences larger than this value are edges and they are not changed.</p>" +
+            "<p>If stars or bright objects get fringes, use a smaller value. If the details you want are not enhanced enough, use a larger value.</p>", LCTUpdated);
+      this.enhancements_LCT_max_scale_edit = this.guitools.newNumericControlPrecision(parent, "Maximum scale", this.par.enhancements_LCT_max_scale, 2, 512,
+            "<p>Size in pixels of the largest structures that are changed.</p>", 1, LCTUpdated);
+      this.enhancements_LCT_noise_threshold_edit = this.guitools.newNumericControlPrecision(parent, "Noise threshold", this.par.enhancements_LCT_noise_threshold, 0, 10,
+            "<p>Prevents enhancing noise. Zero means that it is not used.</p>" +
+            "<p>If noise is enhanced, start with value 3.</p>", 1, LCTUpdated);
+      this.enhancements_LCT_sizer = new VerticalSizer;
+      this.enhancements_LCT_sizer.spacing = 4;
+      this.enhancements_LCT_sizer.add( this.enhancements_LCT_CheckBox );
+      var LCT_edits = [ this.enhancements_LCT_amount_edit, this.enhancements_LCT_edge_threshold_edit,
+                        this.enhancements_LCT_max_scale_edit, this.enhancements_LCT_noise_threshold_edit ];
+      var LCT_label_width = this.enhancements_LCT_CheckBox.font.width("Noise threshold:M");
+      var LCT_available = this.engine.isLocalContrastTransformationAvailable();
+      this.enhancements_LCT_CheckBox.enabled = LCT_available;
+      LCT_edits.forEach((edit) => {
+            edit.label.setFixedWidth(LCT_label_width);
+            edit.enabled = LCT_available;
+            this.enhancements_LCT_sizer.add( edit );
+      });
 
       this.enhancements_Contrast_CheckBox = this.guitools.newCheckBox(parent, "Add contrast", this.par.enhancements_contrast, 
             "<p>Run slight S shape curves transformation on image to add contrast.</p>" );
@@ -1545,21 +1697,13 @@ createEnhancementsControls(parent)
             }
       };
 
-      this.enhancements_annotate_image_CheckBox = this.guitools.newCheckBox(parent, "Annotate", this.par.enhancements_annotate_image, 
-            "<p>Use AnnotateImage script to annotate image.</p>" + 
-            "<p>Note that image must have a correct astrometric solution embedded for annotate to work. " + 
-            "When using SPCC color calibration astrometric solution is automatically added.</p>" +
-            "<p>When used with the Run or AutoContinue button a new image with _Annotated postfix is created.</p>");
-      this.enhancements_annotate_scale_SpinBox = this.guitools.newSpinBox(parent, this.par.enhancements_annotate_image_scale, 1, 8, 
-            "<p>Graphics scale for AnnotateImage script.</p>");
-
 #endif // AUTOINTEGRATE_STANDALONE
 
       this.enhancementsSetClippedPixelsSizer = this.guitools.createClippedSizer(parent, this.preview_control);
 
       var enhancements_sharpen_tooltip = "<p>Sharpening on image using a luminance mask.</p>" + 
                                     "<p>Number of iterations specifies how many times the sharpening is run.</p>" +
-                                    "<p>If BlurXTerminator or GraXpert is used for sharpening then iterations parameter is ignored.</p>";
+                                    "<p>If BlurXTerminator is used for sharpening then iterations parameter is ignored.</p>";
       this.enhancements_sharpen_CheckBox = this.guitools.newCheckBox(parent, "Sharpening", this.par.enhancements_sharpen, enhancements_sharpen_tooltip);
 
       this.enhancementsSharpenIterationsSpinBox = this.guitools.newSpinBox(parent, this.par.enhancements_sharpen_iterations, 1, 10, enhancements_sharpen_tooltip);
@@ -1698,7 +1842,7 @@ createEnhancementsControls(parent)
             "<p>Do not make a copy of the image for Apply.</p>" );
       this.enhancements_live_preview_CheckBox = this.guitools.newCheckBox(parent, "Live preview", this.par.enhancements_live_preview,
             "<p>Update the preview when options with a slider are changed, like curves, gamma, adjust channels, " +
-            "adjust shadows, ExponentialTransform, UnsharpMask and clarity. Moving a slider checks its option.</p>" +
+            "adjust shadows, ExponentialTransform, LocalContrastTransformation, UnsharpMask and clarity. Moving a slider checks its option.</p>" +
             "<p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. " +
             "Other checked options are not included in the live preview. " +
             "The target image is not changed. Use Apply to change the target image.</p>",
@@ -1735,8 +1879,6 @@ createEnhancementsControls(parent)
 #ifndef AUTOINTEGRATE_STANDALONE
       this.enhancementsImageOptionsSizer11.add( this.enhancements_solve_image_CheckBox );
       this.enhancementsImageOptionsSizer11.add( this.enhancements_solve_image_Button );
-      this.enhancementsImageOptionsSizer11.add( this.enhancements_annotate_image_CheckBox );
-      this.enhancementsImageOptionsSizer11.add( this.enhancements_annotate_scale_SpinBox );
 #endif // AUTOINTEGRATE_STANDALONE
       this.enhancementsImageOptionsSizer11.addStretch();
 
@@ -1781,13 +1923,14 @@ createEnhancementsControls(parent)
       this.enhancements1.add( this.enhancementsAdjustChannelsSizer );
       this.enhancements1.add( this.enhancements_ET_Sizer );
       this.enhancements1.add( this.enhancements_HDRMLT_Sizer );
+      this.enhancements1.add( this.enhancements_LHE_sizer );
 
       this.enhancements1.addStretch();
 
       this.enhancements2 = new VerticalSizer;
       this.enhancements2.margin = 6;
       this.enhancements2.spacing = 4;
-      this.enhancements2.add( this.enhancements_LHE_sizer );
+      this.enhancements2.add( this.enhancements_LCT_sizer );
       this.enhancements2.add( this.enhancementsContrastSizer );
       this.enhancements2.add( this.enhancementsAutoContrastSizer );
       this.enhancements2.add( this.enhancementsNoiseReductionStrengthSizer );
@@ -1879,31 +2022,37 @@ createEnhancementsControls(parent)
 
 enhancementsApplyButtonOnClick()
 {
+            if (this.before_apply_callback != null) {
+                  this.before_apply_callback();
+            }
             if (this.global.enhancements_target_image_id == null) {
                   console.criticalln("No target image selected!");
             } else if (!this.util.is_enhancements_option() && !this.util.is_narrowband_option()) {
                   console.criticalln("No enhancements option selected!");
-            } else if (this.global.enhancements_target_image_id == null) {
-                  console.criticalln("No image!");
             } else if (this.global.enhancements_target_image_id == this.imageListFirst) {
                   console.criticalln("'" + this.imageListFirst + "' target image cannot be used with Apply button!");
             } else if (this.util.findWindow(this.global.enhancements_target_image_id) == null) {
                   console.criticalln("Could not find target image " + this.global.enhancements_target_image_id);
             } else {
                   this.livePreviewStop();
+                  // Target image changes. Undo position and count can be the same as before if there was an undo.
+                  this.livePreviewClearCache();
+                  var target_copied = false;
                   if (this.enhancements_gui_info.undo_images.length == 0) {
                         this.global.enhancements_info = [];   // First image, clear enhancements info
                         var saved_enhancements_target_image = this.global.enhancements_target_image_id;
                         if (!this.par.enhancements_apply_no_copy_image.val) {
                               // make copy of the original image
                               this.global.enhancements_target_image_id = this.copy_new_edit_image(this.global.enhancements_target_image_id);
+                              target_copied = true;
                         }
                         var first_undo_image = this.create_undo_image(this.global.enhancements_target_image_id);
                         var first_undo_image_histogramInfo = this.global.enhancements_target_histogram_info;
                   } else {
                         var first_undo_image = null;
                   }
-                  console.writeln("Apply enhancements edits on " + this.global.enhancements_target_image_id);
+                  var apply_target_id = this.global.enhancements_target_image_id;
+                  console.writeln("Apply enhancements edits on " + apply_target_id);
                   let apply_ok = false;
                   try {
                         this.engine.enhancementsApply = true;
@@ -1913,12 +2062,14 @@ enhancementsApplyButtonOnClick()
 
                         if (this.enhancements_gui_info.undo_images.length == 0) {
                               // add first/original undo image
-                              this.add_undo_image(first_undo_image, first_undo_image_histogramInfo);
+                              this.add_undo_image(first_undo_image, first_undo_image_histogramInfo, []);
                               // save copy of original image to the window list and make is current
                               this.update_enhancements_target_image_window_list(this.global.enhancements_target_image_id);
                         }
                         let undo_image = this.create_undo_image(this.global.enhancements_target_image_id);
-                        this.add_undo_image(undo_image, this.global.enhancements_target_histogram_info);
+                        this.add_undo_image(undo_image, this.global.enhancements_target_histogram_info, this.global.enhancements_info,
+                                            this.util.step_recorder != null ? this.util.step_recorder.getLastEnhancements() : null);
+                        this.print_enhancements_info("Applied enhancements:", this.global.enhancements_info);
 #ifdef AUTOINTEGRATE_STANDALONE
                         this.preview.updatePreviewIdReset(this.global.enhancements_target_image_id);
 #endif
@@ -1926,17 +2077,35 @@ enhancementsApplyButtonOnClick()
                         apply_ok = true;
                   } 
                   catch(err) {
-                        if (first_undo_image != null) {
-                              this.global.enhancements_target_image_id = saved_enhancements_target_image;
-                        }
                         console.criticalln(err);
                         console.criticalln("Operation failed!");
                   }
                   this.engine.enhancementsApply = false;
-                  this.util.runGarbageCollection();
-                  if (this.apply_completed_callback != null) {
-                        this.apply_completed_callback(apply_ok);
+                  if (!apply_ok) {
+                        if (this.enhancements_gui_info.undo_images.length > 0) {
+                              // Go back to the current undo image
+                              this.restore_target_image(apply_target_id, this.enhancements_gui_info.undo_images[this.enhancements_gui_info.undo_images_pos]);
+                        } else if (target_copied) {
+                              // First Apply failed, go back to the original image
+                              let failed_id = this.global.enhancements_target_image_id;
+                              this.global.enhancements_target_image_id = saved_enhancements_target_image;
+                              // Show the original image before closing the copy, preview may use the image of the copy
+                              this.preview.updatePreviewIdReset(saved_enhancements_target_image, true);
+                              this.util.closeOneWindow(this.util.findWindow(failed_id));
+                              this.update_enhancements_target_image_window_list(saved_enhancements_target_image);
+                        } else {
+                              // First Apply without a copy failed
+                              this.restore_target_image(
+                                    apply_target_id, 
+                                    { image: first_undo_image.image, keywords: first_undo_image.keywords, 
+                                      histogramInfo: first_undo_image_histogramInfo, enhancements_info: [] });
+                        }
+                        if (this.enhancements_gui_info.undo_images.length == 0 && first_undo_image != null) {
+                              // Image was not added to the undo images
+                              first_undo_image.image.free();
+                        }
                   }
+                  this.util.runGarbageCollection();
             }
 }
 
@@ -2034,20 +2203,14 @@ createTargetImageSizer(parent)
       this.enhancementsApplyButton.toolTip = 
             "<p>Apply enhancements edits on the copy of the selected image. Auto option is used when enhancements are done with Run or AutoContinue option.</p>" +
             notetsaved_note;
-      this.enhancementsApplyButton.onClick = () =>
-      {
-            this.enhancementsApplyButtonOnClick();
-      };   
+      this.livePreviewSetButtonClick(this.enhancementsApplyButton, () => { this.enhancementsApplyButtonOnClick(); });
 
       this.enhancementsUndoButton = new ToolButton( parent );
       this.enhancementsUndoButton.icon = new Bitmap( ":/icons/undo.png" );
       this.enhancementsUndoButton.toolTip = 
             "<p>Undo last enhancements edit operation.</p>" + notetsaved_note;
       this.enhancementsUndoButton.enabled = false;
-      this.enhancementsUndoButton.onClick = () =>
-      {
-            this.apply_undo();
-      };
+      this.livePreviewSetButtonClick(this.enhancementsUndoButton, () => { this.apply_undo(); });
       this.enhancements_gui_info.undo_button = this.enhancementsUndoButton;
 
       this.enhancementsRedoButton = new ToolButton( parent );
@@ -2055,9 +2218,7 @@ createTargetImageSizer(parent)
       this.enhancementsRedoButton.toolTip = 
             "<p>Redo last enhancements edit operation.</p>" + notetsaved_note;
       this.enhancementsRedoButton.enabled = false;
-      this.enhancementsRedoButton.onClick = () => {
-            this.apply_redo();
-      };
+      this.livePreviewSetButtonClick(this.enhancementsRedoButton, () => { this.apply_redo(); });
       this.enhancements_gui_info.redo_button = this.enhancementsRedoButton;
 
       this.enhancementsSaveButton = new ToolButton( parent );

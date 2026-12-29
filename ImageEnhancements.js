@@ -3,7 +3,7 @@
 // ****************************************************************************
 
 #engine v8
-#feature-id    AutoIntegrate  > Image Enhancements
+#feature-id    ImageEnhancements : AutoIntegrate  > Image Enhancements
 #feature-info  Image Enhancements using AutoIntegrate tools.
 
 #ifndef NO_SOLVER_LIBRARY
@@ -17,6 +17,7 @@
 #include "AutoIntegrateUtil.js"
 #include "AutoIntegrateGUITools.js"
 #include "AutoIntegrateEnhancementsGUI.js"
+#include "AutoIntegrateBanding.js"
 #include "AutoIntegrateCalibrate.js"
 #include "AutoIntegrateEngine.js"
 #include "AutoIntegratePreview.js"
@@ -175,20 +176,23 @@ class AutoIntegrateImageEnhancementsDialog extends Dialog {
 
    this.enhancements_gui = new AutoIntegrateEnhancementsGUI(this, this.guitools, this.util, this.global, this.engine, preview_functions);
    this.enhancements_gui.setPreviewControl(this.previewControl);
+   this.enhancements_gui.before_apply_callback = () => {
+        // Some options are available only in the AutoIntegrate script but may be set in saved settings
+        this.util.resetHiddenEnhancementsOptions();
+   };
 
     this.enhancementsGUIControls = this.enhancements_gui.createEnhancementsGUIControls(this);
 
-    this.GraXpertPathSizerSectionLabel = this.guitools.newSectionLabel(this, "GraXpert path");
-    this.GraXpertPathSizer = this.guitools.createGraXpertPathSizer(this);
-
     this.MLDenoisePathSizerSectionLabel = this.guitools.newSectionLabel(this, "MLDenoise model");
     this.MLDenoisePathSizer = this.guitools.createMLDenoisePathSizer(this);
+    this.MLStarExtractionPathSizerSectionLabel = this.guitools.newSectionLabel(this, "MLStarExtraction model");
+    this.MLStarExtractionPathSizer = this.guitools.createMLStarExtractionPathSizer(this);
 
     this.toolsControl = this.guitools.createImageToolsControl(this);
-    this.toolsControl.sizer.add( this.GraXpertPathSizerSectionLabel );
-    this.toolsControl.sizer.add( this.GraXpertPathSizer );
     this.toolsControl.sizer.add( this.MLDenoisePathSizerSectionLabel );
     this.toolsControl.sizer.add( this.MLDenoisePathSizer );
+    this.toolsControl.sizer.add( this.MLStarExtractionPathSizerSectionLabel );
+    this.toolsControl.sizer.add( this.MLStarExtractionPathSizer );
     this.toolsControl.visible = false;
 
    // -------------------------------------------------------------------------
@@ -277,6 +281,10 @@ function main() {
 
    var dialog = new AutoIntegrateImageEnhancementsDialog();
    dialog.execute();
+
+   // Stop live preview and close its windows, do it here so it is done also
+   // when the dialog is closed from the window close button
+   dialog.enhancements_gui.close_undo_images(true);
 }
 
 main();

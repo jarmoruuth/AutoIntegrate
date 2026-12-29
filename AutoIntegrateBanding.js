@@ -49,8 +49,8 @@ constructor() {
 
     // init members
     this.targetImage=null;  // image to which operation is done
-    this.convertedTargetImage=null;  // target image converted to float or doubles
-    this.fixupImage=null;   // image that contains the fix values, assuming dAmount 1.0
+    this.convertedImage=null;  // target image converted to float or doubles, or the target image itself
+    this.fixImage=null;   // image that contains the fix values, assuming dAmount 1.0
     this.resultImage=null;  //result image
  
     //numeric params with their defaults
@@ -102,7 +102,11 @@ constructor() {
     };  //setAmount()
  
     /// function to set highlightProtect mode
+    /// If sigmaValue is not given then the current sigma value is used.
     this.setHighlightProtect=function(doHighlightProtect,sigmaValue){
+       if (sigmaValue==undefined){
+          sigmaValue=this.dSigma;
+       }
        if ( this.DEBUGGING_MODE_ON ){
           console.writeln("SetHighlightProtect=",doHighlightProtect,sigmaValue);
        }
@@ -212,17 +216,30 @@ constructor() {
              // FIXME maybe use new noise estimate functionality as used by imageIntegration.
              var dGlobalSigma=1.4826*targetImage.avgDev();
  
-             // Chec image statistics. If highlight protect, ignore unusually bright pixels.
+             // If highlight protect, ignore unusually bright pixels in row medians.
              if ( this.DEBUGGING_MODE_ON ){
                 console.writeln("BandingEngine.doStatistics(), dGlobalSigma=",dGlobalSigma,", dSigma=",this.dSigma, ", doHiglightProtect=",this.bDoHighlightProtect);
              }
 
+             // Use range clipping to reject bright pixels. Target image can be the image in
+             // the view so save old values and restore them after the channel is done.
+             var oldLowRangeClippingEnabled=targetImage.lowRangeClippingEnabled;
+             var oldHighRangeClippingEnabled=targetImage.highRangeClippingEnabled;
+             var oldRangeClipHigh=targetImage.rangeClipHigh;
+             if (this.bDoHighlightProtect){
+                targetImage.lowRangeClippingEnabled=false;
+                targetImage.highRangeClippingEnabled=true;
+                targetImage.rangeClipHigh=rGBGlobalMedian+this.dSigma*dGlobalSigma;
+             }
+
              //now determine the medians for each row.
+             var bAborted=false;
              var lineRect=new Rect(targetWidth,1);
              for (var row=0; row<targetHeight;++row) {
                 var statusString="Computing statistics for channel "+chan+", row "+row;
                 if(!this.statusFunction(statusString,false)) {
-                   return;
+                   bAborted=true;
+                   break;
                 }
                 lineRect.moveTo(0,row);
                 targetImage.selectedRect=lineRect;
@@ -230,8 +247,21 @@ constructor() {
                 var rGBRowMedian=targetImage.median();
                 // store fix factor into fixImage
                 var fixFactor=rGBGlobalMedian-rGBRowMedian;
+                if (this.bDoHighlightProtect && rGBRowMedian==0){
+                   // Median is zero if all pixels in the row were rejected, do not change the row
+                   fixFactor=0;
+                }
                 fixImage.fill(fixFactor);  //much faster than apply()!
              }  // for row
+
+             if (this.bDoHighlightProtect){
+                targetImage.rangeClipHigh=oldRangeClipHigh;
+                targetImage.lowRangeClippingEnabled=oldLowRangeClippingEnabled;
+                targetImage.highRangeClippingEnabled=oldHighRangeClippingEnabled;
+             }
+             if (bAborted){
+                return;
+             }
           }  //for channel
  
  
@@ -299,6 +329,7 @@ constructor() {
           resultImage.apply(clipImage,ImageOp.Max);
           clipImage.fill(1.0);
           resultImage.apply(clipImage,ImageOp.Min);
+          clipImage.free();
           this.statusFunction("Fixing image done",true);
           this.bRedoResult=false;
        }  //if RedoResult
@@ -339,16 +370,45 @@ constructor() {
        return result;
     };  // function getLastResult()
  
-    /// do the actual work on target view
+    /// free working images, everything is recomputed when needed next time
+    this.freeImages=function(){
+       // Without a conversion the converted image is the target image, do not free that
+       if (this.convertedImage!=null && this.convertedImage!=this.targetImage){
+          this.convertedImage.free();
+       }
+       if (this.fixImage!=null){
+          this.fixImage.free();
+       }
+       if (this.resultImage!=null){
+          this.resultImage.free();
+       }
+       this.targetImage=null;
+       this.convertedImage=null;
+       this.fixImage=null;
+       this.resultImage=null;
+       this.bRedoConvert=true;
+       this.bRedoStatistics=true;
+       this.bRedoResult=true;
+    };  //function freeImages()
+ 
+    /// do the actual work on target view. Working images are freed at the end so
+    /// setTargetImage() must be called before each doit().
     this.doit=function(targetView){
-       this.doResult();
-       // Tell the core application that we are going to change this view.
-       // Without doing this, we'd have just read-only access to the view's image.
-       targetView.beginProcess();
-       targetView.image.resetSelections();
-       targetView.image.assign( this.resultImage );
-       // end transaction
-       targetView.endProcess();
+       try {
+          this.doResult();
+          // Tell the core application that we are going to change this view.
+          // Without doing this, we'd have just read-only access to the view's image.
+          targetView.beginProcess();
+          try {
+             targetView.image.resetSelections();
+             targetView.image.assign( this.resultImage );
+          } finally {
+             // end transaction
+             targetView.endProcess();
+          }
+       } finally {
+          this.freeImages();
+       }
      };   //function doit
 } // constructor
 

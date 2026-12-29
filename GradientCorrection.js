@@ -3,7 +3,7 @@
 // ****************************************************************************
 
 #engine v8
-#feature-id    AutoIntegrate  > Gradient Correction
+#feature-id    GradientCorrection : AutoIntegrate  > Gradient Correction
 #feature-info  Gradient Correction using AutoIntegrate tools.
 
 #ifndef NO_SOLVER_LIBRARY
@@ -102,6 +102,10 @@ class AutoIntegrateGradientCorrectionDialog extends Dialog {
     setPreviewImage()
     {
         if (this.global.debug) console.writeln("AutoIntegrateGradientCorrectionDialog::setPreviewImage");
+        if (this.previewImage == null) {
+            // No image selected yet
+            return;
+        }
         if (this.autoSTF) {
             this.previewControl.SetImage(this.autoSTFPreviewImage, this.previewTxt);
         } else {
@@ -124,13 +128,22 @@ class AutoIntegrateGradientCorrectionDialog extends Dialog {
         if (txt == null) {
             txt = imgWin.mainView.id + " [Preview]";
         }
-        this.previewTxt = txt;
-        this.previewImage = imgWin.mainView.image;
         // make a stretched copy of the image for AutoSTF preview
         var tempWindow = this.util.copyWindowEx(imgWin, "tmp_preview_window", true);
-        this.engine.autoStretch(tempWindow);
-        this.autoSTFPreviewImage = new Image(tempWindow.mainView.image);
-        tempWindow.forceClose();
+        try {
+            this.engine.autoStretch(tempWindow);
+            var newAutoSTFPreviewImage = new Image(tempWindow.mainView.image);
+        } finally {
+            tempWindow.forceClose();
+        }
+        // Replace old images only when the stretched image is ready, so there are always both images or none
+        if (this.autoSTFPreviewImage != null) {
+            // Preview control has its own bitmap. Do not free previewImage, it is the image of the target window.
+            this.autoSTFPreviewImage.free();
+        }
+        this.autoSTFPreviewImage = newAutoSTFPreviewImage;
+        this.previewImage = imgWin.mainView.image;
+        this.previewTxt = txt;
     }
 
     setPreviewIdReset(id, keep_zoom, histogramInfo)
@@ -252,10 +265,10 @@ class AutoIntegrateGradientCorrectionDialog extends Dialog {
         this.guitools.exclusionAreasTargetImageName = target_image_id;
     }
     this.targetImageSizer = this.enhancements_gui.createTargetImageSizer(this);
-    this.enhancements_gui.apply_completed_callback = (apply_ok) => {
-        // We do gradient correction here so we set the value to true
-        // With reset option it may have been reset to false (default)
-        this.global.par.enhancements_GC.val = true;
+    this.enhancements_gui.before_apply_callback = () => {
+        // Use only the option of this script. It may have been set to false with Reset button,
+        // and other options may be set in saved settings.
+        this.util.resetHiddenEnhancementsOptions(this.global.par.enhancements_GC);
     };
     this.targetImageGroupBox = new GroupBox(this);
     this.targetImageGroupBox.title = "Target image";
@@ -266,15 +279,12 @@ class AutoIntegrateGradientCorrectionDialog extends Dialog {
    // -------------------------------------------------------------------------
 
     this.createGradientCorrectionSizer = this.guitools.createGradientCorrectionSizer(this);
-    this.createGraXpertGradientCorrectionSection = this.guitools.createGraXpertGradientCorrectionSizer(this);
 
     this.gradientCorrectionSettingsControl = new Control( this );
     this.gradientCorrectionSettingsControl.sizer = new VerticalSizer;
     this.gradientCorrectionSettingsControl.sizer.margin = 6;
     this.gradientCorrectionSettingsControl.sizer.spacing = 4;
     this.gradientCorrectionSettingsControl.sizer.add( this.createGradientCorrectionSizer );
-    this.gradientCorrectionSettingsControl.sizer.add( this.createGraXpertGradientCorrectionSection.section );
-    this.gradientCorrectionSettingsControl.sizer.add( this.createGraXpertGradientCorrectionSection.control );
     this.gradientCorrectionSettingsControl.sizer.addStretch();  
     this.gradientCorrectionSettingsControl.visible = true;
 
