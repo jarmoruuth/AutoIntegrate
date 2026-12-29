@@ -674,6 +674,7 @@ getStoryScript()
             "      [/^(ImageIntegration|FastIntegration)/, 'Integrated the images', ''],",
             "      [/Drizzle/i, 'Integrated with drizzle', 'Used drizzle to recover resolution from dithered subframes.'],",
             "      [/^LinearFit/, 'Applied linear fit', 'Matched channel intensity distributions to a reference channel.'],",
+            "      [/^NarrowbandNormalization/, 'Normalized narrowband channels', 'Balanced OIII and SII signal against the Ha channel.'],",
             "      [/^Crop/, 'Cropped stacking borders', 'Cropped to the common overlapping area across frames.'],",
             "      [/^ImageSolver/, 'Plate-solved the image', 'Added an astrometric WCS solution for catalog-based tools.'],",
             "      [/^(GradientCorrection|MultiscaleGradientCorrection|AutomaticBackgroundExtractor|DynamicBackgroundExtraction|DBE)/, 'Corrected gradients', 'Removed sky background gradients.'],",
