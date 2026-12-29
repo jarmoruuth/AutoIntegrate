@@ -1855,7 +1855,7 @@ updatePreviewNoImageInControl(control)
             startup_text.push("Visit the following resources for more information:");
             startup_text.push(" - AutoIntegrate documentation: " + this.global.autointegrateinfo_link);
             startup_text.push(" - AutoIntegrate user support forum: https://forums.ruuth.xyz/");
-            startup_text.push(" - AutoIntegrate video tutorials: https://www.youtube.com/@JarmoRuuth");
+            startup_text.push(" - AutoIntegrate video tutorials: https://www.youtube.com/@AutoIntegratePI");
       } else if (this.ppar.savedVersion != this.global.autointegrate_version) {
             // Started with a new version, show the version info
             if (this.global.debug) console.writeln("Started with a new version, show the version info");
