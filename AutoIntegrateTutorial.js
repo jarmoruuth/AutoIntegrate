@@ -240,8 +240,8 @@ constructor(global, util) {
         this.videoButton.text = "🎥 Video Tutorials";
         this.videoButton.toolTip = "Watch video guides on YouTube";
         this.videoButton.onClick = () => {
-            console.writeln("Videos: https://www.youtube.com/watch?v=so8T765h-Kc");
-            Dialog.openBrowser("https://www.youtube.com/watch?v=so8T765h-Kc");
+            console.writeln("Videos: https://youtu.be/DUAv-icPKFA");
+            Dialog.openBrowser("https://youtu.be/DUAv-icPKFA");
         };
         
         // Credits button
