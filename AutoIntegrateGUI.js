@@ -1880,16 +1880,12 @@ updatePreviewNoImageInControl(control)
 
             if (startup_text != null) {
                   var linecount = startup_text.length;
-                  var maxrowlen = 0;
-                  var maxtxt = "";
+                  // Measure all lines, the line with most characters is not always the widest
+                  var txtWidth = 0;
                   for (var i = 0; i < linecount; i++) {
-                        if (startup_text[i].length > maxrowlen) {
-                              maxrowlen = startup_text[i].length;
-                              maxtxt = startup_text[i];
-                        }
+                        txtWidth = Math.max(txtWidth, graphics.font.width(startup_text[i]));
                   }
 
-                  var txtWidth = graphics.font.width(maxtxt);
                   var lineheight = graphics.font.height + 4; 
                   var txtHeight = lineheight * linecount;
 
