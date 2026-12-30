@@ -39,6 +39,8 @@ constructor(global) {
 
       this.last_memory_used_mb = null;
 
+      this.progress_file = null;    // live progress file of the current run, null if not used
+
 } // constructor
 
 /* Set optional GUI object to update GUI components.
@@ -2277,17 +2279,94 @@ printMemoryStatus(txt = "", only_if_changed = false)
       console.writeln("Memory status: " + used_mb + " MB used" + (txt ? " - " + txt : ""));
 }
 
-// Report processing progress to the test program. Test program writes it
-// immediately to a file so we can see where processing was if PixInsight crashes.
-testProgress(txt)
+// Live progress file. Each processing step is written to the file immediately so we can
+// see where processing was if PixInsight crashes. AutoIntegrate.log is written only at the
+// end so it is not available after a crash. The file is overwritten on each run.
+//
+// Output directory is not known when processing starts, so lines are kept in memory until
+// progressFileOpen is called.
+progressFileStart(txt)
 {
+      this.progress_file = { path: null, lines: [], start_time: Date.now(), failures: 0 };
+      this.progressFileWrite(txt + ", " + (new Date).toString());
+}
+
+// Create the file to the AutoProcessed directory and write lines collected so far
+progressFileOpen()
+{
+      if (this.progress_file == null || this.progress_file.path != null || this.global.outputRootDir == "") {
+            return;
+      }
+      var processedPath = this.combinePath(this.global.outputRootDir, this.global.AutoProcessedDir);
+      if (!File.directoryExists(this.removePathEndSlash(processedPath))) {
+            return;
+      }
+      this.progress_file.path = this.ensurePathEndSlash(processedPath) + "AutoIntegrateProgress.log";
+      this.progress_file.create = true;
+      this.progressFileFlush();
+}
+
+// Add a line with seconds from the start of the run and used/total system memory
+progressFileWrite(txt)
+{
+      if (this.progress_file == null) {
+            return;
+      }
+      var total_mb = Math.round(System.physicalMemoryStatus().totalBytes / (1024 * 1024));
+      var elapsed = ((Date.now() - this.progress_file.start_time) / 1000).toFixed(1);
+      this.progress_file.lines.push(elapsed.padStart(8) + " s  " + this.getMemoryUsedMB() + "/" + total_mb + " MB  " + txt);
+      if (this.progress_file.path != null) {
+            this.progressFileFlush();
+      }
+}
+
+// Write lines to the file. File is closed after each write so the lines are not lost if
+// PixInsight crashes. Some other program, like a virus scanner, may lock the file briefly.
+// In that case lines are kept and written with the next line.
+progressFileFlush()
+{
+      var file = new File();
+      try {
+            if (this.progress_file.create) {
+                  file.createForWriting(this.progress_file.path);
+                  this.progress_file.create = false;
+            } else {
+                  file.openOrCreate(this.progress_file.path);
+                  file.seekEnd();
+            }
+            file.outTextLn(this.progress_file.lines.join("\n"));
+            file.close();
+            this.progress_file.lines = [];
+            this.progress_file.failures = 0;
+      } catch (e) {
+            try { file.close(); } catch (e2) {}
+            this.progress_file.failures++;
+            if (this.progress_file.failures >= 10) {
+                  // The file is only for problem solving, so continue processing without it
+                  console.warningln("Could not write " + this.progress_file.path + ", continue without it");
+                  this.progress_file = null;
+            }
+      }
+}
+
+// Last line of the run. If it is missing then processing did not end normally.
+progressFileEnd(txt)
+{
+      this.progressFileWrite(txt);
+      this.progress_file = null;
+}
+
+// Report processing progress to the live progress file and to the test program
+reportProgress(txt)
+{
+      this.progressFileWrite(txt);
       if (this.global.test_progress_callback == null) {
             return;
       }
       try {
             this.global.test_progress_callback(txt + " (" + this.getMemoryUsedMB() + " MB used)");
       } catch (e) {
-            console.criticalln("testProgress failed: " + e);
+            console.criticalln("reportProgress failed: " + e);
       }
 }
 
@@ -2295,7 +2374,7 @@ addProcessingStep(txt)
 {
       console.noteln("AutoIntegrate: " + txt);
       this.printMemoryStatus(txt, true);
-      this.testProgress(txt);
+      this.reportProgress(txt);
       this.global.processing_steps = this.global.processing_steps + "\n" + txt;
       if (this.step_recorder != null) {
             this.step_recorder.recordLog(txt);

@@ -751,7 +751,7 @@ flowchartRemoveListRange(first, last)
 // If auto is true the operation was selected by an Auto option
 flowchartOperation(txt, auto = false)
 {
-      this.util.testProgress("Process begin " + txt);
+      this.util.reportProgress("Process begin " + txt);
       if (!this.flowchart_active) {
             return null;
       }

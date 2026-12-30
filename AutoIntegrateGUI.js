@@ -405,6 +405,7 @@ generateNewFlowchartData(parent, before_processing = false)
       try {
             this.engine.autointegrateProcessingEngine(parent, false, false, "Generate flowchart data");
       } catch (x) {
+            this.util.progressFileEnd("Generate flowchart data stopped: " + x);
             if (before_processing) {
                   this.util.addWarningStatus("Could not get flowchart data before processing, flowchart is generated during processing: " + x);
             } else {
@@ -820,6 +821,7 @@ Autorun(parent)
                   catch(err) {
                         console.criticalln(err);
                         console.criticalln("Processing stopped!");
+                        this.util.progressFileEnd("Processing stopped: " + err);
                         this.flowchart.flowchartStopped(this.global.processing_canceled, err);
                         this.engine.writeProcessingStepsAndEndLog(null, false, null, true);
                         this.engine.saveFailedFlowchartReport();
@@ -4389,6 +4391,7 @@ newAutoContinueButton(parent, toolbutton)
             catch(err) {
                   console.criticalln(err);
                   console.criticalln("Processing stopped!");
+                  this.util.progressFileEnd("Processing stopped: " + err);
                   this.flowchart.flowchartStopped(this.global.processing_canceled, err);
                   this.engine.writeProcessingStepsAndEndLog(null, true, null, true);
                   this.engine.saveFailedFlowchartReport();

@@ -1371,6 +1371,7 @@ engine_end_process(node, imgWin = null, process_name = null, copy_image = true)
       if (this.global.debug) console.writeln("engine_end_process");
       if (node) {
             console.writeln("Process end " + node.txt);
+            this.util.progressFileWrite("Process end " + node.txt);
             if (!this.global.get_flowchart_data) {
                   this.flowchart.flowchartOperationEnd(node);
             }
@@ -13901,6 +13902,7 @@ createChannelImages(parent, auto_continue)
                         this.util.throwFatalError("RGB stars option is selected but no R, G, B images found.");
                   }
             }
+            this.util.progressFileOpen();
             return this.retval.SUCCESS;
 
       } else {
@@ -13913,6 +13915,7 @@ createChannelImages(parent, auto_continue)
                   this.util.ensureDir(this.global.outputRootDir);
                   this.util.ensureDir(this.util.combinePath(this.global.outputRootDir, this.global.AutoOutputDir));       // For temp files during processing
                   this.util.ensureDir(this.util.combinePath(this.global.outputRootDir, this.global.AutoProcessedDir));    // For AutoIntegrate.log
+                  this.util.progressFileOpen();
                   this.calibrate.calibrateEngine(null);
                   return this.retval.INCOMPLETE;
             }
@@ -13948,6 +13951,7 @@ createChannelImages(parent, auto_continue)
             this.util.ensureDir(this.global.outputRootDir);
             this.util.ensureDir(this.util.combinePath(this.global.outputRootDir, this.global.AutoOutputDir));
             this.util.ensureDir(this.util.combinePath(this.global.outputRootDir, this.global.AutoProcessedDir));
+            this.util.progressFileOpen();
 
             if (this.global.get_flowchart_data) {
                   // Filter files for this.global.get_flowchart_data.
@@ -18171,6 +18175,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
 
       console.writeln("Start AutoIntegrate processing...");
       this.util.printMemoryStatus("Start processing");
+      this.util.progressFileStart(txt);
 
        this.stepno = 1;
        this.global.imageanalysis_call_count = 0;
@@ -18301,6 +18306,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
        let create_channel_images_ret = this.createChannelImages(parent, auto_continue);
        if (create_channel_images_ret == this.retval.ERROR) {
              console.criticalln("Failed!");
+             this.util.progressFileEnd("Processing failed");
              this.util.endLog();
              this.global.is_processing = this.global.processing_state.none;
              return null;
@@ -19019,6 +19025,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
                   this.util.stopTimer(start_timer, "Write executed processes as JavaScript file");
             }
       }
+      this.util.progressFileEnd("Processing completed");
       this.global.is_processing = this.global.processing_state.none;
 
       console.flush();
