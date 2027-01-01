@@ -976,6 +976,7 @@ PAGE = '''<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__PAGETITLE__</title>
+<link rel="icon" type="image/png" sizes="48x48" href="AutoIntegrate-favicon.png">
 <style>
 * { box-sizing: border-box; }
 body { font-family: Arial, Helvetica, sans-serif; margin: 0; color: #222; background: #fff;
