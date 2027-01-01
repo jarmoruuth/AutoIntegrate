@@ -5677,7 +5677,8 @@ AutoIntegrateDialog()
       this.imageintegration_clipping_CheckBox = this.guitools.newCheckBox(this, "No ImageIntegration clipping", this.par.skip_imageintegration_clipping, 
             "<p>Do not use clipping in ImageIntegration</p>" );
       this.crop_to_common_area_CheckBox = this.guitools.newCheckBox(this, "Crop to common area", this.par.crop_to_common_area, 
-            "<p>Crop all channels to area covered by all images</p>" +
+            "<p>Crop all channels to the area covered by most of the images. By default about 80% of the images must cover the area, counted from the images of all filters together. " +
+            "The limit can be changed in the <i>Crop settings</i> section.</p>" +
             "<p>Crop information is saved as a crop preview in the AutoCropInfo image. AutoContinue uses " +
             "the AutoCropInfo image to crop the images. The crop area can be adjusted by changing the crop preview.</p>" );
       this.RRGB_image_CheckBox = this.guitools.newCheckBox(this, "RRGB image", this.par.RRGB_image, 
@@ -7029,7 +7030,8 @@ AutoIntegrateDialog()
       this.CropToleranceSpinBox = this.guitools.newSpinBox(this, this.par.crop_tolerance, 0, 100, this.CropToleranceLabel.toolTip);
       this.cropUseRejectionLowCheckBox = this.guitools.newCheckBox(this, "Use rejection low", this.par.crop_use_rejection_low, "Use rejection_low from ImageIntegration instead of integrated data to calculate crop amount.");
       this.cropRejectionLowLimitEdit = this.guitools.newNumericEdit(this, "Limit", this.par.crop_rejection_low_limit, 0, 1, 
-            "<p>Limit value for detecting crop edges. Values below the limit are considered to be inside the cropped area.</p>" +
+            "<p>Limit value for detecting crop edges. It is the share of images that can be missing at the edge of the cropped area. " +
+            "With 0.2 about 80% of the images must cover the area, with 0 all images must cover it. Images of all filters are counted together.</p>" +
             "<p>This value is used only if rejection low is selected.</p>");
       this.cropCheckLimitEdit = this.guitools.newNumericEdit(this, "Warning limit", this.par.crop_check_limit, 0, 100, 
             "<p>Warning limit value in percentages. If image is cropped more than the warning limit percentage a warning message is printed at the end of processing.</p>" +
