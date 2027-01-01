@@ -44,7 +44,7 @@ constructor(guitools, util, global, preview) {
       ABSOLUTE: 1
    };
 
-   this.selective_color_preset_values = [ 'None', 'Gold and Blue' ];
+   this.selective_color_preset_values = [ 'None', 'Gold and Blue', 'HOO Gold' ];
 
    this.SelectiveColorEngine();
 
@@ -504,6 +504,9 @@ applyPreset(name) {
             this.data.adjustments[this.ColorRange.YELLOWS] = [-100,25,0,0];
             this.data.adjustments[this.ColorRange.GREENS] = [-100,-25,0,0];
             this.data.adjustments[this.ColorRange.CYANS] = [-1,-25,-100,0];
+            break;
+        case 'HOO Gold':
+            this.data.adjustments[this.ColorRange.YELLOWS] = [-25,-15,100,0];
             break;
         default:
             this.util.throwFatalError("Unknown preset " + name);

@@ -218,7 +218,7 @@ RULES = [
      r'|force_file_name_filter|skip_autodetect_filter|skip_autodetect_imagetyp)$', 'files'),
     (r'^(create_superbias|bias_|pre_calibrate_darks|optimize_darks|dark_master_files'
      r'|flat_dark_master_files|flat_master_files|stars_in_flats|use_darks_on_flat_calibrate'
-     r'|auto_output_pedestal|output_pedestal|debayer_pattern|extract_channel_mapping)',
+     r'|auto_output_pedestal|output_pedestal|debayer_pattern|extract_channel_mapping|extract_channel_ha_leak)',
      'calibration'),
     (r'^(fix_column_defects|fix_row_defects|skip_cosmeticcorrection|cosmetic_correction_'
      r'|banding_reduction)', 'cosmetic'),

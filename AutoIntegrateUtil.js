@@ -2517,6 +2517,7 @@ getNonStarlessOptions()
             this.par.enhancements_smaller_stars,
             this.par.enhancements_normalize_channels,
             this.par.enhancements_adjust_channels,
+            this.par.enhancements_color_curves,
             this.par.enhancements_shadow_enhance,
             this.par.enhancements_highlight_enhance,
             this.par.enhancements_gamma,

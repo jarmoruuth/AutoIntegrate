@@ -138,6 +138,8 @@ constructor(global, util, flowchart) {
       this.crop_truncate_amount = null;       // used when cropping channel images
       this.crop_lowClipImageName = null;      // integrated image used to calculate this.crop_truncate_amount
       this.crop_lowClipImage_changed = false; // changed flag for saving to disk
+      this.batch_warning = null;              // warning added to all images in multiple mappings
+      this.batch_crop_info_name = null;       // crop information image used by the first palette in multiple mappings
 
       this.save_processed_images = true;     // save processed L+RGB images to disk while they still are linear
 
@@ -5549,6 +5551,88 @@ narrowbandNormalizationUnscreened(stats, shadow_point)
       return { bp: bp, U: U };
 }
 
+// Find sky areas of an image. Returns rectangles of the darkest tenth of the tiles in a 32x32 grid.
+// Outermost tiles are skipped to avoid stacking edges.
+narrowbandNormalizationSkyAreas(id)
+{
+      const grid = 32;
+      var image = ImageWindow.windowById(id).mainView.image;
+      var w = Math.floor(image.width / grid);
+      var h = Math.floor(image.height / grid);
+      if (w < 4 || h < 4) {
+            return [];
+      }
+      var tiles = [];
+      for (var ty = 1; ty < grid - 1; ty++) {
+            for (var tx = 1; tx < grid - 1; tx++) {
+                  var rect = new Rect(tx * w, ty * h, (tx + 1) * w, (ty + 1) * h);
+                  var median = 0;
+                  for (var c = 0; c < image.numberOfChannels; c++) {
+                        median += image.median(rect, c, c);
+                  }
+                  tiles.push({ rect: rect, median: median });
+            }
+      }
+      tiles.sort((a, b) => a.median - b.median);
+      return tiles.slice(0, Math.ceil(tiles.length * 0.1)).map((t) => t.rect);
+}
+
+// Mean level of the sky areas without stars. Mean is used instead of median since normalization
+// stretches only the upper half of the noise. It raises the mean level, that is seen as
+// the background color after noise reduction, but does not change the median much.
+narrowbandNormalizationSkyMean(id, areas, channel = 0)
+{
+      var image = ImageWindow.windowById(id).mainView.image;
+      var sum = 0;
+      var count = 0;
+      for (var i = 0; i < areas.length; i++) {
+            var samples = new Float32Array(areas[i].width * areas[i].height);
+            image.getSamples(samples, areas[i], channel);
+            var median = image.median(areas[i], channel, channel);
+            var limit = 4 * 1.4826 * image.MAD(median, areas[i], channel, channel);
+            for (var j = 0; j < samples.length; j++) {
+                  if (Math.abs(samples[j] - median) <= limit) {
+                        sum += samples[j];
+                        count++;
+                  }
+            }
+      }
+      return count > 0 ? sum / count : null;
+}
+
+// Match sky levels of G and B channels to the R channel in a linear RGB image that is
+// combined from normalized channels. Normalization makes the sky noise of O and S
+// uneven, so noise reduction moves their sky level a little from the mean level that
+// was matched to H. Without this HOO images got a slightly red sky.
+narrowbandNormalizationMatchRGBSky(win)
+{
+      if (!this.util.findKeywordName(win, "AutoNBNormalization") || win.mainView.image.numberOfChannels != 3) {
+            return;
+      }
+      var id = win.mainView.id;
+      var areas = this.narrowbandNormalizationSkyAreas(id);
+      var levels = [ 0, 1, 2 ].map((c) => this.narrowbandNormalizationSkyMean(id, areas, c));
+      if (levels.some((l) => l == null)) {
+            return;
+      }
+      this.util.addProcessingStepAndStatusInfo("Narrowband normalization, match sky levels on " + id);
+      console.writeln("narrowbandNormalizationMatchRGBSky, sky levels " + levels.join(", "));
+
+      var P = new PixelMath;
+      P.expression = "$T";
+      P.expression1 = "$T + (" + (levels[0] - levels[1]) + ")";
+      P.expression2 = "$T + (" + (levels[0] - levels[2]) + ")";
+      P.useSingleExpression = false;
+      P.createNewImage = false;
+      P.truncate = true;
+
+      win.mainView.beginProcess(UndoFlag.NoSwapFile);
+      P.executeOn(win.mainView);
+      win.mainView.endProcess();
+
+      this.printAndSaveProcessValues(P, "NBN_sky_RGB", id);
+}
+
 /* Narrowband normalization of channel images. Based on the NarrowbandNormalization
  * process by Bill Blanshan and Mike Cranfield, as described in its documentation.
  * Unlike in the original, the brightest pixels are excluded from the statistics
@@ -5566,6 +5650,12 @@ narrowbandNormalizationUnscreened(stats, shadow_point)
  * the image than OIII, and matching medians left OIII background above Ha background
  * which gave a cyan background after noise reduction and stretch.
  * Stretched channels already have similar backgrounds.
+ *
+ * Normalization raises the mean sky level of O and S because only pixels above the
+ * background point are stretched. That gave a teal background, so the sky level is
+ * matched again after normalization. With linear data it is matched to the H channel
+ * and with stretched data to the level before normalization. With linear data the
+ * final match is done after noise reduction, see narrowbandNormalizationMatchRGBSky.
  */
 narrowbandNormalization(images, linear_data)
 {
@@ -5609,6 +5699,9 @@ narrowbandNormalization(images, linear_data)
       console.writeln("narrowbandNormalization, " + ref_id + " median " + ref_stats.median + ", min " + ref_stats.minimum +
                       ", apdev " + ref_stats.apdev + ", p99.5 " + ref_stats.high + ", bp " + ref_u.bp + ", U " + ref_u.U +
                       (ref_sky != null ? ", sky " + ref_sky.background : ""));
+
+      var sky_areas = this.narrowbandNormalizationSkyAreas(ref_id);
+      var ref_sky_mean = this.narrowbandNormalizationSkyMean(ref_id, sky_areas);
 
       for (var i = 0; i < targets.length; i++) {
             var id = targets[i];
@@ -5654,12 +5747,29 @@ narrowbandNormalization(images, linear_data)
             P.createNewImage = false;
             P.truncate = true;
 
+            var target_sky_mean = linear_data ? ref_sky_mean : this.narrowbandNormalizationSkyMean(id, sky_areas);
+
             var win = ImageWindow.windowById(id);
             win.mainView.beginProcess(UndoFlag.NoSwapFile);
             P.executeOn(win.mainView);
             win.mainView.endProcess();
 
             this.printAndSaveProcessValues(P, "NBN_" + channel, id);
+
+            var sky_mean = this.narrowbandNormalizationSkyMean(id, sky_areas);
+            if (sky_mean != null && target_sky_mean != null) {
+                  // Match the sky level again after normalization
+                  console.writeln("narrowbandNormalization, " + id + " sky mean after normalization " + sky_mean + ", match to " + target_sky_mean);
+                  var P = new PixelMath;
+                  P.expression = "$T + (" + (target_sky_mean - sky_mean) + ")";
+                  P.useSingleExpression = true;
+                  P.createNewImage = false;
+                  P.truncate = true;
+                  win.mainView.beginProcess(UndoFlag.NoSwapFile);
+                  P.executeOn(win.mainView);
+                  win.mainView.endProcess();
+                  this.printAndSaveProcessValues(P, "NBN_sky_" + channel, id);
+            }
             this.util.setFITSKeyword(win, "AutoNBNormalization", "true", "Narrowband normalization was done by AutoIntegrate");
       }
       this.util.setFITSKeyword(ImageWindow.windowById(ref_id), "AutoNBNormalization", "true", "Narrowband normalization was done by AutoIntegrate");
@@ -11142,6 +11252,11 @@ runNoiseXTerminator(imgWin)
             P.frequency_scale = 5 * this.par.nxt_frequency_scale.val;
             P.iterations = this.par.nxt_iterations.val;
             P.overlap = this.par.nxt_tile_overlap.val;
+            if (this.process_narrowband && this.par.narrowband_normalization.val && P.overlap < 0.5) {
+                  // Tile borders can be visible in the background with narrowband normalization
+                  console.writeln("Narrowband normalization is used, set tile overlap to 0.5");
+                  P.overlap = 0.5;
+            }
 
             /*
             2026-12-10: Default settings for NoiseXTerminator in RC Astro Suite 2.7
@@ -13451,6 +13566,80 @@ isDualBandExtraction()
       return this.par.extract_channel_mapping.val == 'Dual-band (Ha/OIII)';
 }
 
+// PixelMath expression for O channel from dual-band color images, see extractChannels.
+dualBandOExpression(g, b, ha, ha_median)
+{
+      var expression = "(2*" + g + " + " + b + ")/3";
+      if (this.par.extract_channel_ha_leak.val > 0) {
+            expression = expression + " - " + this.par.extract_channel_ha_leak.val + "*(" + ha + " - " + ha_median + ")";
+      }
+      return expression;
+}
+
+// True if AutoContinue should extract H and O channels from the integrated color image.
+// Images that are made from narrowband channels are not extracted again.
+isDualBandExtractionFromRGB(win)
+{
+      return this.isDualBandExtraction() &&
+             win != null &&
+             win.mainView.image.isColor &&
+             this.util.getKeywordValue(win, "AutoIntegrateNarrowband") != "true";
+}
+
+// True if start images found by autocontinueHasNarrowband are extracted from a color image
+autocontinueExtractsDualBand()
+{
+      return this.preprocessed_images == this.global.start_images.RGB &&
+             this.isDualBandExtractionFromRGB(this.util.findWindow(this.RGB_color_id));
+}
+
+// Extract H and O channels from a linear integrated color image that is made from dual-band
+// images. This is the same as extracting channels from each light file, but it can be used in
+// AutoContinue to try narrowband palettes without integrating the images again.
+// Source image is not changed.
+extractDualBandFromRGB(RGB_id)
+{
+      this.util.addProcessingStepAndStatusInfo("Extract H and O channels from " + RGB_id);
+
+      var source = this.util.findWindow(RGB_id);
+      var ids = [ 'R', 'G', 'B' ].map((channel) => this.extractRGBchannel(RGB_id, channel, true));
+      var rWin = this.util.findWindow(ids[0]);
+
+      var P = new PixelMath;
+      P.expression = this.dualBandOExpression("$T", ids[2], ids[0], rWin.mainView.image.median());
+      P.useSingleExpression = true;
+      P.createNewImage = false;
+      P.truncate = true;
+
+      var gWin = this.util.findWindow(ids[1]);
+      gWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+      P.executeOn(gWin.mainView);
+      gWin.mainView.endProcess();
+      this.printAndSaveProcessValues(P, "extract O", RGB_id);
+      this.util.closeOneWindowById(ids[2]);
+
+      var setChannel = (win, channel) => {
+            win.keywords = source.keywords;
+            win.mainView.id = this.util.ensure_win_prefix("Integration_" + channel);
+            this.util.setFITSKeyword(win, "FILTER", channel, "AutoIntegrate extracted channel");
+            this.util.setFITSKeyword(win, "AutoIntegrateExtracted", "true", "Channel is extracted from a color image");
+            this.util.addScriptWindow(win.mainView.id);
+            win.show();
+            return win.mainView.id;
+      };
+      this.H_id = setChannel(rWin, "H");
+      this.O_id = setChannel(gWin, "O");
+      this.RGB_color_id = null;
+
+      // Continue in the same way as from integrated H and O images
+      this.is_color_files = false;
+      this.is_rgb_files = false;
+      this.is_narrowband_files = true;
+      this.process_narrowband = true;
+      this.channels_extracted = true;
+      this.preprocessed_images = this.global.start_images.L_R_G_B;
+}
+
 // Write extracted channel image to a file and add it to the file list.
 writeExtractedChannel(win, fileName, outputDir, outputExtension, filter, newFileNames)
 {
@@ -13470,7 +13659,10 @@ writeExtractedChannel(win, fileName, outputDir, outputExtension, filter, newFile
 // With dual-band option R channel is saved as H. G and B channels both
 // contain OIII so they are combined into one O channel as a weighted
 // average (2*G + B)/3. Green is weighted by two since there are two green
-// pixels for each blue pixel.
+// pixels for each blue pixel. Green and blue pixels also see some Ha light. That
+// leak is removed from the O channel by subtracting a part of the R channel signal
+// above its median. In Seestar dual-band images G and B followed R with a ratio of
+// about 0.15 - 0.25 also in areas with little OIII.
 extractChannels(fileNames)
 {
       var newFileNames = [];
@@ -13539,7 +13731,13 @@ extractChannels(fileNames)
             }
 
             var rId = this.extractRGBchannel(imageWindow.mainView.id, 'R', true);
-            this.writeExtractedChannel(this.util.findWindow(rId), fileNames[i], outputDir, outputExtension, channel_map[0], newFileNames);
+            var rWin = this.util.findWindow(rId);
+            var rMedian = rWin.mainView.image.median();
+            if (dualband) {
+                  // R is needed to remove Ha leak, keep a copy since the window is closed after writing
+                  var haId = this.util.copyWindow(rWin, this.util.ensure_win_prefix("AutoIntegrate_Ha_leak")).mainView.id;
+            }
+            this.writeExtractedChannel(rWin, fileNames[i], outputDir, outputExtension, channel_map[0], newFileNames);
 
             var gId = this.extractRGBchannel(imageWindow.mainView.id, 'G', true);
             var gWin = this.util.findWindow(gId);
@@ -13549,13 +13747,16 @@ extractChannels(fileNames)
             if (dualband) {
                   // Combine G and B into OIII channel, keep G image and its keywords
                   var P = new PixelMath;
-                  P.expression = "(2*$T + " + bId + ")/3";
+                  P.expression = this.dualBandOExpression("$T", bId, haId, rMedian);
+                  console.writeln("extractChannels, O channel " + P.expression);
                   P.useSingleExpression = true;
                   P.createNewImage = false;
+                  P.truncate = true;
                   gWin.mainView.beginProcess(UndoFlag.NoSwapFile);
                   P.executeOn(gWin.mainView);
                   gWin.mainView.endProcess();
                   this.util.closeOneWindow(bWin);
+                  this.util.closeOneWindowById(haId);
                   this.writeExtractedChannel(gWin, fileNames[i], outputDir, outputExtension, channel_map[1], newFileNames);
             } else {
                   this.writeExtractedChannel(gWin, fileNames[i], outputDir, outputExtension, channel_map[1], newFileNames);
@@ -13724,6 +13925,11 @@ findStartImages(auto_continue, check_base_name, can_update_preview)
             this.is_rgb_files = this.R_id != null && this.G_id != null && this.B_id != null;
             this.is_narrowband_files = this.H_id != null || this.O_id != null;
             this.process_narrowband = this.is_narrowband_files;
+            if (this.H_id != null && this.O_id != null &&
+                this.util.getKeywordValue(this.util.findWindow(this.H_id), "AutoIntegrateExtracted") == "true")
+            {
+                  this.channels_extracted = true;
+            }
             this.preprocessed_images = this.global.start_images.L_R_G_B;
 
       } else if (this.RGB_color_id != null) {
@@ -13738,6 +13944,11 @@ findStartImages(auto_continue, check_base_name, can_update_preview)
             }
             if (this.checkOSCfilter(win)) {
                   this.is_color_files = true;
+            }
+            if (auto_continue && this.isDualBandExtractionFromRGB(win)) {
+                  // H and O channels are extracted in createChannelImages
+                  this.checkWinFilePathForOutputDir(win);
+                  this.process_narrowband = true;
             }
             this.preprocessed_images = this.global.start_images.RGB;
 
@@ -14045,6 +14256,16 @@ createChannelImages(parent, auto_continue)
                                             "<p>Close or rename old images, or change Window Prefix.</p>";
                   this.util.addProcessingStep("Close or rename old images before continuing.");
                   return this.retval.ERROR;
+            }
+            if (this.autocontinueExtractsDualBand()) {
+                  if (this.util.findWindow(this.util.ensure_win_prefix("Integration_RGB")) != null) {
+                        // Combined narrowband image would get the same name as the start image
+                        this.util.addProcessingStep("Start image has the same window prefix, processing not started!");
+                        this.autocontinue_error = "<p>H and O channels cannot be extracted because image " + this.RGB_color_id + " has the same window prefix.</p>" +
+                                                  "<p>Change Window Prefix.</p>";
+                        return this.retval.ERROR;
+                  }
+                  this.extractDualBandFromRGB(this.RGB_color_id);
             }
       } else {
             if (this.preprocessed_images != this.global.start_images.NONE
@@ -16447,6 +16668,9 @@ processRGBimage(RGBmapping)
                   if (this.checkNoiseReduction(this.is_color_files ? 'color' : 'RGB', 'processed')) {
                         this.runNoiseReduction(ImageWindow.windowById(this.RGB_processed_id), this.mask_win, !RGBmapping.stretched);
                   }
+                  if (this.process_narrowband && this.par.narrowband_normalization.val && !this.global.get_flowchart_data) {
+                        this.narrowbandNormalizationMatchRGBSky(ImageWindow.windowById(this.RGB_processed_id));
+                  }
                   /* Add saturation after noise reduction so we do not increase
                    * the color noise before it is removed.
                    */
@@ -16657,6 +16881,22 @@ narrowbandPaletteBatchFinalImage(palette_name, winId, enhancements)
       return palette_image;
 }
 
+// True if AutoContinue uses integrated H and O images, or extracts them from a color image,
+// and there is no S image. Start images are from the last call to autocontinueHasNarrowband.
+autocontinueMissingSChannel()
+{
+      if (this.autocontinueExtractsDualBand()) {
+            return true;
+      }
+      if (this.preprocessed_images != this.global.start_images.L_R_G_B || this.H_id == null || this.O_id == null) {
+            return false;
+      }
+      var S_id = this.util.ensure_win_prefix("Integration_S");
+      return this.S_id == null &&
+             this.findWindowNoPrefixIf(S_id, true) == null &&
+             this.findWindowAutoContinuePrefix(S_id, true) == null;
+}
+
 // Run through all narrowband palette options
 autointegrateNarrowbandPaletteBatch(parent, auto_continue)
 {
@@ -16676,21 +16916,37 @@ autointegrateNarrowbandPaletteBatch(parent, auto_continue)
                   }
             }
       }
+      // Palettes that need S channel are skipped in AutoContinue if there is no S image,
+      // for example when channels are from dual-band images
+      var run_palettes = [];
+      var skipped_palettes = [];
+      var s_channel_missing = auto_continue && this.autocontinueMissingSChannel();
+      for (let palette of this.global.narrowBandPalettes) {
+            let selected = this.par.use_narrowband_multiple_mappings.val
+                              ? current_mappings.some((name) => name.trim() == palette.name)
+                              : palette.all;
+            if (selected) {
+                  let needs_S = /\bS\b/.test(palette.R + "," + palette.G + "," + palette.B);
+                  (s_channel_missing && needs_S ? skipped_palettes : run_palettes).push(palette.name);
+            }
+      }
+      this.batch_warning = null;
+      this.autocontinue_error = null;
+      if (skipped_palettes.length > 0) {
+            var skipped_txt = "Skipped narrowband palettes that need S channel, there is no S image: " + skipped_palettes.join(", ");
+            console.warningln(skipped_txt);
+            if (run_palettes.length == 0) {
+                  this.autocontinue_error = "<p>All selected narrowband palettes need S channel but there is no S image: " +
+                                            skipped_palettes.join(", ") + ".</p>" +
+                                            "<p>Select palettes that use only H and O channels, for example HOO.</p>";
+                  return;
+            }
+      }
       var batch_image_cnt = 0;
+      var first_crop_info_name = null;
       for (var i = 0; i < this.global.narrowBandPalettes.length; i++) {
             console.writeln("autointegrateNarrowbandPaletteBatch loop ", i);
-            var run_this = false;
-            if (this.par.use_narrowband_multiple_mappings.val) {
-                  for (var j = 0; j < current_mappings.length; j++) {
-                        if (this.global.narrowBandPalettes[i].name == current_mappings[j].trim()) {
-                              run_this = true;
-                              break;
-                        }
-                  }
-            } else {
-                  run_this = this.global.narrowBandPalettes[i].all;
-            }
-            if (run_this) {
+            if (run_palettes.includes(this.global.narrowBandPalettes[i].name)) {
                   if (auto_continue) {
                         this.util.ensureDialogFilePath("narrowband batch result files");
                         var txt = "Narrowband palette " + this.global.narrowBandPalettes[i].name + " batch autocontinue";
@@ -16705,7 +16961,14 @@ autointegrateNarrowbandPaletteBatch(parent, auto_continue)
 
                   this.flowchart.flowchartReset();
 
-                  var finalImageId = this.autointegrateProcessingEngine(parent, auto_continue, this.util.is_narrowband_option(), txt);
+                  this.batch_crop_info_name = first_crop_info_name;
+                  this.batch_warning = skipped_palettes.length > 0 ? skipped_txt : null;
+                  try {
+                        var finalImageId = this.autointegrateProcessingEngine(parent, auto_continue, this.util.is_narrowband_option(), txt);
+                  } finally {
+                        this.batch_crop_info_name = null;
+                        this.batch_warning = null;
+                  }
                   if (finalImageId == null) {
                         this.util.throwFatalError("Narrowband palette batch could not process all palettes");
                   }
@@ -16717,6 +16980,9 @@ autointegrateNarrowbandPaletteBatch(parent, auto_continue)
                         image_name = this.narrowbandPaletteBatchFinalImage(this.global.narrowBandPalettes[i].name, this.util.ensure_win_prefix(finalImageId) + "_enh", true);
                         this.util.batchWindowSetPosition(image_name, batch_image_cnt);
                         batch_image_cnt++;
+                  }
+                  if (first_crop_info_name == null) {
+                        first_crop_info_name = this.crop_lowClipImageName;
                   }
                   // next runs are always auto_continue
                   console.writeln("autointegrateNarrowbandPaletteBatch:set auto_continue = true");
@@ -17654,6 +17920,10 @@ findCropInformationAutoContinue()
             let oldLowClipImageName = this.autocontinue_prefix + this.global.crop_info_image_name_old;
             if (this.util.findWindowOrFile(oldLowClipImageName) != null) {
                   lowClipImageName = oldLowClipImageName;
+            } else if (this.batch_crop_info_name != null && this.util.findWindow(this.batch_crop_info_name) != null) {
+                  // Start images of the first palette can have a different prefix
+                  lowClipImageName = this.batch_crop_info_name;
+                  console.writeln("Use crop information from the first palette, " + lowClipImageName);
             }
       }
       this.crop_lowClipImageName = lowClipImageName;       // save the name for minimizing
@@ -18455,6 +18725,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
        this.global.processing_steps = "";
        this.global.processing_errors = "";
        this.global.processing_warnings = "";
+       this.util.addWarningStatus(this.batch_warning);     // ignored if null
        this.global.all_windows = [];
        this.global.iconPoint = null;
        this.H_in_R_channel = false;

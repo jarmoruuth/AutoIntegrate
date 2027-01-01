@@ -525,7 +525,7 @@ enhancementsDarkerHighlights(imgWin, maskWin)
       // this.guiUpdatePreviewWin(imgWin);
 }
 
-enhancementsAdjustChannels(imgWin)
+enhancementsAdjustChannels(imgWin, maskWin)
 {
       if (this.par.enhancements_adjust_channels_only_k.val) {
             this.addEnhancementsStep("Adjust all channels, K " + this.par.enhancements_adjust_R.val);
@@ -534,10 +534,63 @@ enhancementsAdjustChannels(imgWin)
       }
       var node = this.flowchart.flowchartOperation("PixelMath:adjust channels");
 
-      var P = this.engine.runPixelMathExpressions(imgWin, this.enhancementsAdjustChannelsExpressions());
+      var P = this.runAdjustChannels(imgWin, this.par.enhancements_adjust_channels_mask.val ? maskWin : null);
 
       this.engine.printAndSaveProcessValues(P, "", imgWin.mainView.id);
       this.engine.engine_end_process(node);
+}
+
+// Adjust channels without logging. If mask is given only light parts of the image are changed.
+runAdjustChannels(imgWin, maskWin)
+{
+      if (maskWin != null) {
+            this.engine.setMaskChecked(imgWin, maskWin);
+            imgWin.maskInverted = false;
+      }
+      try {
+            return this.engine.runPixelMathExpressions(imgWin, this.enhancementsAdjustChannelsExpressions());
+      } finally {
+            if (maskWin != null) {
+                  imgWin.removeMask();
+            }
+      }
+}
+
+// Color curves, move colors towards blue or yellow with CIE b* curve and towards green or
+// magenta with CIE a* curve, and change color strength with CIE c* curve. Only light parts of the image are changed.
+enhancementsColorCurves(imgWin, maskWin)
+{
+      this.addEnhancementsStep("Color curves, blue/yellow " + this.par.enhancements_color_curves_blue.val + ", green/magenta " + this.par.enhancements_color_curves_green.val + ", color strength " + this.par.enhancements_color_curves_strength.val);
+      var node = this.flowchart.flowchartOperation("CurvesTransformation:color curves");
+
+      var P = this.runColorCurves(imgWin, maskWin);
+
+      this.engine.printAndSaveProcessValues(P, "color curves", imgWin.mainView.id);
+      this.engine.engine_end_process(node);
+}
+
+// Run color curves without logging
+runColorCurves(imgWin, maskWin)
+{
+      var P = new CurvesTransformation;
+      P.a = [ [0.00000, 0.00000], [0.49097, 0.49097 - 0.04316 * this.par.enhancements_color_curves_green.val], [1.00000, 1.00000] ];
+      P.b = [ [0.00000, 0.00000], [0.49097, 0.49097 - 0.04316 * this.par.enhancements_color_curves_blue.val], [1.00000, 1.00000] ];
+      P.c = [ [0.00000, 0.00000], [0.43514, 0.43514 + 0.23992 * this.par.enhancements_color_curves_strength.val], [1.00000, 1.00000] ];
+
+      if (maskWin != null) {
+            this.engine.setMaskChecked(imgWin, maskWin);
+            imgWin.maskInverted = false;
+      }
+      imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+      try {
+            P.executeOn(imgWin.mainView, false);
+      } finally {
+            imgWin.mainView.endProcess();
+            if (maskWin != null) {
+                  imgWin.removeMask();
+            }
+      }
+      return P;
 }
 
 // PixelMath expressions for adjust channels, one expression for all channels or one per RGB channel
@@ -1963,6 +2016,8 @@ enhancementsProcessing(parent, id, apply_directly)
                         this.par.enhancements_unsharpmask.val ||
                         (this.par.enhancements_highpass_sharpen.val && !this.par.enhancements_highpass_sharpen_combine_only.val) ||
                         this.par.enhancements_saturation.val ||
+                        (this.par.enhancements_adjust_channels.val && this.par.enhancements_adjust_channels_mask.val) ||
+                        this.par.enhancements_color_curves.val ||
                         (this.par.enhancements_clarity.val && this.par.enhancements_clarity_mask.val);
 
       var enhancementsWin = ImageWindow.windowById(id);
@@ -2134,8 +2189,12 @@ enhancementsProcessing(parent, id, apply_directly)
             this.enhancementsOptionCompleted(this.par.enhancements_normalize_channels);
       }
       if (this.par.enhancements_adjust_channels.val) {
-            this.enhancementsAdjustChannels(enhancementsWin);
+            this.enhancementsAdjustChannels(enhancementsWin, this.engine.mask_win);
             this.enhancementsOptionCompleted(this.par.enhancements_adjust_channels);
+      }
+      if (this.par.enhancements_color_curves.val) {
+            this.enhancementsColorCurves(enhancementsWin, this.engine.mask_win);
+            this.enhancementsOptionCompleted(this.par.enhancements_color_curves);
       }
       if (this.par.enhancements_ET.val) {
             this.enhancementsExponentialTransformation(enhancementsWin, this.engine.mask_win);

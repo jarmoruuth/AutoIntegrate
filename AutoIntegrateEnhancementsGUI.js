@@ -849,8 +849,16 @@ livePreviewOptions()
             },
             {
                   name: "Adjust channels", param: this.par.enhancements_adjust_channels,
-                  run: (previewWin) => {
-                        this.engine.runPixelMathExpressions(previewWin, this.engine.enhancements.enhancementsAdjustChannelsExpressions());
+                  needs_mask: () => this.par.enhancements_adjust_channels_mask.val,
+                  run: (previewWin, maskWin) => {
+                        this.engine.enhancements.runAdjustChannels(previewWin, maskWin);
+                  }
+            },
+            {
+                  name: "Color curves", param: this.par.enhancements_color_curves,
+                  needs_mask: () => true,
+                  run: (previewWin, maskWin) => {
+                        this.engine.enhancements.runColorCurves(previewWin, maskWin);
                   }
             },
             {     // A user created range mask is not available in the live preview, lightness mask is used instead
@@ -1622,10 +1630,15 @@ createEnhancementsControls(parent)
       this.enhancementsAdjustChannelsOnlyKCheckBox = this.guitools.newCheckBox(parent, "Only K", this.par.enhancements_adjust_channels_only_k, enhancementsAdjustChannelsToolTip,
                                                 adjustChannelsUpdated);
 
+      this.enhancementsAdjustChannelsMaskCheckBox = this.guitools.newCheckBox(parent, "Mask", this.par.enhancements_adjust_channels_mask,
+                                                "<p>Use a lightness mask when adjusting channels, so the background changes less than bright areas.</p>",
+                                                adjustChannelsUpdated);
+
       this.enhancementsAdjustChannelsCheckSizer = new HorizontalSizer;
       this.enhancementsAdjustChannelsCheckSizer.spacing = 4;
       this.enhancementsAdjustChannelsCheckSizer.add( this.enhancementsAdjustChannelsCheckBox );
       this.enhancementsAdjustChannelsCheckSizer.add( this.enhancementsAdjustChannelsOnlyKCheckBox );
+      this.enhancementsAdjustChannelsCheckSizer.add( this.enhancementsAdjustChannelsMaskCheckBox );
       this.enhancementsAdjustChannelsCheckSizer.add( this.enhancementsAdjustChannelDefaultsButton );
       this.enhancementsAdjustChannelsCheckSizer.addStretch();
 
@@ -1635,6 +1648,49 @@ createEnhancementsControls(parent)
       this.enhancementsAdjustChannelsSizer.add( this.enhancementsAdjustChannelR );
       this.enhancementsAdjustChannelsSizer.add( this.enhancementsAdjustChannelG );
       this.enhancementsAdjustChannelsSizer.add( this.enhancementsAdjustChannelB );
+
+      var colorCurvesTooltip = "<p>Adjust colors with CurvesTransformation using a lightness mask, so the background changes less than bright areas.</p>" +
+                               "<p>Blue/yellow moves colors towards blue with positive values and towards yellow with negative values (CIE b* curve). " +
+                               "Green/magenta moves colors towards green with positive values and towards magenta with negative values (CIE a* curve). " +
+                               "Strength makes colors stronger with positive values and weaker with negative values (CIE c* curve).</p>" +
+                               "<p>Using Blue/yellow and Strength together brings out blue in narrowband images with gold and blue colors, like HOO Gold palette. " +
+                               "Value 0.5 for both is a good starting point. If gold looks too green, use a small negative Green/magenta value, like -0.1.</p>";
+      this.enhancementsColorCurvesCheckBox = this.guitools.newCheckBox(parent, "Color curves", this.par.enhancements_color_curves, colorCurvesTooltip,
+                                                () => { this.livePreviewUpdate(); });
+      var colorCurvesUpdated = (user_changed) => { this.livePreviewSliderChanged(this.enhancementsColorCurvesCheckBox, user_changed); };
+      this.enhancementsColorCurvesBlue = this.guitools.newNumericControl2(parent, "Blue/yellow", this.par.enhancements_color_curves_blue, -1, 1, colorCurvesTooltip, colorCurvesUpdated);
+      this.enhancementsColorCurvesGreen = this.guitools.newNumericControl2(parent, "Green/magenta", this.par.enhancements_color_curves_green, -1, 1, colorCurvesTooltip, colorCurvesUpdated);
+      this.enhancementsColorCurvesStrength = this.guitools.newNumericControl2(parent, "Strength", this.par.enhancements_color_curves_strength, -1, 1, colorCurvesTooltip, colorCurvesUpdated);
+      let colorCurvesLabelWidth = this.enhancementsColorCurvesBlue.label.font.width("Green/magenta:M");
+      this.enhancementsColorCurvesBlue.label.setFixedWidth(colorCurvesLabelWidth);
+      this.enhancementsColorCurvesGreen.label.setFixedWidth(colorCurvesLabelWidth);
+      this.enhancementsColorCurvesStrength.label.setFixedWidth(colorCurvesLabelWidth);
+
+      var colorCurvesControls = [ this.enhancementsColorCurvesBlue, this.enhancementsColorCurvesGreen, this.enhancementsColorCurvesStrength ];
+      var colorCurvesParams = [ this.par.enhancements_color_curves_blue, this.par.enhancements_color_curves_green, this.par.enhancements_color_curves_strength ];
+      var enhancementsColorCurvesResetButton = new ToolButton(parent);
+      enhancementsColorCurvesResetButton.icon = new Bitmap(":/images/icons/reset.png");
+      enhancementsColorCurvesResetButton.toolTip = "<p>Reset all color curve adjustments to zero.</p>";
+      enhancementsColorCurvesResetButton.onClick = () => {
+            for (let i = 0; i < colorCurvesParams.length; i++) {
+                  colorCurvesParams[i].val = colorCurvesParams[i].def;
+                  colorCurvesControls[i].setValue(colorCurvesParams[i].val);
+            }
+            colorCurvesUpdated();
+      };
+
+      this.enhancementsColorCurvesCheckSizer = new HorizontalSizer;
+      this.enhancementsColorCurvesCheckSizer.spacing = 4;
+      this.enhancementsColorCurvesCheckSizer.add( this.enhancementsColorCurvesCheckBox );
+      this.enhancementsColorCurvesCheckSizer.add( enhancementsColorCurvesResetButton );
+      this.enhancementsColorCurvesCheckSizer.addStretch();
+
+      this.enhancementsColorCurvesSizer = new VerticalSizer;
+      this.enhancementsColorCurvesSizer.spacing = 4;
+      this.enhancementsColorCurvesSizer.add( this.enhancementsColorCurvesCheckSizer );
+      this.enhancementsColorCurvesSizer.add( this.enhancementsColorCurvesBlue );
+      this.enhancementsColorCurvesSizer.add( this.enhancementsColorCurvesGreen );
+      this.enhancementsColorCurvesSizer.add( this.enhancementsColorCurvesStrength );
 
       this.enhancements_SmallerStars_CheckBox = this.guitools.newCheckBox(parent, "Smaller stars", this.par.enhancements_smaller_stars, 
             "<p>Make stars smaller on image.</p>" );
@@ -1841,7 +1897,7 @@ createEnhancementsControls(parent)
       this.enhancements_image_no_copy_CheckBox = this.guitools.newCheckBox(parent, "No copy", this.par.enhancements_apply_no_copy_image, 
             "<p>Do not make a copy of the image for Apply.</p>" );
       this.enhancements_live_preview_CheckBox = this.guitools.newCheckBox(parent, "Live preview", this.par.enhancements_live_preview,
-            "<p>Update the preview when options with a slider are changed, like curves, gamma, adjust channels, " +
+            "<p>Update the preview when options with a slider are changed, like curves, gamma, adjust channels, color curves, " +
             "adjust shadows, ExponentialTransform, LocalContrastTransformation, UnsharpMask and clarity. Moving a slider checks its option.</p>" +
             "<p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. " +
             "Other checked options are not included in the live preview. " +
@@ -2016,6 +2072,7 @@ createEnhancementsControls(parent)
       this.curvesControl.sizer.margin = 6;
       this.curvesControl.sizer.spacing = 4;
       this.curvesControl.sizer.add( this.enhancementsCurvesSizer );
+      this.curvesControl.sizer.add( this.enhancementsColorCurvesSizer );
       this.curvesControl.sizer.addStretch();
       this.curvesControl.visible = false;
 }
