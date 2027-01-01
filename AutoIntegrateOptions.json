@@ -1,6 +1,6 @@
 {
  "version": "AutoIntegrate v1.91.0",
- "generated": "Sat Dec 26 2026 00:02:54 GMT+0200 (FLE Standard Time)",
+ "generated": "Fri Jan 01 2027 13:16:07 GMT+0200 (FLE Standard Time)",
  "options": [
   {
    "key": "local_normalization",
@@ -1353,7 +1353,7 @@
     {
      "kind": "checkbox",
      "label": "Crop to common area",
-     "tooltip": "<p>Crop all channels to area covered by all images</p><p>Crop information is saved as a crop preview in the AutoCropInfo image. AutoContinue uses the AutoCropInfo image to crop the images. The crop area can be adjusted by changing the crop preview.</p>",
+     "tooltip": "<p>Crop all channels to the area covered by most of the images. By default about 80% of the images must cover the area, counted from the images of all filters together. The limit can be changed in the <i>Crop settings</i> section.</p><p>Crop information is saved as a crop preview in the AutoCropInfo image. AutoContinue uses the AutoCropInfo image to crop the images. The crop area can be adjusted by changing the crop preview.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -1373,7 +1373,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Crop to common area",
-   "tooltip": "<p>Crop all channels to area covered by all images</p><p>Crop information is saved as a crop preview in the AutoCropInfo image. AutoContinue uses the AutoCropInfo image to crop the images. The crop area can be adjusted by changing the crop preview.</p>",
+   "tooltip": "<p>Crop all channels to the area covered by most of the images. By default about 80% of the images must cover the area, counted from the images of all filters together. The limit can be changed in the <i>Crop settings</i> section.</p><p>Crop information is saved as a crop preview in the AutoCropInfo image. AutoContinue uses the AutoCropInfo image to crop the images. The crop area can be adjusted by changing the crop preview.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -9600,7 +9600,7 @@
     {
      "kind": "number",
      "label": "Limit",
-     "tooltip": "<p>Limit value for detecting crop edges. Values below the limit are considered to be inside the cropped area.</p><p>This value is used only if rejection low is selected.</p>",
+     "tooltip": "<p>Limit value for detecting crop edges. It is the share of images that can be missing at the edge of the cropped area. With 0.2 about 80% of the images must cover the area, with 0 all images must cover it. Images of all filters are counted together.</p><p>This value is used only if rejection low is selected.</p>",
      "values": null,
      "min": 0,
      "max": 1,
@@ -9620,7 +9620,7 @@
    "in_gui": true,
    "kind": "number",
    "label": "Limit",
-   "tooltip": "<p>Limit value for detecting crop edges. Values below the limit are considered to be inside the cropped area.</p><p>This value is used only if rejection low is selected.</p>",
+   "tooltip": "<p>Limit value for detecting crop edges. It is the share of images that can be missing at the edge of the cropped area. With 0.2 about 80% of the images must cover the area, with 0 all images must cover it. Images of all filters are counted together.</p><p>This value is used only if rejection low is selected.</p>",
    "values": null,
    "min": 0,
    "max": 1
@@ -14382,7 +14382,7 @@
     {
      "kind": "checkbox",
      "label": "Live preview",
-     "tooltip": "<p>Update the preview when options with a slider are changed, like curves, gamma, adjust channels, adjust shadows, ExponentialTransform, UnsharpMask and clarity. Moving a slider checks its option.</p><p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. Other checked options are not included in the live preview. The target image is not changed. Use Apply to change the target image.</p>",
+     "tooltip": "<p>Update the preview when options with a slider are changed, like curves, gamma, adjust channels, adjust shadows, ExponentialTransform, LocalContrastTransformation, UnsharpMask and clarity. Moving a slider checks its option.</p><p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. Other checked options are not included in the live preview. The target image is not changed. Use Apply to change the target image.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -14402,7 +14402,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Live preview",
-   "tooltip": "<p>Update the preview when options with a slider are changed, like curves, gamma, adjust channels, adjust shadows, ExponentialTransform, UnsharpMask and clarity. Moving a slider checks its option.</p><p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. Other checked options are not included in the live preview. The target image is not changed. Use Apply to change the target image.</p>",
+   "tooltip": "<p>Update the preview when options with a slider are changed, like curves, gamma, adjust channels, adjust shadows, ExponentialTransform, LocalContrastTransformation, UnsharpMask and clarity. Moving a slider checks its option.</p><p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. Other checked options are not included in the live preview. The target image is not changed. Use Apply to change the target image.</p>",
    "values": null,
    "min": null,
    "max": null
