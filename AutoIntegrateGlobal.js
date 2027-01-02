@@ -34,7 +34,9 @@ this.autointegrate_info = "Processing report as HTML page";  // For updates.xri
 this.autointegrate_version_info = [
         "Changes since the previous version:",
         "- Processing can be viewed and shared as an HTML page",
-        "- Full flowchart is shown from the start of processing"
+        "- Full flowchart is shown from the start of processing",
+        "- New tutorial videos on the AutoIntegrate YouTube channel:",
+        "  https://www.youtube.com/@AutoIntegratePI"
   ];
 
 /* Interface version changes:
