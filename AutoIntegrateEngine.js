@@ -8914,15 +8914,31 @@ runGCProcess(win, replaceTarget, postfix, from_lights)
       return GC_id;
 }
 
+// Check from keywords if an image is from Seestar. In some files, for example from S30 Pro,
+// only the CREATOR keyword has the Seestar name.
+isSeestarKeywords(keywords)
+{
+      for (var i = 0; keywords && i < keywords.length; i++) {
+            switch (keywords[i].name) {
+                  case "INSTRUME":
+                  case "TELESCOP":
+                  case "CREATOR":
+                        if (/seestar/i.test(keywords[i].strippedValue)) {
+                              return true;
+                        }
+                        break;
+                  default:
+                        break;
+            }
+      }
+      return false;
+}
+
 // Return Seestar filter name from image keywords, or null if image is not from Seestar.
 // Filter is LP for the dual band light pollution filter and IRCUT for the UV/IR cut filter.
 getSeestarFilter(win)
 {
-      var instrument = this.util.getKeywordValue(win, "INSTRUME");
-      var telescope = this.util.getKeywordValue(win, "TELESCOP");
-      if ((instrument == null || instrument.search(/seestar/i) == -1)
-          && (telescope == null || telescope.search(/seestar/i) == -1))
-      {
+      if (!this.isSeestarKeywords(win.keywords)) {
             return null;
       }
       var filter = this.util.getKeywordValue(win, "FILTER");
