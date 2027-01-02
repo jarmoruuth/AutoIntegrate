@@ -29,14 +29,15 @@ super();
 /* Following variables are AUTOMATICALLY PROCESSED so do not change format.
  */
 this.autointegrate_version = "AutoIntegrate v1.91.1 test1"; // Version, also updated into updates.xri
-this.autointegrate_info = "Processing report as HTML page";  // For updates.xri
+this.autointegrate_info = "Dual-band and Seestar improvements";  // For updates.xri
 
 this.autointegrate_version_info = [
         "Changes since the previous version:",
-        "- Processing can be viewed and shared as an HTML page",
-        "- Full flowchart is shown from the start of processing",
-        "- New tutorial videos on the AutoIntegrate YouTube channel:",
-        "  https://www.youtube.com/@AutoIntegratePI"
+        "- Ha and OIII channels from color cameras with a dual-band filter,",
+        "  like Seestar with the LP filter",
+        "- Narrowband normalization to balance OIII and SII with Ha",
+        "- Gold and blue colors for nebulas in the Enhancements tab",
+        "- Larger image area when cropping Seestar images"
   ];
 
 /* Interface version changes:
