@@ -177,6 +177,7 @@ this.narrowBandPalettes = [
       { name: "max(R,H),G,B", R: "max(R, H)", G: "G", B: "B", all: false, checkable: true, sho_mappable: false, stretched: false }, 
       { name: "max(RGB,HOO)", R: "max(R, H)", G: "max(G, O)", B: "max(B, O)", all: false, checkable: true, sho_mappable: false, stretched: false }, 
       { name: "HOO Helix", R: "H", G: "(0.4*H)+(0.6*O)", B: "O", all: true, checkable: true, sho_mappable: true, stretched: false }, 
+      { name: "HOO Gold", R: "H", G: "0.5*H + 0.5*O", B: "O", all: true, checkable: true, sho_mappable: true, stretched: false }, 
       { name: "HSO Mix 1", R: "0.4*H + 0.6*S", G: "0.7*H + 0.3*O", B: "O", all: true, checkable: true, sho_mappable: true, stretched: false }, 
       { name: "HSO Mix 2", R: "0.4*H + 0.6*S", G: "0.4*O + 0.3*H + 0.3*S", B: "O", all: true, checkable: true, sho_mappable: true, stretched: false }, 
       { name: "HSO Mix 3", R: "0.5*H + 0.5*S", G: "0.15*H + 0.85*O", B: "O", all: true, checkable: true, sho_mappable: true, stretched: false }, 
@@ -403,6 +404,10 @@ this.par = {
       custom_B_mapping: { val: this.narrowBandPalettes[0].B, def: this.narrowBandPalettes[0].B, name : "Narrowband B mapping", type : 'S', applies : "narrowband" },
       custom_L_mapping: { val: 'Auto', def: 'Auto', name : "Narrowband L mapping", type : 'S', applies : "narrowband mono" },
       narrowband_linear_fit: { val: 'Auto', def: 'Auto', name : "Narrowband linear fit", type : 'S', applies : "narrowband" },
+      narrowband_normalization: { val: false, def: false, name : "Narrowband normalization", type : 'B', applies : "narrowband" },
+      narrowband_normalization_oiii_boost: { val: 1.0, def: 1.0, name : "Narrowband normalization OIII boost", type : 'R', applies : "narrowband" },
+      narrowband_normalization_sii_boost: { val: 1.0, def: 1.0, name : "Narrowband normalization SII boost", type : 'R', applies : "narrowband" },
+      narrowband_normalization_shadow_point: { val: 1.0, def: 1.0, name : "Narrowband normalization shadow point", type : 'R', applies : "narrowband" },
       mapping_on_nonlinear_data: { val: false, def: false, name : "Narrowband mapping on non-linear data", type : 'B', applies : "narrowband" },
       force_narrowband_mapping: { val: false, def: false, name : "Force narrowband mapping", type : 'B', applies : "narrowband" },
       remove_stars_before_stretch: { val: false, def: false, name : "Remove stars early", type : 'B' },
@@ -517,7 +522,7 @@ this.par = {
       starxterminator_large_overlap: { val: false, def: false, name : "StarXTerminator large overlap", type : 'B' },
       crop_tolerance: { val: 2, def: 2, name : "Crop tolerance", type : 'I' },
       crop_use_rejection_low: { val: true, def: true, name : "Crop use rejection low", type : 'B' },
-      crop_rejection_low_limit: { val: 0.2, def: 0.2, name : "Crop rejection low limit", type : 'R' },
+      crop_rejection_low_limit: { val: 'Auto', def: 'Auto', name : "Crop limit", type : 'S', oldname : "Crop rejection low limit", oldtype : 'R' },
       crop_check_limit: { val: 5, def: 5, name : "Crop check limit", type : 'R' },
       image_stretching: { val: this.image_stretching_choice_values[0], def: this.image_stretching_choice_values[0], name : "Image stretching", type : 'S' },
       stretching_sky_analysis: { val: true, def: true, name : "Auto stretching uses sky analysis", type : 'B' },
@@ -718,6 +723,15 @@ this.par = {
       enhancements_adjust_R: { val: 1, def: 1, name : "Enh adjust R", type : 'R', oldname: "Extra adjust R", applies : "color" },
       enhancements_adjust_G: { val: 1, def: 1, name : "Enh adjust G", type : 'R', oldname: "Extra adjust G", applies : "color" },
       enhancements_adjust_B: { val: 1, def: 1, name : "Enh adjust B", type : 'R', oldname: "Extra adjust B", applies : "color" },
+      enhancements_adjust_channels_mask: { val: false, def: false, name : "Enh adjust channels mask", type : 'B', applies : "color" },
+      enhancements_gold_blue: { val: false, def: false, name : "Enh gold and blue", type : 'B', applies : "narrowband" },
+      enhancements_gold_blue_gold: { val: 0.7, def: 0.7, name : "Enh gold and blue gold", type : 'R', applies : "narrowband" },
+      enhancements_gold_blue_blue: { val: 0.7, def: 0.7, name : "Enh gold and blue blue", type : 'R', applies : "narrowband" },
+      enhancements_gold_blue_balance: { val: 0.3, def: 0.3, name : "Enh gold and blue OIII balance", type : 'R', applies : "narrowband" },
+      enhancements_color_curves: { val: false, def: false, name : "Enh color curves", type : 'B', applies : "color" },
+      enhancements_color_curves_blue: { val: 0, def: 0, name : "Enh color curves blue", type : 'R', applies : "color" },
+      enhancements_color_curves_green: { val: 0, def: 0, name : "Enh color curves green", type : 'R', applies : "color" },
+      enhancements_color_curves_strength: { val: 0, def: 0, name : "Enh color curves strength", type : 'R', applies : "color" },
       enhancements_force_new_mask: { val: true, def: true, name : "Enh force new mask", type : 'B', oldname: "Extra force new mask" },
       enhancements_range_mask: { val: false, def: false, name : "Enh range_mask", type : 'B', oldname: "Extra range_mask" },
       enhancements_auto_reset: { val: true, def: true, name : "Enh auto reset", type : 'B', oldname: "Extra auto reset", applies : "interface" },
@@ -764,6 +778,7 @@ this.par = {
       banding_reduction_protect_highlights: { val: false, def: false, name : "Banding reduction protect highlights", type : 'B', applies : "color osc" },
       banding_reduction_amount: { val: 1, def: 1, name : "Banding reduction amount", type : 'R', applies : "color osc" },
       extract_channel_mapping: { val: "None", def: "None", name : "Extract channel mapping", type : 'S', applies : "color osc" },
+      extract_channel_ha_leak: { val: 0.2, def: 0.2, name : "Extract channel Ha leak", type : 'R', applies : "color osc narrowband" },
       create_superbias: { val: false, def: false, name : "Superbias", type : 'B' },
       bias_use_on_lights: { val: false, def: false, name : "Bias use on lights", type : 'B' },
       bias_use_on_darks: { val: false, def: false, name : "Bias use on darks", type : 'B' },
@@ -1096,6 +1111,10 @@ setParameterValue(param, val) {
                   param.val = "Nebula";
                   return;
             }
+      }
+      if (param.type == 'S' && param.oldtype == 'R' && typeof val == "number") {
+            // Old numeric value, remove extra digits of a 32-bit value
+            val = String(Math.round(val * 10000) / 10000);
       }
       param.val = val;
       param.auto_selected = false;   // Value set explicitly, not an automatically selected tool

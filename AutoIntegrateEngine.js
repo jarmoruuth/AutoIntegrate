@@ -138,6 +138,8 @@ constructor(global, util, flowchart) {
       this.crop_truncate_amount = null;       // used when cropping channel images
       this.crop_lowClipImageName = null;      // integrated image used to calculate this.crop_truncate_amount
       this.crop_lowClipImage_changed = false; // changed flag for saving to disk
+      this.batch_warning = null;              // warning added to all images in multiple mappings
+      this.batch_crop_info_name = null;       // crop information image used by the first palette in multiple mappings
 
       this.save_processed_images = true;     // save processed L+RGB images to disk while they still are linear
 
@@ -2074,7 +2076,8 @@ copySelectedFITSKeywords(sourceWindow, targetWindow)
             var keyword = keywords[i];
             if (keyword.name == 'AutoIntegrateDrizzle'
                 || keyword.name == 'AutoIntegrateMEDFWHM'
-                || keyword.name == 'AutoLinearfit')
+                || keyword.name == 'AutoLinearfit'
+                || keyword.name == 'AutoNBNormalization')
             {
                   // copy keyword
                   console.writeln("Copy keyword " + keyword.name + " to " + targetWindow.mainView.id);
@@ -4057,6 +4060,7 @@ findBestSSWEIGHT(parent, names_and_weights, filename_postfix)
       var middle_best_image = null;
       var middle_best_ssweight = 0;
       var middle_best_naxis = 0;
+      var rotation_files = [];      // for findFieldRotationReference
 
       this.global.best_ssweight = 0;
       this.global.best_image = null;
@@ -4171,12 +4175,19 @@ findBestSSWEIGHT(parent, names_and_weights, filename_postfix)
             }
             if (accept_file) {
                   newFileNames[newFileNames.length] = fileNames[i];
+                  rotation_files.push({ name: filePath, ssweight: Number(ssweight), naxis1: naxis1, angle: this.getFieldRotation(keywords) });
             }
       }
       if (newFileNames.length == 0) {
             this.util.throwFatalError("No files found for processing.");
       }
-      if (middle_best_image != null && middle_best_image != this.global.best_image) {
+      var rotation_reference = this.findFieldRotationReference(rotation_files);
+      if (rotation_reference != null) {
+            this.util.addProcessingStep("Using image from the middle of the field rotation as the reference image " + rotation_reference.name +
+                                        ", ssweight " + rotation_reference.ssweight + " (best " + this.global.best_ssweight + ")");
+            this.global.best_image = rotation_reference.name;
+            this.global.best_ssweight = rotation_reference.ssweight;
+      } else if (middle_best_image != null && middle_best_image != this.global.best_image) {
             // SSWEIGHT values have no fixed scale, so compare to the best image
             if (middle_best_naxis == best_ssweight_naxis && middle_best_ssweight >= 0.8 * this.global.best_ssweight) {
                   this.util.addProcessingStep("Using best image from the middle of the files " + middle_best_image +
@@ -5507,6 +5518,270 @@ linearFitArray(refimage, targetimages, add_to_flowchart = false)
                   this.linearFitImage(refimage, targetimages[i]);
             }
       }
+      this.engine_end_process(node, null, "", false);
+}
+
+// Return statistics used by narrowband normalization.
+//
+// Average positive deviation from the median (apdev) is calculated from pixels
+// between the median and the 99.5th percentile. NarrowbandNormalization is normally
+// used on starless images but here channels still have stars. Stars are bright also
+// in OIII and they would dominate apdev, making OIII look almost as strong as Ha.
+// For example with Seestar dual-band data apdev O/H ratio was 0.85 with all pixels
+// and 0.67 when the brightest 0.5% of pixels were excluded. Results are stable
+// with values between 99.5 and 95.
+narrowbandNormalizationStats(id)
+{
+      var image = ImageWindow.windowById(id).mainView.image;
+      var samples = new Float32Array(image.width * image.height);
+      image.getSamples(samples, new Rect(0, 0, image.width, image.height), 0);
+      samples.sort();
+
+      var n = samples.length;
+      var median = samples[Math.floor(n / 2)];
+      var minimum = samples[0];
+      var high_index = Math.min(n - 1, Math.floor(n * 0.995));
+      // Half of the pixels are above the median so the mean of pixels
+      // above the median is two times the sum divided by all pixels.
+      var sum = 0;
+      for (var i = Math.floor(n / 2); i <= high_index; i++) {
+            sum += samples[i] - median;
+      }
+      var apdev = 2 * sum / n;
+      return { median: median, minimum: minimum, apdev: apdev, high: samples[high_index] };
+}
+
+// Background point and unscreened average positive deviation for narrowband normalization.
+narrowbandNormalizationUnscreened(stats, shadow_point)
+{
+      var bp = stats.minimum * (1 - shadow_point) + stats.median * shadow_point;
+      var U = ((stats.median + stats.apdev) - bp) / (1 - bp);
+      return { bp: bp, U: U };
+}
+
+// Find sky areas of an image. Returns rectangles of the darkest tenth of the tiles in a 32x32 grid.
+// Outermost tiles are skipped to avoid stacking edges.
+narrowbandNormalizationSkyAreas(id)
+{
+      const grid = 32;
+      var image = ImageWindow.windowById(id).mainView.image;
+      var w = Math.floor(image.width / grid);
+      var h = Math.floor(image.height / grid);
+      if (w < 4 || h < 4) {
+            return [];
+      }
+      var tiles = [];
+      for (var ty = 1; ty < grid - 1; ty++) {
+            for (var tx = 1; tx < grid - 1; tx++) {
+                  var rect = new Rect(tx * w, ty * h, (tx + 1) * w, (ty + 1) * h);
+                  var median = 0;
+                  for (var c = 0; c < image.numberOfChannels; c++) {
+                        median += image.median(rect, c, c);
+                  }
+                  tiles.push({ rect: rect, median: median });
+            }
+      }
+      tiles.sort((a, b) => a.median - b.median);
+      return tiles.slice(0, Math.ceil(tiles.length * 0.1)).map((t) => t.rect);
+}
+
+// Mean level of the sky areas without stars. Mean is used instead of median since normalization
+// stretches only the upper half of the noise. It raises the mean level, that is seen as
+// the background color after noise reduction, but does not change the median much.
+narrowbandNormalizationSkyMean(id, areas, channel = 0)
+{
+      var image = ImageWindow.windowById(id).mainView.image;
+      var sum = 0;
+      var count = 0;
+      for (var i = 0; i < areas.length; i++) {
+            var samples = new Float32Array(areas[i].width * areas[i].height);
+            image.getSamples(samples, areas[i], channel);
+            var median = image.median(areas[i], channel, channel);
+            var limit = 4 * 1.4826 * image.MAD(median, areas[i], channel, channel);
+            for (var j = 0; j < samples.length; j++) {
+                  if (Math.abs(samples[j] - median) <= limit) {
+                        sum += samples[j];
+                        count++;
+                  }
+            }
+      }
+      return count > 0 ? sum / count : null;
+}
+
+// Match sky levels of G and B channels to the R channel in a linear RGB image that is
+// combined from normalized channels. Normalization makes the sky noise of O and S
+// uneven, so noise reduction moves their sky level a little from the mean level that
+// was matched to H. Without this HOO images got a slightly red sky.
+narrowbandNormalizationMatchRGBSky(win)
+{
+      if (!this.util.findKeywordName(win, "AutoNBNormalization") || win.mainView.image.numberOfChannels != 3) {
+            return;
+      }
+      var id = win.mainView.id;
+      var areas = this.narrowbandNormalizationSkyAreas(id);
+      var levels = [ 0, 1, 2 ].map((c) => this.narrowbandNormalizationSkyMean(id, areas, c));
+      if (levels.some((l) => l == null)) {
+            return;
+      }
+      this.util.addProcessingStepAndStatusInfo("Narrowband normalization, match sky levels on " + id);
+      console.writeln("narrowbandNormalizationMatchRGBSky, sky levels " + levels.join(", "));
+
+      var P = new PixelMath;
+      P.expression = "$T";
+      P.expression1 = "$T + (" + (levels[0] - levels[1]) + ")";
+      P.expression2 = "$T + (" + (levels[0] - levels[2]) + ")";
+      P.useSingleExpression = false;
+      P.createNewImage = false;
+      P.truncate = true;
+
+      win.mainView.beginProcess(UndoFlag.NoSwapFile);
+      P.executeOn(win.mainView);
+      win.mainView.endProcess();
+
+      this.printAndSaveProcessValues(P, "NBN_sky_RGB", id);
+}
+
+/* Narrowband normalization of channel images. Based on the NarrowbandNormalization
+ * process by Bill Blanshan and Mike Cranfield, as described in its documentation.
+ * Unlike in the original, the brightest pixels are excluded from the statistics
+ * to reduce the effect of stars, see narrowbandNormalizationStats.
+ *
+ * O and S channels are balanced against the H channel. Values below the background
+ * point are left unchanged. Values above it are stretched with a midtones transfer
+ * function so that the average positive deviation from the median matches the H channel.
+ * Optional boost values adjust the result for O and S.
+ *
+ * With linear data channel sky backgrounds are first matched to the H channel sky
+ * background. Otherwise a linked stretch after combining would leave a color cast in
+ * the background. Sky background is used instead of the image median since the median
+ * includes nebula. For example with Seestar dual-band data Ha nebula covered more of
+ * the image than OIII, and matching medians left OIII background above Ha background
+ * which gave a cyan background after noise reduction and stretch.
+ * Stretched channels already have similar backgrounds.
+ *
+ * Normalization raises the mean sky level of O and S because only pixels above the
+ * background point are stretched. That gave a teal background, so the sky level is
+ * matched again after normalization. With linear data it is matched to the H channel
+ * and with stretched data to the level before normalization. With linear data the
+ * final match is done after noise reduction, see narrowbandNormalizationMatchRGBSky.
+ */
+narrowbandNormalization(images, linear_data)
+{
+      var ref_id = null;
+      for (var i = 0; i < images.length; i++) {
+            if (images[i] != null && this.findChannelFromName(images[i]) == 'H') {
+                  ref_id = images[i];
+                  break;
+            }
+      }
+      if (ref_id == null) {
+            console.writeln("narrowbandNormalization, no H channel image, skip normalization");
+            return;
+      }
+      var targets = [];
+      for (var i = 0; i < images.length; i++) {
+            if (images[i] == null || images[i] == ref_id) {
+                  continue;
+            }
+            var channel = this.findChannelFromName(images[i]);
+            if (channel == 'O' || channel == 'S') {
+                  targets[targets.length] = images[i];
+            }
+      }
+      if (targets.length == 0) {
+            console.writeln("narrowbandNormalization, no O or S channel images, skip normalization");
+            return;
+      }
+
+      this.util.addProcessingStepAndStatusInfo("Narrowband normalization using " + ref_id + (linear_data ? ", linear data" : ", stretched data"));
+      var node = this.flowchart.flowchartOperation("NarrowbandNormalization");
+
+      if (this.global.get_flowchart_data) {
+            return;
+      }
+
+      var shadow_point = this.par.narrowband_normalization_shadow_point.val;
+      var ref_stats = this.narrowbandNormalizationStats(ref_id);
+      var ref_u = this.narrowbandNormalizationUnscreened(ref_stats, shadow_point);
+      var ref_sky = linear_data ? this.analyzeSkyFraction(ImageWindow.windowById(ref_id)) : null;
+      console.writeln("narrowbandNormalization, " + ref_id + " median " + ref_stats.median + ", min " + ref_stats.minimum +
+                      ", apdev " + ref_stats.apdev + ", p99.5 " + ref_stats.high + ", bp " + ref_u.bp + ", U " + ref_u.U +
+                      (ref_sky != null ? ", sky " + ref_sky.background : ""));
+
+      var sky_areas = this.narrowbandNormalizationSkyAreas(ref_id);
+      var ref_sky_mean = this.narrowbandNormalizationSkyMean(ref_id, sky_areas);
+
+      for (var i = 0; i < targets.length; i++) {
+            var id = targets[i];
+            var channel = this.findChannelFromName(id);
+            var stats = this.narrowbandNormalizationStats(id);
+            if (linear_data) {
+                  // Match the sky background to the reference sky background,
+                  // or the median if sky background is not available
+                  var sky = ref_sky != null ? this.analyzeSkyFraction(ImageWindow.windowById(id)) : null;
+                  if (sky != null) {
+                        var offset = ref_sky.background - sky.background;
+                        console.writeln("narrowbandNormalization, " + id + " sky " + sky.background);
+                  } else {
+                        console.writeln("narrowbandNormalization, " + id + " sky background not available, match medians");
+                        var offset = ref_stats.median - stats.median;
+                  }
+                  stats.median = stats.median + offset;
+                  stats.minimum = Math.max(0, stats.minimum + offset);
+            } else {
+                  var offset = 0;
+            }
+            var u = this.narrowbandNormalizationUnscreened(stats, shadow_point);
+            if (u.U <= 0 || ref_u.U <= 0 || u.bp >= 1) {
+                  console.writeln("narrowbandNormalization, " + id + " no signal above background, skip");
+                  continue;
+            }
+            var m = (u.U * (1 - ref_u.U)) / (u.U - 2 * u.U * ref_u.U + ref_u.U);
+            var boost = channel == 'O' ? this.par.narrowband_normalization_oiii_boost.val : this.par.narrowband_normalization_sii_boost.val;
+            if (boost > 0) {
+                  m = m / boost;
+            }
+            m = Math.min(Math.max(m, 0.00001), 0.99999);
+            console.writeln("narrowbandNormalization, " + id + " median " + stats.median + ", min " + stats.minimum +
+                            ", apdev " + stats.apdev + ", p99.5 " + stats.high + ", bp " + u.bp + ", U " + u.U + ", offset " + offset +
+                            ", boost " + boost + ", m " + m);
+
+            var P = new PixelMath;
+            var bp = "(" + u.bp + ")";
+            P.expression = "v = $T + (" + offset + "); " +
+                           "iif(v < " + bp + ", v, 1 - (1 - mtf((" + m + "), (v - " + bp + ") / (1 - " + bp + "))) * (1 - " + bp + "))";
+            P.symbols = "v";
+            P.useSingleExpression = true;
+            P.createNewImage = false;
+            P.truncate = true;
+
+            var target_sky_mean = linear_data ? ref_sky_mean : this.narrowbandNormalizationSkyMean(id, sky_areas);
+
+            var win = ImageWindow.windowById(id);
+            win.mainView.beginProcess(UndoFlag.NoSwapFile);
+            P.executeOn(win.mainView);
+            win.mainView.endProcess();
+
+            this.printAndSaveProcessValues(P, "NBN_" + channel, id);
+
+            var sky_mean = this.narrowbandNormalizationSkyMean(id, sky_areas);
+            if (sky_mean != null && target_sky_mean != null) {
+                  // Match the sky level again after normalization
+                  console.writeln("narrowbandNormalization, " + id + " sky mean after normalization " + sky_mean + ", match to " + target_sky_mean);
+                  var P = new PixelMath;
+                  P.expression = "$T + (" + (target_sky_mean - sky_mean) + ")";
+                  P.useSingleExpression = true;
+                  P.createNewImage = false;
+                  P.truncate = true;
+                  win.mainView.beginProcess(UndoFlag.NoSwapFile);
+                  P.executeOn(win.mainView);
+                  win.mainView.endProcess();
+                  this.printAndSaveProcessValues(P, "NBN_sky_" + channel, id);
+            }
+            this.util.setFITSKeyword(win, "AutoNBNormalization", "true", "Narrowband normalization was done by AutoIntegrate");
+      }
+      this.util.setFITSKeyword(ImageWindow.windowById(ref_id), "AutoNBNormalization", "true", "Narrowband normalization was done by AutoIntegrate");
+
       this.engine_end_process(node, null, "", false);
 }
 
@@ -6892,6 +7167,10 @@ customMapping(RGBmapping, filtered_lights)
             }
 
             var narrowband_linear_fit = this.par.narrowband_linear_fit.val;
+            if (narrowband_linear_fit == "Auto" && this.par.narrowband_normalization.val) {
+                  console.writeln("Narrowband linear fit is Auto and narrowband normalization is used, do not use linear fit.");
+                  narrowband_linear_fit = "None";
+            }
             if (narrowband_linear_fit == "Auto") {
                   /* By default we do not do linear fit
                    * if we stretch with Auto STF or Histogram stretch. 
@@ -6941,6 +7220,9 @@ customMapping(RGBmapping, filtered_lights)
                   this.linearFitArray(refimage, images, true);
                   this.copyLinearFitReferenceImage(refimage);
             }
+            if (this.par.narrowband_normalization.val && !mapping_on_nonlinear_data) {
+                  this.narrowbandNormalization(images, true);
+            }
             if (this.checkNoiseReduction('RGB', 'channel')) {
                   // Do noise reduction after linear fit.
                   this.flowchart.flowchartParentBegin("Channels");
@@ -6988,6 +7270,9 @@ customMapping(RGBmapping, filtered_lights)
                   }
                   this.flowchart.flowchartParentEnd("Stretch channels");
                   RGBmapping.stretched = true;
+                  if (this.par.narrowband_normalization.val) {
+                        this.narrowbandNormalization(images, false);
+                  }
             }
 
             if (this.par.bxt_correct_channels.val && !bxt_run && this.par.use_blurxterminator.val) {
@@ -8934,6 +9219,79 @@ isSeestarKeywords(keywords)
       return false;
 }
 
+// Return field rotation angle (parallactic angle) in degrees for a Seestar image, or null
+// if it is not known or Seestar is used in equatorial mode. The angle is calculated from
+// the keywords so it is available before star alignment.
+getFieldRotation(keywords)
+{
+      if (!this.isSeestarKeywords(keywords)) {
+            return null;
+      }
+      var values = {};
+      for (var i = 0; i < keywords.length; i++) {
+            values[keywords[i].name] = keywords[i].strippedValue.trim();
+      }
+      if (values["EQMODE"] == "1" || !values["DATE-OBS"]) {
+            return null;
+      }
+      var num = [ "SITELAT", "SITELONG", "RA", "DEC" ].map((name) => values[name] ? Number(values[name]) : NaN);
+      var time = Date.parse(values["DATE-OBS"].substring(0, 19) + "Z");
+      if (!num.every(isFinite) || !isFinite(time)) {
+            return null;
+      }
+      var rad = Math.PI / 180;
+      var days = (time - Date.UTC(2000, 0, 1, 12)) / 86400000;
+      var hour_angle = ((280.46061837 + 360.98564736629 * days + num[1] - num[2]) % 360) * rad;
+      var lat = num[0] * rad;
+      var dec = num[3] * rad;
+      return Math.atan2(Math.sin(hour_angle),
+                        Math.tan(lat) * Math.cos(dec) - Math.sin(dec) * Math.cos(hour_angle)) / rad;
+}
+
+// Find a star alignment reference image from the middle of the field rotation. All images are
+// rotated to match the reference image, so a reference from the start or end of the
+// session leaves a much smaller area that is covered by most of the images.
+// Files is an array of { name, ssweight, naxis1, angle }. Returns an element of the array,
+// or null if field rotation is not known, it is small, or images in the middle have a low ssweight.
+findFieldRotationReference(files)
+{
+      var naxis1 = Math.max(...files.map((f) => f.naxis1));
+      files = files.filter((f) => f.naxis1 == naxis1);
+      if (files.length < 3 || files.some((f) => f.angle == null)) {
+            return null;
+      }
+      // Angles relative to the first image so that there is no jump at 180 degrees
+      var relative = (f) => {
+            var diff = (f.angle - files[0].angle) % 360;
+            return diff > 180 ? diff - 360 : diff < -180 ? diff + 360 : diff;
+      };
+      var sorted = files.map((f) => ({ file: f, angle: relative(f) })).sort((a, b) => a.angle - b.angle);
+      var range = sorted[sorted.length - 1].angle - sorted[0].angle;
+      console.writeln("Calculated field rotation between images is " + range.toFixed(1) + " degrees");
+      if (range < 2) {
+            return null;
+      }
+      var best_ssweight = Math.max(...files.map((f) => f.ssweight));
+      var middle = (sorted.length - 1) / 2;
+      // Look first close to the middle and then from a wider area
+      for (var share of [ 0.2, 0.5 ]) {
+            var best = null;
+            for (var i = 0; i < sorted.length; i++) {
+                  if (Math.abs(i - middle) <= Math.max(1, share * sorted.length / 2)
+                      && (best == null || sorted[i].file.ssweight > best.ssweight))
+                  {
+                        best = sorted[i].file;
+                  }
+            }
+            // SSWEIGHT values have no fixed scale, so compare to the best image
+            if (best.ssweight >= 0.8 * best_ssweight) {
+                  return best;
+            }
+      }
+      console.writeln("Images from the middle of the field rotation have too low ssweight, using best image");
+      return null;
+}
+
 // Return Seestar filter name from image keywords, or null if image is not from Seestar.
 // Filter is LP for the dual band light pollution filter and IRCUT for the UV/IR cut filter.
 getSeestarFilter(win)
@@ -9580,9 +9938,13 @@ getRgbLinked(win, iscolor)
             var rgbLinked;
             if (this.process_narrowband) {
                   let linear_fit_done = this.util.findKeywordName(win, "AutoLinearfit");
+                  let nb_normalization_done = this.util.findKeywordName(win, "AutoNBNormalization");
                   let spcc_color_calibration_done = this.util.findKeywordName(win, "AutoSPCC");
                   if (linear_fit_done) {
                         console.writeln("Narrowband and linear fit done, use RGB channels linked");
+                        rgbLinked = true;
+                  } else if (nb_normalization_done) {
+                        console.writeln("Narrowband and narrowband normalization done, use RGB channels linked");
                         rgbLinked = true;
                   } else if (spcc_color_calibration_done && this.H_in_R_channel) {
                         console.writeln("Narrowband, SPCC and H mapped into red channel, use RGB channels linked");
@@ -10987,6 +11349,11 @@ runNoiseXTerminator(imgWin)
             P.frequency_scale = 5 * this.par.nxt_frequency_scale.val;
             P.iterations = this.par.nxt_iterations.val;
             P.overlap = this.par.nxt_tile_overlap.val;
+            if (this.process_narrowband && this.par.narrowband_normalization.val && P.overlap < 0.5) {
+                  // Tile borders can be visible in the background with narrowband normalization
+                  console.writeln("Narrowband normalization is used, set tile overlap to 0.5");
+                  P.overlap = 0.5;
+            }
 
             /*
             2026-12-10: Default settings for NoiseXTerminator in RC Astro Suite 2.7
@@ -13289,15 +13656,133 @@ bandingEngineForImages(fileNames)
       return newFileNames;
 }
 
+// True if channels are extracted from color camera dual-band images
+// into separate Ha and OIII files.
+isDualBandExtraction()
+{
+      return this.par.extract_channel_mapping.val == 'Dual-band (Ha/OIII)';
+}
+
+// PixelMath expression for O channel from dual-band color images, see extractChannels.
+dualBandOExpression(g, b, ha, ha_median)
+{
+      var expression = "(2*" + g + " + " + b + ")/3";
+      if (this.par.extract_channel_ha_leak.val > 0) {
+            expression = expression + " - " + this.par.extract_channel_ha_leak.val + "*(" + ha + " - " + ha_median + ")";
+      }
+      return expression;
+}
+
+// Narrowband channels that Extract channels option creates from a color image, or an empty
+// string if it does not create narrowband channels. HSO and HOS are in R, G, B order.
+narrowbandExtractionChannels()
+{
+      if (this.isDualBandExtraction()) {
+            return "HO";
+      }
+      var mapping = this.par.extract_channel_mapping.val;
+      return mapping == "HSO" || mapping == "HOS" ? mapping : "";
+}
+
+// True if AutoContinue should extract narrowband channels from the integrated color image.
+// Images that are made from narrowband channels are not extracted again.
+isNarrowbandExtractionFromRGB(win)
+{
+      return this.narrowbandExtractionChannels() != "" &&
+             win != null &&
+             win.mainView.image.isColor &&
+             this.util.getKeywordValue(win, "AutoIntegrateNarrowband") != "true";
+}
+
+// True if start images found by autocontinueHasNarrowband are extracted from a color image
+autocontinueExtractsNarrowband()
+{
+      return this.preprocessed_images == this.global.start_images.RGB &&
+             this.isNarrowbandExtractionFromRGB(this.util.findWindow(this.RGB_color_id));
+}
+
+// Extract narrowband channels from a linear integrated color image. This is the same as extracting channels from each light file, but it can be used in
+// AutoContinue to try narrowband palettes without integrating the images again.
+// Source image is not changed.
+extractNarrowbandFromRGB(RGB_id)
+{
+      var channels = this.narrowbandExtractionChannels();
+      this.util.addProcessingStepAndStatusInfo("Extract " + channels.split("").join(", ") + " channels from " + RGB_id);
+
+      var source = this.util.findWindow(RGB_id);
+      var ids = [ 'R', 'G', 'B' ].map((channel) => this.extractRGBchannel(RGB_id, channel, true));
+      if (this.isDualBandExtraction()) {
+            // Combine G and B into O channel
+            var P = new PixelMath;
+            P.expression = this.dualBandOExpression("$T", ids[2], ids[0], this.util.findWindow(ids[0]).mainView.image.median());
+            P.useSingleExpression = true;
+            P.createNewImage = false;
+            P.truncate = true;
+
+            var gWin = this.util.findWindow(ids[1]);
+            gWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+            P.executeOn(gWin.mainView);
+            gWin.mainView.endProcess();
+            this.printAndSaveProcessValues(P, "extract O", RGB_id);
+            this.util.closeOneWindowById(ids[2]);
+      }
+
+      var setChannel = (win, channel) => {
+            win.keywords = source.keywords;
+            win.mainView.id = this.util.ensure_win_prefix("Integration_" + channel);
+            this.util.setFITSKeyword(win, "FILTER", channel, "AutoIntegrate extracted channel");
+            this.util.setFITSKeyword(win, "AutoIntegrateExtracted", "true", "Channel is extracted from a color image");
+            this.util.addScriptWindow(win.mainView.id);
+            win.show();
+            return win.mainView.id;
+      };
+      for (var i = 0; i < channels.length; i++) {
+            this[channels[i] + "_id"] = setChannel(this.util.findWindow(ids[i]), channels[i]);
+      }
+      this.RGB_color_id = null;
+
+      // Continue in the same way as from integrated narrowband images
+      this.is_color_files = false;
+      this.is_rgb_files = false;
+      this.is_narrowband_files = true;
+      this.process_narrowband = true;
+      this.channels_extracted = true;
+      this.preprocessed_images = this.global.start_images.L_R_G_B;
+}
+
+// Write extracted channel image to a file and add it to the file list.
+writeExtractedChannel(win, fileName, outputDir, outputExtension, filter, newFileNames)
+{
+      var filePath = this.generateNewFileName(fileName, outputDir, "_" + filter, outputExtension);
+      this.util.setFITSKeyword(win, "FILTER", filter, "AutoIntegrate extracted channel")
+      if (!this.writeImage(filePath, win)) {
+            this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
+            this.util.throwFatalError("*** extractChannels Error: Can't write output image: " + filePath);
+      }
+      newFileNames[newFileNames.length] = filePath;
+      this.util.closeOneWindow(win);
+}
+
 // Extract channels from color/OSC/DSLR files. As a result
 // we get a new file list with channel files.
+//
+// With dual-band option R channel is saved as H. G and B channels both
+// contain OIII so they are combined into one O channel as a weighted
+// average (2*G + B)/3. Green is weighted by two since there are two green
+// pixels for each blue pixel. Green and blue pixels also see some Ha light. That
+// leak is removed from the O channel by subtracting a part of the R channel signal
+// above its median. In Seestar dual-band images G and B followed R with a ratio of
+// about 0.15 - 0.25 also in areas with little OIII.
 extractChannels(fileNames)
 {
       var newFileNames = [];
       var outputDir = this.global.outputRootDir + this.global.AutoOutputDir;
       var outputExtension = ".xisf";
+      var dualband = this.isDualBandExtraction();
       if (this.par.extract_channel_mapping.val == 'LRGB') {
             var channel_map = "RGB";
+      } else if (dualband) {
+            var channel_map = "HO";
       } else {
             var channel_map = this.par.extract_channel_mapping.val;
       }
@@ -13320,10 +13805,12 @@ extractChannels(fileNames)
                   filePath = this.generateNewFileName(fileNames[i], outputDir, "_" + channel_map[1], outputExtension);
                   this.flowchartNewIntegrationImage(fileNames[i], this.util.ensure_win_prefix(File.extractName(filePath)));
                   newFileNames[newFileNames.length] = filePath;
-                  
-                  filePath = this.generateNewFileName(fileNames[i], outputDir, "_" + channel_map[2], outputExtension);
-                  newFileNames[newFileNames.length] = filePath;
-                  this.flowchartNewIntegrationImage(fileNames[i], this.util.ensure_win_prefix(File.extractName(filePath)));
+
+                  if (!dualband) {
+                        filePath = this.generateNewFileName(fileNames[i], outputDir, "_" + channel_map[2], outputExtension);
+                        newFileNames[newFileNames.length] = filePath;
+                        this.flowchartNewIntegrationImage(fileNames[i], this.util.ensure_win_prefix(File.extractName(filePath)));
+                  }
 
                   continue;
             }
@@ -13355,36 +13842,36 @@ extractChannels(fileNames)
 
             var rId = this.extractRGBchannel(imageWindow.mainView.id, 'R', true);
             var rWin = this.util.findWindow(rId);
-            var filePath = this.generateNewFileName(fileNames[i], outputDir, "_" + channel_map[0], outputExtension);
-            this.util.setFITSKeyword(rWin, "FILTER", channel_map[0], "AutoIntegrate extracted channel")
-            if (!this.writeImage(filePath, rWin)) {
-                  this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-                  this.util.throwFatalError("*** extractChannels Error: Can't write output image: " + filePath);
+            var rMedian = rWin.mainView.image.median();
+            if (dualband) {
+                  // R is needed to remove Ha leak, keep a copy since the window is closed after writing
+                  var haId = this.util.copyWindow(rWin, this.util.ensure_win_prefix("AutoIntegrate_Ha_leak")).mainView.id;
             }
-            newFileNames[newFileNames.length] = filePath;
-            this.util.closeOneWindow(rWin);
+            this.writeExtractedChannel(rWin, fileNames[i], outputDir, outputExtension, channel_map[0], newFileNames);
 
             var gId = this.extractRGBchannel(imageWindow.mainView.id, 'G', true);
             var gWin = this.util.findWindow(gId);
-            var filePath = this.generateNewFileName(fileNames[i], outputDir, "_" + channel_map[1], outputExtension);
-            this.util.setFITSKeyword(gWin, "FILTER", channel_map[1], "AutoIntegrate extracted channel")
-            if (!this.writeImage(filePath, gWin)) {
-                  this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-                  this.util.throwFatalError("*** extractChannels Error: Can't write output image: " + filePath);
-            }
-            newFileNames[newFileNames.length] = filePath;
-            this.util.closeOneWindow(gWin);
-
             var bId = this.extractRGBchannel(imageWindow.mainView.id, 'B', true);
             var bWin = this.util.findWindow(bId);
-            var filePath = this.generateNewFileName(fileNames[i], outputDir, "_" + channel_map[2], outputExtension);
-            this.util.setFITSKeyword(bWin, "FILTER", channel_map[2], "AutoIntegrate extracted channel")
-            if (!this.writeImage(filePath, bWin)) {
-                  this.save_images_in_save_id_list(); // Save images so we can retur with AutoContinue
-                  this.util.throwFatalError("*** extractChannels Error: Can't write output image: " + filePath);
+
+            if (dualband) {
+                  // Combine G and B into OIII channel, keep G image and its keywords
+                  var P = new PixelMath;
+                  P.expression = this.dualBandOExpression("$T", bId, haId, rMedian);
+                  console.writeln("extractChannels, O channel " + P.expression);
+                  P.useSingleExpression = true;
+                  P.createNewImage = false;
+                  P.truncate = true;
+                  gWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+                  P.executeOn(gWin.mainView);
+                  gWin.mainView.endProcess();
+                  this.util.closeOneWindow(bWin);
+                  this.util.closeOneWindowById(haId);
+                  this.writeExtractedChannel(gWin, fileNames[i], outputDir, outputExtension, channel_map[1], newFileNames);
+            } else {
+                  this.writeExtractedChannel(gWin, fileNames[i], outputDir, outputExtension, channel_map[1], newFileNames);
+                  this.writeExtractedChannel(bWin, fileNames[i], outputDir, outputExtension, channel_map[2], newFileNames);
             }
-            newFileNames[newFileNames.length] = filePath;
-            this.util.closeOneWindow(bWin);
 
             // Close window
             this.util.closeOneWindow(imageWindow);
@@ -13548,6 +14035,11 @@ findStartImages(auto_continue, check_base_name, can_update_preview)
             this.is_rgb_files = this.R_id != null && this.G_id != null && this.B_id != null;
             this.is_narrowband_files = this.H_id != null || this.O_id != null;
             this.process_narrowband = this.is_narrowband_files;
+            if (this.H_id != null && this.O_id != null &&
+                this.util.getKeywordValue(this.util.findWindow(this.H_id), "AutoIntegrateExtracted") == "true")
+            {
+                  this.channels_extracted = true;
+            }
             this.preprocessed_images = this.global.start_images.L_R_G_B;
 
       } else if (this.RGB_color_id != null) {
@@ -13562,6 +14054,11 @@ findStartImages(auto_continue, check_base_name, can_update_preview)
             }
             if (this.checkOSCfilter(win)) {
                   this.is_color_files = true;
+            }
+            if (auto_continue && this.isNarrowbandExtractionFromRGB(win)) {
+                  // Narrowband channels are extracted in createChannelImages
+                  this.checkWinFilePathForOutputDir(win);
+                  this.process_narrowband = true;
             }
             this.preprocessed_images = this.global.start_images.RGB;
 
@@ -13869,6 +14366,16 @@ createChannelImages(parent, auto_continue)
                                             "<p>Close or rename old images, or change Window Prefix.</p>";
                   this.util.addProcessingStep("Close or rename old images before continuing.");
                   return this.retval.ERROR;
+            }
+            if (this.autocontinueExtractsNarrowband()) {
+                  if (this.util.findWindow(this.util.ensure_win_prefix("Integration_RGB")) != null) {
+                        // Combined narrowband image would get the same name as the start image
+                        this.util.addProcessingStep("Start image has the same window prefix, processing not started!");
+                        this.autocontinue_error = "<p>Narrowband channels cannot be extracted because image " + this.RGB_color_id + " has the same window prefix.</p>" +
+                                                  "<p>Change Window Prefix.</p>";
+                        return this.retval.ERROR;
+                  }
+                  this.extractNarrowbandFromRGB(this.RGB_color_id);
             }
       } else {
             if (this.preprocessed_images != this.global.start_images.NONE
@@ -16271,6 +16778,9 @@ processRGBimage(RGBmapping)
                   if (this.checkNoiseReduction(this.is_color_files ? 'color' : 'RGB', 'processed')) {
                         this.runNoiseReduction(ImageWindow.windowById(this.RGB_processed_id), this.mask_win, !RGBmapping.stretched);
                   }
+                  if (this.process_narrowband && this.par.narrowband_normalization.val && !this.global.get_flowchart_data) {
+                        this.narrowbandNormalizationMatchRGBSky(ImageWindow.windowById(this.RGB_processed_id));
+                  }
                   /* Add saturation after noise reduction so we do not increase
                    * the color noise before it is removed.
                    */
@@ -16481,6 +16991,22 @@ narrowbandPaletteBatchFinalImage(palette_name, winId, enhancements)
       return palette_image;
 }
 
+// True if AutoContinue uses integrated H and O images, or extracts them from a color image,
+// and there is no S image. Start images are from the last call to autocontinueHasNarrowband.
+autocontinueMissingSChannel()
+{
+      if (this.autocontinueExtractsNarrowband()) {
+            return !this.narrowbandExtractionChannels().includes("S");
+      }
+      if (this.preprocessed_images != this.global.start_images.L_R_G_B || this.H_id == null || this.O_id == null) {
+            return false;
+      }
+      var S_id = this.util.ensure_win_prefix("Integration_S");
+      return this.S_id == null &&
+             this.findWindowNoPrefixIf(S_id, true) == null &&
+             this.findWindowAutoContinuePrefix(S_id, true) == null;
+}
+
 // Run through all narrowband palette options
 autointegrateNarrowbandPaletteBatch(parent, auto_continue)
 {
@@ -16500,21 +17026,37 @@ autointegrateNarrowbandPaletteBatch(parent, auto_continue)
                   }
             }
       }
+      // Palettes that need S channel are skipped in AutoContinue if there is no S image,
+      // for example when channels are from dual-band images
+      var run_palettes = [];
+      var skipped_palettes = [];
+      var s_channel_missing = auto_continue && this.autocontinueMissingSChannel();
+      for (let palette of this.global.narrowBandPalettes) {
+            let selected = this.par.use_narrowband_multiple_mappings.val
+                              ? current_mappings.some((name) => name.trim() == palette.name)
+                              : palette.all;
+            if (selected) {
+                  let needs_S = /\bS\b/.test(palette.R + "," + palette.G + "," + palette.B);
+                  (s_channel_missing && needs_S ? skipped_palettes : run_palettes).push(palette.name);
+            }
+      }
+      this.batch_warning = null;
+      this.autocontinue_error = null;
+      if (skipped_palettes.length > 0) {
+            var skipped_txt = "Skipped narrowband palettes that need S channel, there is no S image: " + skipped_palettes.join(", ");
+            console.warningln(skipped_txt);
+            if (run_palettes.length == 0) {
+                  this.autocontinue_error = "<p>All selected narrowband palettes need S channel but there is no S image: " +
+                                            skipped_palettes.join(", ") + ".</p>" +
+                                            "<p>Select palettes that use only H and O channels, for example HOO.</p>";
+                  return;
+            }
+      }
       var batch_image_cnt = 0;
+      var first_crop_info_name = null;
       for (var i = 0; i < this.global.narrowBandPalettes.length; i++) {
             console.writeln("autointegrateNarrowbandPaletteBatch loop ", i);
-            var run_this = false;
-            if (this.par.use_narrowband_multiple_mappings.val) {
-                  for (var j = 0; j < current_mappings.length; j++) {
-                        if (this.global.narrowBandPalettes[i].name == current_mappings[j].trim()) {
-                              run_this = true;
-                              break;
-                        }
-                  }
-            } else {
-                  run_this = this.global.narrowBandPalettes[i].all;
-            }
-            if (run_this) {
+            if (run_palettes.includes(this.global.narrowBandPalettes[i].name)) {
                   if (auto_continue) {
                         this.util.ensureDialogFilePath("narrowband batch result files");
                         var txt = "Narrowband palette " + this.global.narrowBandPalettes[i].name + " batch autocontinue";
@@ -16529,7 +17071,14 @@ autointegrateNarrowbandPaletteBatch(parent, auto_continue)
 
                   this.flowchart.flowchartReset();
 
-                  var finalImageId = this.autointegrateProcessingEngine(parent, auto_continue, this.util.is_narrowband_option(), txt);
+                  this.batch_crop_info_name = first_crop_info_name;
+                  this.batch_warning = skipped_palettes.length > 0 ? skipped_txt : null;
+                  try {
+                        var finalImageId = this.autointegrateProcessingEngine(parent, auto_continue, this.util.is_narrowband_option(), txt);
+                  } finally {
+                        this.batch_crop_info_name = null;
+                        this.batch_warning = null;
+                  }
                   if (finalImageId == null) {
                         this.util.throwFatalError("Narrowband palette batch could not process all palettes");
                   }
@@ -16541,6 +17090,9 @@ autointegrateNarrowbandPaletteBatch(parent, auto_continue)
                         image_name = this.narrowbandPaletteBatchFinalImage(this.global.narrowBandPalettes[i].name, this.util.ensure_win_prefix(finalImageId) + "_enh", true);
                         this.util.batchWindowSetPosition(image_name, batch_image_cnt);
                         batch_image_cnt++;
+                  }
+                  if (first_crop_info_name == null) {
+                        first_crop_info_name = this.crop_lowClipImageName;
                   }
                   // next runs are always auto_continue
                   console.writeln("autointegrateNarrowbandPaletteBatch:set auto_continue = true");
@@ -16732,172 +17284,141 @@ make_full_image_list()
       return All_images;
 }
 
+// Set the crop limit value for images in the crop integration. With Auto, a higher limit is
+// used for Seestar. The images have a narrow field and field rotation, so with
+// the normal limit a large part of the image is cropped. Seestar has a color camera so all
+// channels have the same coverage. With mono filters a high limit could leave one
+// filter almost without images at the edge.
+setCropLimit(images)
+{
+      var txt = String(this.par.crop_rejection_low_limit.val).trim();
+      var limit = txt == '' ? NaN : Number(txt.replace(',', '.'));
+      if (!(limit >= 0 && limit <= 1)) {
+            if (txt.toUpperCase() != 'AUTO') {
+                  this.util.addWarningStatus("Invalid crop limit '" + txt + "', it must be Auto or a number from 0 to 1. Using Auto.");
+            }
+            var seestar = images.every((image) => this.isSeestarKeywords(this.getFileKeywords(image[1])));
+            limit = seestar ? 0.5 : 0.2;
+            console.writeln("Crop limit Auto, using " + limit + (seestar ? " for Seestar images" : ""));
+      }
+      // Rejection map has 32-bit values, so a value that is equal to the limit can be a bit larger
+      this.crop_limit_value = limit + 0.000001;
+}
+
 pointIsValidCrop(p)
 {
       if (this.par.crop_use_rejection_low.val) {
-            return p <= this.par.crop_rejection_low_limit.val;
+            return p <= this.crop_limit_value;
       } else {
             return p > 0.0;
       }
 }
 
-// Find borders starting from a mid point and going up/down
-find_up_down(image,col)
+// Find the largest rectangle that has only valid points. The image is divided into small
+// blocks to keep this fast, findBounding_box does the final check with single pixels.
+// Returns [left_col, right_col, top_row, bottom_row] or null if there are no valid blocks.
+findLargestValidBox(image)
 {
-      let row_mid = Math.floor(image.height / 2);
-      let row_up = 0;
-      let cnt = 0;
-      for (let row=row_mid; row>=0; row--) {
-            let p = image.sample(col, row);
-            if (!this.pointIsValidCrop(p)) {
-                  cnt++;
-                  console.writeln("find up: non-valid pixel at col ", col, " row ", row, " cnt ", cnt, " p ", p);
-            } else {
-                  cnt = 0;
-            }
-            if (cnt > this.par.crop_tolerance.val) {
-                  row_up = row+1;
-                  console.writeln("find up: over tolerance value ", this.par.crop_tolerance.val, " crop edge at row ", row_up, " (", row_up, " pixels from top)");
-                  break;
-            }
-      }
-      let row_down = image.height-1;
-      cnt = 0;
-      for (let row=row_mid; row<image.height; row++) {
-            let p = image.sample(col, row);
-            if (!this.pointIsValidCrop(p)) {
-                  cnt++;
-                  console.writeln("find down: non-valid pixel at col ", col, " row ", row, " cnt ", cnt, " p ", p);
-            } else {
-                  cnt = 0;
-            }
-            if (cnt > this.par.crop_tolerance.val) {
-                  row_down = row-1;
-                  console.writeln("find down: over tolerance value ", this.par.crop_tolerance.val, " crop edge at row ", row_down, " (", image.height-1-row_down, " pixels from bottom)");
-                  break;
+      let size = Math.max(2, Math.ceil(Math.max(image.width, image.height) / 1000));
+      let cols = Math.floor(image.width / size);
+      let rows = Math.floor(image.height / size);
+      let invalid = new Uint8Array(cols * rows);
+      let samples = new Float32Array(image.width * size);
+      let max_invalid = 0.1 * size * size;      // single bad pixels are accepted
+
+      for (let row = 0; row < rows; row++) {
+            image.getSamples(samples, new Rect(0, row * size, image.width, (row + 1) * size), 0);
+            for (let col = 0; col < cols; col++) {
+                  let count = 0;
+                  for (let y = 0; y < size; y++) {
+                        let start = y * image.width + col * size;
+                        for (let x = start; x < start + size; x++) {
+                              if (!this.pointIsValidCrop(samples[x])) {
+                                    count++;
+                              }
+                        }
+                  }
+                  invalid[row * cols + col] = count > max_invalid ? 1 : 0;
             }
       }
-      if (this.par.debug.val) console.writeln("DEBUG find_up_down: at col ", col," extent up=", row_up, ", down=", row_down);
-      return [row_up, row_down];
+
+      // Only invalid blocks that are connected to the image border limit the crop area (value 2),
+      // for example bad pixels inside the image are ignored.
+      let stack = [];
+      let mark = (row, col) => {
+            if (row >= 0 && row < rows && col >= 0 && col < cols && invalid[row * cols + col] == 1) {
+                  invalid[row * cols + col] = 2;
+                  stack.push(row * cols + col);
+            }
+      };
+      for (let row = 0; row < rows; row++) {
+            mark(row, 0);
+            mark(row, cols - 1);
+      }
+      for (let col = 0; col < cols; col++) {
+            mark(0, col);
+            mark(rows - 1, col);
+      }
+      while (stack.length > 0) {
+            let pos = stack.pop();
+            let row = Math.floor(pos / cols);
+            let col = pos % cols;
+            mark(row - 1, col);
+            mark(row + 1, col);
+            mark(row, col - 1);
+            mark(row, col + 1);
+      }
+
+      // For each row, height has the number of valid blocks upwards from that row. The largest
+      // rectangle that ends to the row is found using a stack of increasing heights.
+      let height = new Int32Array(cols + 1);    // last one is always zero
+      let best_area = 0;
+      let box = null;
+      for (let row = 0; row < rows; row++) {
+            let open = [];
+            for (let col = 0; col <= cols; col++) {
+                  if (col < cols) {
+                        height[col] = invalid[row * cols + col] == 2 ? 0 : height[col] + 1;
+                  }
+                  let start = col;
+                  while (open.length > 0 && open[open.length - 1].height >= height[col]) {
+                        let last = open.pop();
+                        start = last.start;
+                        let area = last.height * (col - start);
+                        if (area > best_area) {
+                              best_area = area;
+                              box = [start, col, row + 1 - last.height, row + 1];
+                        }
+                  }
+                  open.push({ start: start, height: height[col] });
+            }
+      }
+      if (box == null) {
+            return null;
+      }
+      // Blocks do not cover the last pixels if image size is not a multiple of the block size
+      return [ box[0] * size,
+               box[1] == cols ? image.width - 1 : box[1] * size - 1,
+               box[2] * size,
+               box[3] == rows ? image.height - 1 : box[3] * size - 1 ];
 }
 
-// Find borders starting from a mid point and going left/right
-find_left_right(image,row)
-{
-      let col_mid = Math.floor(image.width / 2);
-      let col_left = 0;
-      let cnt = 0;
-      for (let col=col_mid; col>=0; col--) {
-            let p = image.sample(col, row);
-            if (!this.pointIsValidCrop(p)) {
-                  cnt++;
-                  console.writeln("find left: non-valid pixel at col ", col, " row ", row, " cnt ", cnt, " p ", p);
-            } else {
-                  cnt = 0;
-            }
-            if (cnt > this.par.crop_tolerance.val) {
-                  col_left = col+1;
-                  console.writeln("find left: over tolerance value ", this.par.crop_tolerance.val, " crop edge at col ", col_left, " (", col_left, " pixels from left)");
-                  break;
-            }
-      }
-      let col_right = image.width-1;
-      cnt = 0;
-      for (let col=col_mid; col<image.width; col++) {
-            let p= image.sample(col, row);
-            if (!this.pointIsValidCrop(p)) {
-                  cnt++;
-                  console.writeln("find right: non-valid pixel at col ", col, " row ", row, " cnt ", cnt);
-            } else {
-                  cnt = 0;
-            }
-            if (cnt > this.par.crop_tolerance.val) {
-                  col_right = col-1;
-                  console.writeln("find right: over tolerance value ", this.par.crop_tolerance.val, " crop edge at col ", col_right, " (", image.width-1-col_right, " pixels from right)");
-                  break;
-            }
-      }
-      if (this.par.debug.val) console.writeln("DEBUG find_left_right: at row ", row," extent left=", col_left, ", right=", col_right);
-      return [col_left, col_right];
-}
-
-findMaximalBoundingBox(lowClipImage)
-{
-      let col_mid = Math.floor(lowClipImage.width / 2);
-      let row_mid = Math.floor(lowClipImage.height / 2);
-      if (this.par.debug.val) {
-            console.writeln("DEBUG findMaximalBoundingBox col_mid=",col_mid,",row_mid=",row_mid);
-      }
-
-      // Check that the starting point is valid
-      let p = lowClipImage.sample(col_mid, row_mid);
-      if (!this.pointIsValidCrop(p)) {
-            col_mid = Math.floor(lowClipImage.width / 2) + 10;
-            row_mid = Math.floor(lowClipImage.height / 2) + 10;
-            p = lowClipImage.sample(col_mid, row_mid);
-      }
-      if (!this.pointIsValidCrop(p)) {
-            col_mid = Math.floor(lowClipImage.width / 2) - 10;
-            row_mid = Math.floor(lowClipImage.height / 2) - 10;
-            p = lowClipImage.sample(col_mid, row_mid);
-      }
-      if (!this.pointIsValidCrop(p)) {
-            // Could also accept a % of rejection
-            return { box: null, crop_errors: "Middle pixel not valid in integration of lowest value for Crop, possibly not enough overlap" };
-      }
-
-      // Find extent of black area at mid points (the black points nearest to the border)
-      var [top,bottom] = this.find_up_down(lowClipImage,col_mid);
-      var [left,right] = this.find_left_right(lowClipImage,row_mid);
-
-      if (this.par.debug.val) {
-            console.writeln("DEBUG findMaximalBoundingBox top=",top,",bottom=",bottom,",left=",left,",right=",right);
-      }
-
-      return { box: [top,bottom,left,right], crop_errors: '' };
-}
-
-// Find the bounding box of the area without rejected image, starting from the
-// middle point.
+// Find the bounding box of the area without rejected image.
 
 /* 
  * Assumptions:
- * It is assumed that the valid area obeys the following assumptions:
- * - The valid area is the area where all images are contributing (integrated value >0)
+ * - The valid area is the area where enough images are contributing
  *   (if needed remove badly aligned images before processing using Blink)
- * - The point at the center of the image is always valid (otherwise the process fails).
- * - The valid area is contiguous and no line from the center of the image to any valid point
- *   crosses an invalid area (a pretty reasonable assumption for any usable image),
- *   but CosmeticCorrection may have to be applied in some case.
- * - The valid area will be rectangular and parallel to the borders of the image.
- * With these assumptions there is generally not a single possible rectangular area
- * (think of an image inside a circle of valid points), the algorithm assumes that the valid area is 
- * "reasonable", that is a few percent smaller than the full image. In extreme cases
- * the selected area will work but may not be optimal. This should not be the case
- * for any common image.
+ * - The point at the center of the image is always inside the area (otherwise the process fails).
+ * - The crop area is rectangular and parallel to the borders of the image.
  * 
  * Algorithm: 
- * Because the center point must be included, the maximum border are at the last
- * valid point going up/down and left/right from the center point. This defines
- * the initial top,bottom,left and right.
- * These top,bottom,left and right lines will be moved inwards as needed to ensure that
- * the four corners are valid point.
- * There is a loop that:
- * - Find the points at the intersection of top,bottom,left and right.
- * - Check if the points are valid
- * - Move the two adjacent lines of top,bottom,left or right inwards if the point is
- *   invalid and redo a test.
- * Each point is tested and moved in turn while they are invalid. When the four points 
- * are valid, then the smallest top,bottom,left and right are considered valid.
- * Because we are limited by both the intersection of the center lines and the valid 
- * corners, the algorithm works for border that are oblique lines, concave lines or convex
- * lines.
+ * Find the largest rectangle that fits into the valid area. With field rotation the valid area
+ * is a polygon with many corners so there are many possible rectangles.
  * A final pass is done on each side to handle possible wiggles (pretty irregular borders
  * with some invalid points inside the bounding box). Each border is reduced until
  * the full border is valid.  This handles small irregularities (up to 100 pixels)
  * that are contiguous to a border.
- * NOTE: The previous algorithm used the rejection map, this may be more reliable but creates
- * more intermediate images, is slower in some cases and result in an inconvenient crop reference image.
 */
 findBounding_box(lowClipImageWindow)
 {
@@ -16908,133 +17429,19 @@ findBounding_box(lowClipImageWindow)
       console.noteln("Finding valid bounding box for image ", lowClipImageWindow.mainView.id, 
             " (", image.width, "x" , image.height + ")");
 
-      let res = this.findMaximalBoundingBox(image);
-      let box = res.box;
       let full_box = [0, image.width-1, 0, image.height-1];
+      let box = this.findLargestValidBox(image);
       if (box == null) {
-            return { success: false, box: full_box, crop_errors: res.crop_errors };
+            return { success: false, box: full_box, crop_errors: "Crop failed, no valid area found for crop." };
       }
-      let [top_row,bottom_row,left_col,right_col] = box;
+      let [left_col, right_col, top_row, bottom_row] = box;
+      if (this.par.debug.val) console.writeln("DEBUG findBounding_box - largest box ", JSON.stringify(box));
 
-      // Initialize the points at the maximum possible extend of the image,
-      // typically some or all will be invalid (not black).
-           
-      // Find the first valid point moving inwards
-     
-      let left_top_valid = false;
-      let right_top_valid = false;
-      let left_bottom_valid = false;
-      let right_bottom_valid = false;
-
-      // Points are reused in the loop below with moveTo, they are not
-      // JavaScript objects and creating a lot of them is slow to clean up.
-      let left_top = new Point(left_col,top_row);
-      let right_top = new Point(right_col,top_row);
-      let left_bottom = new Point(left_col, bottom_row);
-      let right_bottom = new Point(right_col,bottom_row);
-
-      left_top_valid = this.pointIsValidCrop(image.sample(left_top));
-      right_top_valid =  this.pointIsValidCrop(image.sample(right_top));
-      left_bottom_valid =  this.pointIsValidCrop(image.sample(left_bottom));
-      right_bottom_valid =  this.pointIsValidCrop(image.sample(right_bottom));
-
-      let corner = 0;
-      let all_valid = true;
-      for (;;)
-      {  
-            switch (corner) {
-
-                  case (0):
-                        {
-                              // If not yet valid, check if the current point is valid
-                              if (!left_top_valid) {
-                                    left_top.moveTo(left_col,top_row);
-                                    left_top_valid = this.pointIsValidCrop(image.sample(left_top)); 
-                                    // if invalid move the corner inwards
-                                    if (!left_top_valid)
-                                    {
-                                          all_valid= false;
-                                          left_col = left_col+1;
-                                          top_row = top_row+1;
-                                    }
-                              }
-                        }
-                        break;
-
-                  case (1):
-                        {
-                              // If not yet valid, check if the current point is valid
-                              if (!right_bottom_valid) {
-                                    right_bottom.moveTo(right_col,bottom_row);
-                                    right_bottom_valid = this.pointIsValidCrop(image.sample(right_bottom)); 
-                                    // if invalid move the corner inwards
-                                    if (!right_bottom_valid)
-                                    {
-                                          all_valid= false;
-                                          right_col = right_col-1;
-                                          bottom_row = bottom_row-1;
-                                    }
-                              }
-                        }
-                        break;
-
-                  case (2):
-                        {
-                              // If not yet valid, check if the current point is valid
-                              //
-                              if (!left_bottom_valid) {
-                                    left_bottom.moveTo(left_col,bottom_row);
-                                    left_bottom_valid = this.pointIsValidCrop(image.sample(left_bottom)); 
-                                    // if invalid move the corner inwards
-                                    if (!left_bottom_valid)
-                                    {
-                                          all_valid= false;
-                                          left_col = left_col+1;
-                                          bottom_row = bottom_row-1;
-                                    }
-                              }
-                        }
-                        break;
-
-                  case (3):
-                        {
-                              // If not yet valid, check if the current point is valid
-                              //
-                              if (!right_top_valid) {
-                                    right_top.moveTo(right_col,top_row);
-                                    right_top_valid = this.pointIsValidCrop(image.sample(right_top)); 
-                                    // if invalid move the corner inwards
-                                    if (!right_top_valid)
-                                    {
-                                          all_valid= false;
-                                          right_col = right_col-1;
-                                          top_row = top_row+1;
-                                    }
-                              }
-                        }
-                        break;
-             } // switch
-
-            if (left_col >= right_col || top_row >= bottom_row) {
-                  // Borders moved past each other
-                  return { success: false, box: full_box, crop_errors: "Crop failed, no valid area found for crop." };
-            }
-
-            corner ++;
-            // Check end of cycle
-            if (corner>3) {
-                  if (all_valid) {
-                        break;
-                  }
-                  corner = 0;
-                  all_valid = true;
-            }
-
-      } // for
-
-      // Show the valid points for this.par.debug.val - NOTE: The borders may be smaller as once a point is found as valid, it is not
-      // recalculated.
-      if (this.par.debug.val) console.writeln("DEBUG findBounding_box - valid points LT=",left_top,",RT=",right_top,",LB=",left_bottom,",RB=",right_bottom)
+      let col_mid = Math.floor(image.width / 2);
+      let row_mid = Math.floor(image.height / 2);
+      if (col_mid < left_col || col_mid > right_col || row_mid < top_row || row_mid > bottom_row) {
+            return { success: false, box: full_box, crop_errors: "Middle of the image is not in the valid area for Crop, possibly not enough overlap" };
+      }
 
       // Check that the while line at the border is valid, in case the border is wiggly
       let [original_left_col, original_right_col, original_top_row, original_bottom_row] = [left_col, right_col, top_row, bottom_row];
@@ -17056,7 +17463,7 @@ findBounding_box(lowClipImageWindow)
             }
 
             let all_valid = true;
-            let non_valid_count_limit = 1;
+            let non_valid_count_limit = this.par.crop_tolerance.val - 1;
 
             // Check if left most column is entirely valid
             let left_col_valid = true;
@@ -17355,6 +17762,8 @@ createCropInformationEx()
             return;
       }
 
+      this.setCropLimit(images);
+
       var res = this.runImageIntegrationForCrop(images);
 
       if (this.par.crop_use_rejection_low.val && !this.global.get_flowchart_data) {
@@ -17478,6 +17887,10 @@ findCropInformationAutoContinue()
             let oldLowClipImageName = this.autocontinue_prefix + this.global.crop_info_image_name_old;
             if (this.util.findWindowOrFile(oldLowClipImageName) != null) {
                   lowClipImageName = oldLowClipImageName;
+            } else if (this.batch_crop_info_name != null && this.util.findWindow(this.batch_crop_info_name) != null) {
+                  // Start images of the first palette can have a different prefix
+                  lowClipImageName = this.batch_crop_info_name;
+                  console.writeln("Use crop information from the first palette, " + lowClipImageName);
             }
       }
       this.crop_lowClipImageName = lowClipImageName;       // save the name for minimizing
@@ -18279,6 +18692,7 @@ autointegrateProcessingEngine(parent, auto_continue, autocontinue_narrowband, tx
        this.global.processing_steps = "";
        this.global.processing_errors = "";
        this.global.processing_warnings = "";
+       this.util.addWarningStatus(this.batch_warning);     // ignored if null
        this.global.all_windows = [];
        this.global.iconPoint = null;
        this.H_in_R_channel = false;

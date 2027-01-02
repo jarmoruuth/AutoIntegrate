@@ -1,6 +1,6 @@
 {
  "version": "AutoIntegrate v1.91.0",
- "generated": "Fri Jan 01 2027 13:16:07 GMT+0200 (FLE Standard Time)",
+ "generated": "Sat Jan 02 2027 14:04:24 GMT+0200 (FLE Standard Time)",
  "options": [
   {
    "key": "local_normalization",
@@ -5548,7 +5548,7 @@
     {
      "kind": "list",
      "label": "",
-     "tooltip": "<p>Linear fit setting before running PixelMath to combine narrowband channel.</p><p>Auto does not use linear if Auto STF or Histogram stretch is used for stretching. Otherwise it uses Min.<br><p>Min does linear fit using the channel with minimum median value as the reference image.</p><p>Max does linear fit using the channel with maximum median value as the reference image.</p><p>When a channel is selected it uses that channel as the the reference image.<p><p>Other selections use linear fit with that channel image as the reference image.</p>",
+     "tooltip": "<p>Linear fit setting before running PixelMath to combine narrowband channel.</p><p>Auto does not use linear fit if Auto STF or Histogram stretch is used for stretching, or if narrowband normalization is used. Otherwise it uses Min.<br><p>Min does linear fit using the channel with minimum median value as the reference image.</p><p>Max does linear fit using the channel with maximum median value as the reference image.</p><p>When a channel is selected it uses that channel as the the reference image.<p><p>Other selections use linear fit with that channel image as the reference image.</p>",
      "values": [
       "Auto",
       "Min",
@@ -5576,7 +5576,7 @@
    "in_gui": true,
    "kind": "list",
    "label": "",
-   "tooltip": "<p>Linear fit setting before running PixelMath to combine narrowband channel.</p><p>Auto does not use linear if Auto STF or Histogram stretch is used for stretching. Otherwise it uses Min.<br><p>Min does linear fit using the channel with minimum median value as the reference image.</p><p>Max does linear fit using the channel with maximum median value as the reference image.</p><p>When a channel is selected it uses that channel as the the reference image.<p><p>Other selections use linear fit with that channel image as the reference image.</p>",
+   "tooltip": "<p>Linear fit setting before running PixelMath to combine narrowband channel.</p><p>Auto does not use linear fit if Auto STF or Histogram stretch is used for stretching, or if narrowband normalization is used. Otherwise it uses Min.<br><p>Min does linear fit using the channel with minimum median value as the reference image.</p><p>Max does linear fit using the channel with maximum median value as the reference image.</p><p>When a channel is selected it uses that channel as the the reference image.<p><p>Other selections use linear fit with that channel image as the reference image.</p>",
    "values": [
     "Auto",
     "Min",
@@ -5588,6 +5588,150 @@
    ],
    "min": null,
    "max": null
+  },
+  {
+   "key": "narrowband_normalization",
+   "name": "Narrowband normalization",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "narrowband",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Normalization",
+     "tooltip": "<p>Balance narrowband channels before running PixelMath to combine them. O and S channels are balanced against the H channel so that the signal above the background matches the H channel. The background level is kept the same. This usually gives more OIII colors, for example with HOO palette.</p><p>The brightest 0.5% of pixels are excluded when calculating the signal level so that stars do not make OIII look stronger than it is.</p><p>Normalization is done on linear channels, or on stretched channels if narrowband mapping uses non-linear data. With linear data channel backgrounds are matched to the H channel before and after normalization, and RGB channels are stretched linked.</p><p>When normalization is used and linear fit is Auto, linear fit is not done.</p><p>Normalization requires H channel. For a color camera with a dual-band filter use the <i>Extract channels</i> option Dual-band (Ha/OIII) to get H and O channels.</p><p>Based on the NarrowbandNormalization process by Bill Blanshan and Mike Cranfield.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Settings",
+     "section": "Narrowband processing",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Settings"
+   ],
+   "sections": [
+    "Narrowband processing"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Normalization",
+   "tooltip": "<p>Balance narrowband channels before running PixelMath to combine them. O and S channels are balanced against the H channel so that the signal above the background matches the H channel. The background level is kept the same. This usually gives more OIII colors, for example with HOO palette.</p><p>The brightest 0.5% of pixels are excluded when calculating the signal level so that stars do not make OIII look stronger than it is.</p><p>Normalization is done on linear channels, or on stretched channels if narrowband mapping uses non-linear data. With linear data channel backgrounds are matched to the H channel before and after normalization, and RGB channels are stretched linked.</p><p>When normalization is used and linear fit is Auto, linear fit is not done.</p><p>Normalization requires H channel. For a color camera with a dual-band filter use the <i>Extract channels</i> option Dual-band (Ha/OIII) to get H and O channels.</p><p>Based on the NarrowbandNormalization process by Bill Blanshan and Mike Cranfield.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "narrowband_normalization_oiii_boost",
+   "name": "Narrowband normalization OIII boost",
+   "type": "R",
+   "def": 1,
+   "tip": "",
+   "applies": "narrowband",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "OIII boost",
+     "tooltip": "<p>Narrowband normalization OIII boost. A value greater than 1 makes OIII brighter, a value less than 1 makes it dimmer.</p><p>Value 1 is good for HOO palette. With HOO Gold palette value 2 gives more blue.</p>",
+     "values": null,
+     "min": 0.1,
+     "max": 5,
+     "tab": "Settings",
+     "section": "Narrowband processing",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Settings"
+   ],
+   "sections": [
+    "Narrowband processing"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "OIII boost",
+   "tooltip": "<p>Narrowband normalization OIII boost. A value greater than 1 makes OIII brighter, a value less than 1 makes it dimmer.</p><p>Value 1 is good for HOO palette. With HOO Gold palette value 2 gives more blue.</p>",
+   "values": null,
+   "min": 0.1,
+   "max": 5
+  },
+  {
+   "key": "narrowband_normalization_sii_boost",
+   "name": "Narrowband normalization SII boost",
+   "type": "R",
+   "def": 1,
+   "tip": "",
+   "applies": "narrowband",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "SII boost",
+     "tooltip": "<p>Narrowband normalization SII boost. A value greater than 1 makes SII brighter, a value less than 1 makes it dimmer.</p>",
+     "values": null,
+     "min": 0.1,
+     "max": 5,
+     "tab": "Settings",
+     "section": "Narrowband processing",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Settings"
+   ],
+   "sections": [
+    "Narrowband processing"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "SII boost",
+   "tooltip": "<p>Narrowband normalization SII boost. A value greater than 1 makes SII brighter, a value less than 1 makes it dimmer.</p>",
+   "values": null,
+   "min": 0.1,
+   "max": 5
+  },
+  {
+   "key": "narrowband_normalization_shadow_point",
+   "name": "Narrowband normalization shadow point",
+   "type": "R",
+   "def": 1,
+   "tip": "",
+   "applies": "narrowband",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Shadow point",
+     "tooltip": "<p>Narrowband normalization shadow point.</p><p>With value 1 normalization is applied only to pixels above the median value which avoids adding noise to the background. With value 0 it is applied to the whole image. Values between interpolate linearly between the minimum and the median.</p>",
+     "values": null,
+     "min": 0,
+     "max": 1,
+     "tab": "Settings",
+     "section": "Narrowband processing",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Settings"
+   ],
+   "sections": [
+    "Narrowband processing"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Shadow point",
+   "tooltip": "<p>Narrowband normalization shadow point.</p><p>With value 1 normalization is applied only to pixels above the median value which avoids adding noise to the background. With value 0 it is applied to the whole image. Values between interpolate linearly between the minimum and the median.</p>",
+   "values": null,
+   "min": 0,
+   "max": 1
   },
   {
    "key": "mapping_on_nonlinear_data",
@@ -13882,6 +14026,7 @@
       "Dynamic SHO",
       "Dynamic HOO",
       "HOO Helix",
+      "HOO Gold",
       "HSO Mix 1",
       "HSO Mix 2",
       "HSO Mix 3",
@@ -13918,6 +14063,7 @@
     "Dynamic SHO",
     "Dynamic HOO",
     "HOO Helix",
+    "HOO Gold",
     "HSO Mix 1",
     "HSO Mix 2",
     "HSO Mix 3",
@@ -14085,7 +14231,8 @@
      "tooltip": "",
      "values": [
       "None",
-      "Gold and Blue"
+      "Gold and Blue",
+      "HOO Gold"
      ],
      "min": null,
      "max": null,
@@ -14108,7 +14255,8 @@
    "tooltip": "",
    "values": [
     "None",
-    "Gold and Blue"
+    "Gold and Blue",
+    "HOO Gold"
    ],
    "min": null,
    "max": null
@@ -14382,7 +14530,7 @@
     {
      "kind": "checkbox",
      "label": "Live preview",
-     "tooltip": "<p>Update the preview when options with a slider are changed, like curves, gamma, adjust channels, adjust shadows, ExponentialTransform, LocalContrastTransformation, UnsharpMask and clarity. Moving a slider checks its option.</p><p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. Other checked options are not included in the live preview. The target image is not changed. Use Apply to change the target image.</p>",
+     "tooltip": "<p>Update the preview when options with a slider are changed, like curves, gamma, gold and blue, adjust channels, color curves, adjust shadows, ExponentialTransform, LocalContrastTransformation, UnsharpMask and clarity. Moving a slider checks its option.</p><p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. Other checked options are not included in the live preview. The target image is not changed. Use Apply to change the target image.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -14402,7 +14550,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Live preview",
-   "tooltip": "<p>Update the preview when options with a slider are changed, like curves, gamma, adjust channels, adjust shadows, ExponentialTransform, LocalContrastTransformation, UnsharpMask and clarity. Moving a slider checks its option.</p><p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. Other checked options are not included in the live preview. The target image is not changed. Use Apply to change the target image.</p>",
+   "tooltip": "<p>Update the preview when options with a slider are changed, like curves, gamma, gold and blue, adjust channels, color curves, adjust shadows, ExponentialTransform, LocalContrastTransformation, UnsharpMask and clarity. Moving a slider checks its option.</p><p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. Other checked options are not included in the live preview. The target image is not changed. Use Apply to change the target image.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -16822,6 +16970,330 @@
    "max": 4
   },
   {
+   "key": "enhancements_adjust_channels_mask",
+   "name": "Enh adjust channels mask",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "color",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Mask",
+     "tooltip": "<p>Use a lightness mask when adjusting channels, so the background changes less than bright areas.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Enhancements",
+     "section": "Generic enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Generic enhancements"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Mask",
+   "tooltip": "<p>Use a lightness mask when adjusting channels, so the background changes less than bright areas.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "enhancements_gold_blue",
+   "name": "Enh gold and blue",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "narrowband",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Gold and blue",
+     "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Enhancements",
+     "section": "Narrowband enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Narrowband enhancements"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Gold and blue",
+   "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "enhancements_gold_blue_gold",
+   "name": "Enh gold and blue gold",
+   "type": "R",
+   "def": 0.7,
+   "tip": "",
+   "applies": "narrowband",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Gold",
+     "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+     "values": null,
+     "min": 0,
+     "max": 2,
+     "tab": "Enhancements",
+     "section": "Narrowband enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Narrowband enhancements"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Gold",
+   "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+   "values": null,
+   "min": 0,
+   "max": 2
+  },
+  {
+   "key": "enhancements_gold_blue_blue",
+   "name": "Enh gold and blue blue",
+   "type": "R",
+   "def": 0.7,
+   "tip": "",
+   "applies": "narrowband",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Blue",
+     "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+     "values": null,
+     "min": 0,
+     "max": 2,
+     "tab": "Enhancements",
+     "section": "Narrowband enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Narrowband enhancements"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Blue",
+   "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+   "values": null,
+   "min": 0,
+   "max": 2
+  },
+  {
+   "key": "enhancements_gold_blue_balance",
+   "name": "Enh gold and blue OIII balance",
+   "type": "R",
+   "def": 0.3,
+   "tip": "",
+   "applies": "narrowband",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "OIII balance",
+     "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+     "values": null,
+     "min": -1,
+     "max": 1,
+     "tab": "Enhancements",
+     "section": "Narrowband enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Narrowband enhancements"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "OIII balance",
+   "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+   "values": null,
+   "min": -1,
+   "max": 1
+  },
+  {
+   "key": "enhancements_color_curves",
+   "name": "Enh color curves",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "color",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Color curves",
+     "tooltip": "<p>Adjust colors with CurvesTransformation using a lightness mask, so the background changes less than bright areas.</p><p>Blue/yellow moves colors towards blue with positive values and towards yellow with negative values (CIE b* curve). Green/magenta moves colors towards green with positive values and towards magenta with negative values (CIE a* curve). Strength makes colors stronger with positive values and weaker with negative values (CIE c* curve).</p><p>Using Blue/yellow and Strength together brings out blue in narrowband images with gold and blue colors, like HOO Gold palette. Value 0.5 for both is a good starting point. If gold looks too green, use a small negative Green/magenta value, like -0.1.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Enhancements",
+     "section": "Curves",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Curves"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Color curves",
+   "tooltip": "<p>Adjust colors with CurvesTransformation using a lightness mask, so the background changes less than bright areas.</p><p>Blue/yellow moves colors towards blue with positive values and towards yellow with negative values (CIE b* curve). Green/magenta moves colors towards green with positive values and towards magenta with negative values (CIE a* curve). Strength makes colors stronger with positive values and weaker with negative values (CIE c* curve).</p><p>Using Blue/yellow and Strength together brings out blue in narrowband images with gold and blue colors, like HOO Gold palette. Value 0.5 for both is a good starting point. If gold looks too green, use a small negative Green/magenta value, like -0.1.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "enhancements_color_curves_blue",
+   "name": "Enh color curves blue",
+   "type": "R",
+   "def": 0,
+   "tip": "",
+   "applies": "color",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Blue/yellow",
+     "tooltip": "<p>Adjust colors with CurvesTransformation using a lightness mask, so the background changes less than bright areas.</p><p>Blue/yellow moves colors towards blue with positive values and towards yellow with negative values (CIE b* curve). Green/magenta moves colors towards green with positive values and towards magenta with negative values (CIE a* curve). Strength makes colors stronger with positive values and weaker with negative values (CIE c* curve).</p><p>Using Blue/yellow and Strength together brings out blue in narrowband images with gold and blue colors, like HOO Gold palette. Value 0.5 for both is a good starting point. If gold looks too green, use a small negative Green/magenta value, like -0.1.</p>",
+     "values": null,
+     "min": -1,
+     "max": 1,
+     "tab": "Enhancements",
+     "section": "Curves",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Curves"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Blue/yellow",
+   "tooltip": "<p>Adjust colors with CurvesTransformation using a lightness mask, so the background changes less than bright areas.</p><p>Blue/yellow moves colors towards blue with positive values and towards yellow with negative values (CIE b* curve). Green/magenta moves colors towards green with positive values and towards magenta with negative values (CIE a* curve). Strength makes colors stronger with positive values and weaker with negative values (CIE c* curve).</p><p>Using Blue/yellow and Strength together brings out blue in narrowband images with gold and blue colors, like HOO Gold palette. Value 0.5 for both is a good starting point. If gold looks too green, use a small negative Green/magenta value, like -0.1.</p>",
+   "values": null,
+   "min": -1,
+   "max": 1
+  },
+  {
+   "key": "enhancements_color_curves_green",
+   "name": "Enh color curves green",
+   "type": "R",
+   "def": 0,
+   "tip": "",
+   "applies": "color",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Green/magenta",
+     "tooltip": "<p>Adjust colors with CurvesTransformation using a lightness mask, so the background changes less than bright areas.</p><p>Blue/yellow moves colors towards blue with positive values and towards yellow with negative values (CIE b* curve). Green/magenta moves colors towards green with positive values and towards magenta with negative values (CIE a* curve). Strength makes colors stronger with positive values and weaker with negative values (CIE c* curve).</p><p>Using Blue/yellow and Strength together brings out blue in narrowband images with gold and blue colors, like HOO Gold palette. Value 0.5 for both is a good starting point. If gold looks too green, use a small negative Green/magenta value, like -0.1.</p>",
+     "values": null,
+     "min": -1,
+     "max": 1,
+     "tab": "Enhancements",
+     "section": "Curves",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Curves"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Green/magenta",
+   "tooltip": "<p>Adjust colors with CurvesTransformation using a lightness mask, so the background changes less than bright areas.</p><p>Blue/yellow moves colors towards blue with positive values and towards yellow with negative values (CIE b* curve). Green/magenta moves colors towards green with positive values and towards magenta with negative values (CIE a* curve). Strength makes colors stronger with positive values and weaker with negative values (CIE c* curve).</p><p>Using Blue/yellow and Strength together brings out blue in narrowband images with gold and blue colors, like HOO Gold palette. Value 0.5 for both is a good starting point. If gold looks too green, use a small negative Green/magenta value, like -0.1.</p>",
+   "values": null,
+   "min": -1,
+   "max": 1
+  },
+  {
+   "key": "enhancements_color_curves_strength",
+   "name": "Enh color curves strength",
+   "type": "R",
+   "def": 0,
+   "tip": "",
+   "applies": "color",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Strength",
+     "tooltip": "<p>Adjust colors with CurvesTransformation using a lightness mask, so the background changes less than bright areas.</p><p>Blue/yellow moves colors towards blue with positive values and towards yellow with negative values (CIE b* curve). Green/magenta moves colors towards green with positive values and towards magenta with negative values (CIE a* curve). Strength makes colors stronger with positive values and weaker with negative values (CIE c* curve).</p><p>Using Blue/yellow and Strength together brings out blue in narrowband images with gold and blue colors, like HOO Gold palette. Value 0.5 for both is a good starting point. If gold looks too green, use a small negative Green/magenta value, like -0.1.</p>",
+     "values": null,
+     "min": -1,
+     "max": 1,
+     "tab": "Enhancements",
+     "section": "Curves",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Curves"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Strength",
+   "tooltip": "<p>Adjust colors with CurvesTransformation using a lightness mask, so the background changes less than bright areas.</p><p>Blue/yellow moves colors towards blue with positive values and towards yellow with negative values (CIE b* curve). Green/magenta moves colors towards green with positive values and towards magenta with negative values (CIE a* curve). Strength makes colors stronger with positive values and weaker with negative values (CIE c* curve).</p><p>Using Blue/yellow and Strength together brings out blue in narrowband images with gold and blue colors, like HOO Gold palette. Value 0.5 for both is a good starting point. If gold looks too green, use a small negative Green/magenta value, like -0.1.</p>",
+   "values": null,
+   "min": -1,
+   "max": 1
+  },
+  {
    "key": "enhancements_force_new_mask",
    "name": "Enh force new mask",
    "type": "B",
@@ -18386,10 +18858,11 @@
     {
      "kind": "list",
      "label": "",
-     "tooltip": "<p>Extract channels from color/OSC/RAW/DSLR files.</p><p>Channel extraction is done right after debayering. After channels are extracted processing continues as mono processing with separate filter files.</p><p>Option LRGB extract lightness channels as L and color channels as separate R, G and B files.</p><p>Option HOS extract channels as RGB=HOS and option HSO extract channels RGB=HSO. Resulting channels can then be mixed as needed using PixMath expressions in <i>Settings / Narrowband processing</i> section.</p><p>Channel files have a channel name (_L, _R, etc.) at the end of the file name. Script can then automatically recognize files as filter files.</p>",
+     "tooltip": "<p>Extract channels from color/OSC/RAW/DSLR files.</p><p>Channel extraction is done right after debayering. After channels are extracted processing continues as mono processing with separate filter files.</p><p>Option LRGB extract lightness channels as L and color channels as separate R, G and B files.</p><p>Option Dual-band (Ha/OIII) is for color cameras with a dual-band filter, like Optolong L-eXtreme or Seestar LP filter. Red pixels are extracted as H channel. Green and blue pixels both contain OIII so they are combined into O channel as a weighted average (2*G + B)/3, green is weighted by two since there are two green pixels for each blue pixel. Ha that leaks into green and blue pixels is removed from the O channel, see option Ha leak. With the Auto narrowband palette the result is a HOO image.</p><p>Option HOS extract channels as RGB=HOS and option HSO extract channels RGB=HSO. Resulting channels can then be mixed as needed using PixMath expressions in <i>Settings / Narrowband processing</i> section. With a dual-band filter the S channel contains OIII from the blue pixels, see for example L-eXtreme SHO palette.</p><p>Channel files have a channel name (_L, _R, etc.) at the end of the file name. Script can then automatically recognize files as filter files.</p>",
      "values": [
       "None",
       "LRGB",
+      "Dual-band (Ha/OIII)",
       "HSO",
       "HOS"
      ],
@@ -18411,15 +18884,52 @@
    "in_gui": true,
    "kind": "list",
    "label": "",
-   "tooltip": "<p>Extract channels from color/OSC/RAW/DSLR files.</p><p>Channel extraction is done right after debayering. After channels are extracted processing continues as mono processing with separate filter files.</p><p>Option LRGB extract lightness channels as L and color channels as separate R, G and B files.</p><p>Option HOS extract channels as RGB=HOS and option HSO extract channels RGB=HSO. Resulting channels can then be mixed as needed using PixMath expressions in <i>Settings / Narrowband processing</i> section.</p><p>Channel files have a channel name (_L, _R, etc.) at the end of the file name. Script can then automatically recognize files as filter files.</p>",
+   "tooltip": "<p>Extract channels from color/OSC/RAW/DSLR files.</p><p>Channel extraction is done right after debayering. After channels are extracted processing continues as mono processing with separate filter files.</p><p>Option LRGB extract lightness channels as L and color channels as separate R, G and B files.</p><p>Option Dual-band (Ha/OIII) is for color cameras with a dual-band filter, like Optolong L-eXtreme or Seestar LP filter. Red pixels are extracted as H channel. Green and blue pixels both contain OIII so they are combined into O channel as a weighted average (2*G + B)/3, green is weighted by two since there are two green pixels for each blue pixel. Ha that leaks into green and blue pixels is removed from the O channel, see option Ha leak. With the Auto narrowband palette the result is a HOO image.</p><p>Option HOS extract channels as RGB=HOS and option HSO extract channels RGB=HSO. Resulting channels can then be mixed as needed using PixMath expressions in <i>Settings / Narrowband processing</i> section. With a dual-band filter the S channel contains OIII from the blue pixels, see for example L-eXtreme SHO palette.</p><p>Channel files have a channel name (_L, _R, etc.) at the end of the file name. Script can then automatically recognize files as filter files.</p>",
    "values": [
     "None",
     "LRGB",
+    "Dual-band (Ha/OIII)",
     "HSO",
     "HOS"
    ],
    "min": null,
    "max": null
+  },
+  {
+   "key": "extract_channel_ha_leak",
+   "name": "Extract channel Ha leak",
+   "type": "R",
+   "def": 0.2,
+   "tip": "",
+   "applies": "color osc narrowband",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Ha leak",
+     "tooltip": "<p>Amount of Ha signal to remove from the O channel when channels are extracted with option Dual-band (Ha/OIII).</p><p>Green and blue pixels of a color camera also see some Ha light, so the O channel has a faint copy of the Ha signal. Removing it gives clearer color differences between Ha and OIII areas.</p><p>Default value 0.2 is based on Seestar images. The best value depends on the camera and the filter. If the value is too large O channel gets dark holes in the bright Ha areas. With value 0 nothing is removed.</p>",
+     "values": null,
+     "min": 0,
+     "max": 1,
+     "tab": "Files",
+     "section": "Lights",
+     "expert": true,
+     "located": true
+    }
+   ],
+   "expert": true,
+   "tabs": [
+    "Files"
+   ],
+   "sections": [
+    "Lights"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Ha leak",
+   "tooltip": "<p>Amount of Ha signal to remove from the O channel when channels are extracted with option Dual-band (Ha/OIII).</p><p>Green and blue pixels of a color camera also see some Ha light, so the O channel has a faint copy of the Ha signal. Removing it gives clearer color differences between Ha and OIII areas.</p><p>Default value 0.2 is based on Seestar images. The best value depends on the camera and the filter. If the value is too large O channel gets dark holes in the bright Ha areas. With value 0 nothing is removed.</p>",
+   "values": null,
+   "min": 0,
+   "max": 1
   },
   {
    "key": "create_superbias",

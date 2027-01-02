@@ -490,7 +490,7 @@ readParametersFromProcessIcon()
             var val = this.readOneParameterFromProcessIcon(param.name, param.type);
             var oldnames = this.util.paramOldNames(param);
             for (var i = 0; val == null && i < oldnames.length; i++) {
-                  val = this.readOneParameterFromProcessIcon(oldnames[i], param.type);
+                  val = this.readOneParameterFromProcessIcon(oldnames[i], param.oldtype != undefined ? param.oldtype : param.type);
             }
             if (val != null) {
                   this.global.setParameterValue(param, val);

@@ -197,7 +197,7 @@ this.blink_zoom_y = 0;
 this.filterSectionbars = [];
 this.filterSectionbarcontrols = [];
 
-this.extract_channel_mapping_values = [ "None", "LRGB", "HSO", "HOS" ];
+this.extract_channel_mapping_values = [ "None", "LRGB", "Dual-band (Ha/OIII)", "HSO", "HOS" ];
 this.RGBNB_mapping_values = [ 'H', 'S', 'O', '' ];
 this.use_weight_values = [ 'Generic', 'Noise', 'Stars', 'PSF Signal', 'PSF Signal scaled', 'FWHM scaled', 'Eccentricity scaled', 'SNR scaled', 'Star count' ];
 this.filter_limit_values = [ 'None', 'FWHM', 'Eccentricity', 'PSFSignal', 'SNR', 'Stars'];
@@ -931,15 +931,29 @@ lightsOptions(parent)
             "<p>Channel extraction is done right after debayering. After channels are extracted " + 
             "processing continues as mono processing with separate filter files.</p>" +
             "<p>Option LRGB extract lightness channels as L and color channels as separate R, G and B files.</p>" +
-            "<p>Option HOS extract channels as RGB=HOS and option HSO extract channels RGB=HSO. " + 
-            "Resulting channels can then be mixed as needed using PixMath expressions in <i>Settings / Narrowband processing</i> " + 
-            "section.</p>" +
+            "<p>Option Dual-band (Ha/OIII) is for color cameras with a dual-band filter, like Optolong L-eXtreme or Seestar LP filter. " +
+            "Red pixels are extracted as H channel. Green and blue pixels both contain OIII so they are combined into O channel " +
+            "as a weighted average (2*G + B)/3, green is weighted by two since there are two green pixels for each blue pixel. " +
+            "Ha that leaks into green and blue pixels is removed from the O channel, see option Ha leak. " +
+            "With the Auto narrowband palette the result is a HOO image.</p>" +
+            "<p>Option HOS extract channels as RGB=HOS and option HSO extract channels RGB=HSO. " +
+            "Resulting channels can then be mixed as needed using PixMath expressions in <i>Settings / Narrowband processing</i> " +
+            "section. With a dual-band filter the S channel contains OIII from the blue pixels, see for example " +
+            "L-eXtreme SHO palette.</p>" +
             "<p>Channel files have a channel name (_L, _R, etc.) at the end of the file name. Script " + 
             "can then automatically recognize files as filter files.</p>"
             ;
 
       var extractChannelsCombobox = this.guitools.newComboBox(parent, this.par.extract_channel_mapping, this.extract_channel_mapping_values, extractChannelsLabel.toolTip);
       this.global.rootingArr.push(extractChannelsCombobox);
+
+      var extractChannelsHaLeakEdit = this.guitools.newNumericEdit(parent, "Ha leak", this.par.extract_channel_ha_leak, 0, 1,
+            "<p>Amount of Ha signal to remove from the O channel when channels are extracted with option Dual-band (Ha/OIII).</p>" +
+            "<p>Green and blue pixels of a color camera also see some Ha light, so the O channel has a faint copy of the Ha signal. " +
+            "Removing it gives clearer color differences between Ha and OIII areas.</p>" +
+            "<p>Default value 0.2 is based on Seestar images. The best value depends on the camera and the filter. " +
+            "If the value is too large O channel gets dark holes in the bright Ha areas. With value 0 nothing is removed.</p>");
+      this.global.rootingArr.push(extractChannelsHaLeakEdit);
 
       var add_manually_checkbox = this.guitools.newCheckBox(parent, "Add manually", this.par.lights_add_manually, 
             "<p>Add light files manually by selecting files for each filter.</p>" );
@@ -1013,6 +1027,7 @@ lightsOptions(parent)
       sizer.add(debayerCombobox);
       sizer.add(extractChannelsLabel);
       sizer.add(extractChannelsCombobox);
+      sizer.add(extractChannelsHaLeakEdit);
       sizer.add(monochrome_image_CheckBox);
       sizer.add(add_manually_checkbox);
       sizer.add(interated_lights_checkbox);
@@ -4316,6 +4331,33 @@ resetCurrentPreviewImage()
       }
 }
 
+// Get a window prefix for AutoContinue when user has not given a prefix and old images
+// would have the same names as the new images. Otherwise return null.
+// Multiple mappings closes its working images between mappings, without a prefix also old
+// images could be closed.
+getAutoContinuePrefix(batch_narrowband_palette_mode)
+{
+      if (this.ppar.win_prefix != "") {
+            return null;
+      }
+      if (!batch_narrowband_palette_mode && !this.engine.autocontinueExtractsNarrowband()) {
+            return null;
+      }
+      if (!this.util.findWindowFromArray(this.global.final_windows) &&
+          !this.util.findWindowFromArray(this.global.intermediate_windows) &&
+          this.util.findWindow("Integration_RGB") == null)
+      {
+            return null;
+      }
+      var base = batch_narrowband_palette_mode ? "multi" : "nb";
+      for (var i = 1; ; i++) {
+            let prefix = base + (i == 1 ? "" : i) + "_";
+            if (!ImageWindow.windows.some((w) => w.mainView.id.startsWith(prefix))) {
+                  return prefix;
+            }
+      }
+}
+
 newAutoContinueButton(parent, toolbutton)
 {
       var autocontinue_action = () =>
@@ -4334,19 +4376,50 @@ newAutoContinueButton(parent, toolbutton)
                   this.util.clearDefaultDirs();
             }
             this.getFilesFromTreebox(parent);
-            if (this.isbatchNarrowbandPaletteMode() && this.engine.autocontinueHasNarrowband()) {
-                  var batch_narrowband_palette_mode = true;
-            } else {
-                  var batch_narrowband_palette_mode = false;
+            this.updateWindowPrefix();
+            var batch_narrowband_palette_mode = false;
+            if (this.isbatchNarrowbandPaletteMode() || this.engine.narrowbandExtractionChannels() != "") {
+                  let has_narrowband = this.engine.autocontinueHasNarrowband();
+                  batch_narrowband_palette_mode = this.isbatchNarrowbandPaletteMode() && has_narrowband;
+                  if (this.par.use_narrowband_multiple_mappings.val && !has_narrowband &&
+                      this.engine.preprocessed_images != this.global.start_images.NONE &&
+                      this.engine.preprocessed_images != this.global.start_images.FINAL)
+                  {
+                        console.criticalln("AutoContinue, multiple mappings is selected but there are no H and O images");
+                        this.util.setDefaultDirs();
+                        this.processingCompletedText(false);
+                        if (!this.global.testmode) {
+                              new MessageBox("<p>AutoContinue was not started.</p>" +
+                                             "<p>Use multiple mappings is selected but there are no H and O images.</p>" +
+                                             "<p>If the start image is a linear color image from a dual-band filter, set option Extract channels to " +
+                                             "Dual-band (Ha/OIII). Otherwise clear Use multiple mappings.</p>",
+                                             "AutoContinue", StdIcon.Warning, StdButton.Ok).execute();
+                        }
+                        return;
+                  }
             }
             
             this.global.haveIconized = 0;
             this.global.write_processing_log_file = true;
+            var auto_prefix = this.getAutoContinuePrefix(batch_narrowband_palette_mode);
             try {
-                  this.updateWindowPrefix();
+                  if (auto_prefix != null) {
+                        console.noteln("AutoContinue, old images found, use window prefix " + auto_prefix);
+                        this.ppar.win_prefix = auto_prefix;
+                        this.updateWindowPrefix();
+                  }
                   this.global.run_auto_continue = true;
                   if (batch_narrowband_palette_mode) {
 
+                        if (auto_prefix != null) {
+                              // Save the prefix so Close all prefixes can close the images
+                              let prefix_index = this.findPrefixIndex(auto_prefix);
+                              if (prefix_index == -1) {
+                                    prefix_index = this.findNewPrefixIndex(true);
+                              }
+                              this.ppar.prefixArray[prefix_index][1] = auto_prefix;
+                              this.savePersistentSettings(false);
+                        }
                         this.engine.autointegrateNarrowbandPaletteBatch(parent, true);
 
                   } else {
@@ -4397,6 +4470,13 @@ newAutoContinueButton(parent, toolbutton)
                   this.fix_win_prefix_array();
                   this.processingCompletedText(false);
             }
+            finally {
+                  if (auto_prefix != null) {
+                        // Automatic prefix is used only for this run
+                        this.ppar.win_prefix = "";
+                        this.updateWindowPrefix();
+                  }
+            }
             if (this.engine.autocontinue_error != null && !this.global.testmode) {
                   new MessageBox("<p>AutoContinue was not started.</p>" + this.engine.autocontinue_error, 
                                  "AutoContinue", StdIcon.Warning, StdButton.Ok).execute();
@@ -4418,6 +4498,11 @@ newAutoContinueButton(parent, toolbutton)
       "<p>" +
       "<i>filter</i> = Mono camera filter name, one of L, R, G, B, H, S or O.<br>" +
       "<i>GCext</i> = Gradient Corrected image, for example manual DBE is run on image. Postfix can be _CG _ABE or _DBE." +
+      "</p>" +
+      "<p>" +
+      "If Extract channels is Dual-band (Ha/OIII), HSO or HOS then narrowband channels are extracted from Integration_RGB image. " +
+      "This can be used to try narrowband palettes after running with default options. If window prefix is not given and " +
+      "there are old images then prefix nb_ or, with multiple mappings, multi_ is used." +
       "</p>" +
       "<p>" +
       "Note that it is possible to load integrated light images also to the file list. " +
@@ -5677,7 +5762,7 @@ AutoIntegrateDialog()
       this.imageintegration_clipping_CheckBox = this.guitools.newCheckBox(this, "No ImageIntegration clipping", this.par.skip_imageintegration_clipping, 
             "<p>Do not use clipping in ImageIntegration</p>" );
       this.crop_to_common_area_CheckBox = this.guitools.newCheckBox(this, "Crop to common area", this.par.crop_to_common_area, 
-            "<p>Crop all channels to the area covered by most of the images. By default about 80% of the images must cover the area, counted from the images of all filters together. " +
+            "<p>Crop all channels to the area covered by most of the images. By default about 80% of the images, or 50% for Seestar, must cover the area, counted from the images of all filters together. " +
             "The limit can be changed in the <i>Crop settings</i> section.</p>" +
             "<p>Crop information is saved as a crop preview in the AutoCropInfo image. AutoContinue uses " +
             "the AutoCropInfo image to crop the images. The crop area can be adjusted by changing the crop preview.</p>" );
@@ -7029,10 +7114,19 @@ AutoIntegrateDialog()
       this.CropToleranceLabel = this.guitools.newLabel(this, "Tolerance", "Number of consecutive bad pixels allowed before detecting crop edge.");
       this.CropToleranceSpinBox = this.guitools.newSpinBox(this, this.par.crop_tolerance, 0, 100, this.CropToleranceLabel.toolTip);
       this.cropUseRejectionLowCheckBox = this.guitools.newCheckBox(this, "Use rejection low", this.par.crop_use_rejection_low, "Use rejection_low from ImageIntegration instead of integrated data to calculate crop amount.");
-      this.cropRejectionLowLimitEdit = this.guitools.newNumericEdit(this, "Limit", this.par.crop_rejection_low_limit, 0, 1, 
+      this.cropRejectionLowLimitLabel = this.guitools.newLabel(this, "Limit",
             "<p>Limit value for detecting crop edges. It is the share of images that can be missing at the edge of the cropped area. " +
             "With 0.2 about 80% of the images must cover the area, with 0 all images must cover it. Images of all filters are counted together.</p>" +
+            "<p>With Auto the value is 0.5 for Seestar images and 0.2 for other images. Seestar images have a narrow field and often " +
+            "field rotation, so a lower limit crops a large part of the image. With a higher limit there is more noise near the edges.</p>" +
+            "<p>Select a value from the list or write a value from 0 to 1.</p>" +
             "<p>This value is used only if rejection low is selected.</p>");
+      this.cropRejectionLowLimitComboBox = this.guitools.newComboBoxpalette(this, this.par.crop_rejection_low_limit,
+            [ "Auto", "0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7" ], this.cropRejectionLowLimitLabel.toolTip);
+      // With the default width the first letter of the text is partly hidden
+      this.cropRejectionLowLimitComboBox.setMinWidth(13 * this.font.width("0"));
+      this.cropRejectionLowLimitComboBox.editText = this.par.crop_rejection_low_limit.val;
+      this.cropRejectionLowLimitSizer = this.guitools.newHorizontalSizer(0, true, [this.cropRejectionLowLimitLabel, this.cropRejectionLowLimitComboBox]);
       this.cropCheckLimitEdit = this.guitools.newNumericEdit(this, "Warning limit", this.par.crop_check_limit, 0, 100, 
             "<p>Warning limit value in percentages. If image is cropped more than the warning limit percentage a warning message is printed at the end of processing.</p>" +
             "<p>After a warning you should manually check the cropping area.</p>");
@@ -7041,7 +7135,7 @@ AutoIntegrateDialog()
 
       this.CropToleranceGroupBoxLabel = this.guitools.newSectionLabel(this, "Crop settings");
       this.CropSizer = this.guitools.newHorizontalSizer(6, true, [this.cropUseRejectionLowCheckBox, 
-                                                  this.CropToleranceSizer, this.cropRejectionLowLimitEdit, this.cropCheckLimitEdit]);
+                                                  this.CropToleranceSizer, this.cropRejectionLowLimitSizer, this.cropCheckLimitEdit]);
 
       this.GCStarXSizer = this.guitools.createGradientCorrectionSizer(this, 2);
 
@@ -7374,7 +7468,7 @@ AutoIntegrateDialog()
       this.narrowbandLinearFit_Label.textAlignment = TextAlignment.Right|TextAlignment.VertCenter;
       this.narrowbandLinearFit_Label.toolTip = 
             "<p>Linear fit setting before running PixelMath to combine narrowband channel.</p>" +
-            "<p>Auto does not use linear if Auto STF or Histogram stretch is used for stretching. Otherwise it uses Min.<br>" +
+            "<p>Auto does not use linear fit if Auto STF or Histogram stretch is used for stretching, or if narrowband normalization is used. Otherwise it uses Min.<br>" +
             "<p>Min does linear fit using the channel with minimum median value as the reference image.</p>" + 
             "<p>Max does linear fit using the channel with maximum median value as the reference image.</p>" + 
             "<p>When a channel is selected it uses that channel as the the reference image.<p>" +
@@ -7389,6 +7483,34 @@ AutoIntegrateDialog()
       this.mapping_on_nonlinear_data_Sizer.add( this.force_narrowband_mapping_CheckBox );
       this.mapping_on_nonlinear_data_Sizer.add( this.mapping_on_nonlinear_data_CheckBox );
       this.mapping_on_nonlinear_data_Sizer.addStretch();
+
+      var narrowbandNormalizationToolTip =
+            "<p>Balance narrowband channels before running PixelMath to combine them. O and S channels are " +
+            "balanced against the H channel so that the signal above the background matches the H channel. " +
+            "The background level is kept the same. This usually gives more OIII colors, for example with HOO palette.</p>" +
+            "<p>The brightest 0.5% of pixels are excluded when calculating the signal level so that stars do not " +
+            "make OIII look stronger than it is.</p>" +
+            "<p>Normalization is done on linear channels, or on stretched channels if narrowband mapping uses " +
+            "non-linear data. With linear data channel backgrounds are matched to the H channel before and after normalization, and RGB channels are " +
+            "stretched linked.</p>" +
+            "<p>When normalization is used and linear fit is Auto, linear fit is not done.</p>" +
+            "<p>Normalization requires H channel. For a color camera with a dual-band filter use the " +
+            "<i>Extract channels</i> option Dual-band (Ha/OIII) to get H and O channels.</p>" +
+            "<p>Based on the NarrowbandNormalization process by Bill Blanshan and Mike Cranfield.</p>";
+      this.narrowbandNormalization_CheckBox = this.guitools.newCheckBox(this, "Normalization", this.par.narrowband_normalization, narrowbandNormalizationToolTip);
+      this.narrowbandNormalizationOIIIBoost_Edit = this.guitools.newNumericEdit(this, "OIII boost", this.par.narrowband_normalization_oiii_boost, 0.1, 5,
+            "<p>Narrowband normalization OIII boost. A value greater than 1 makes OIII brighter, a value less than 1 makes it dimmer.</p>" +
+            "<p>Value 1 is good for HOO palette. With HOO Gold palette value 2 gives more blue.</p>");
+      this.narrowbandNormalizationSIIBoost_Edit = this.guitools.newNumericEdit(this, "SII boost", this.par.narrowband_normalization_sii_boost, 0.1, 5,
+            "<p>Narrowband normalization SII boost. A value greater than 1 makes SII brighter, a value less than 1 makes it dimmer.</p>");
+      this.narrowbandNormalizationShadowPoint_Edit = this.guitools.newNumericEdit(this, "Shadow point", this.par.narrowband_normalization_shadow_point, 0, 1,
+            "<p>Narrowband normalization shadow point.</p>" +
+            "<p>With value 1 normalization is applied only to pixels above the median value which avoids adding noise " +
+            "to the background. With value 0 it is applied to the whole image. Values between interpolate linearly " +
+            "between the minimum and the median.</p>");
+      this.narrowbandNormalization_Sizer = this.guitools.newHorizontalSizer(0, true,
+            [ this.narrowbandNormalization_CheckBox, this.narrowbandNormalizationOIIIBoost_Edit,
+              this.narrowbandNormalizationSIIBoost_Edit, this.narrowbandNormalizationShadowPoint_Edit ]);
 
       /* Luminance channel mapping.
        */
@@ -7480,6 +7602,7 @@ AutoIntegrateDialog()
       this.narrowbandControl.sizer.add( this.narrowbandCustomPalette_Sizer );
       this.narrowbandControl.sizer.add( this.NbLuminanceSizer );
       this.narrowbandControl.sizer.add( this.mapping_on_nonlinear_data_Sizer );
+      this.narrowbandControl.sizer.add( this.narrowbandNormalization_Sizer );
       this.narrowbandControl.sizer.add( this.narrowbandSelectMultipleSizer );
       this.narrowbandControl.visible = false;
 

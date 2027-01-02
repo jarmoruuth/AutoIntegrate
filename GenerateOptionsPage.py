@@ -218,7 +218,7 @@ RULES = [
      r'|force_file_name_filter|skip_autodetect_filter|skip_autodetect_imagetyp)$', 'files'),
     (r'^(create_superbias|bias_|pre_calibrate_darks|optimize_darks|dark_master_files'
      r'|flat_dark_master_files|flat_master_files|stars_in_flats|use_darks_on_flat_calibrate'
-     r'|auto_output_pedestal|output_pedestal|debayer_pattern|extract_channel_mapping)',
+     r'|auto_output_pedestal|output_pedestal|debayer_pattern|extract_channel_mapping|extract_channel_ha_leak)',
      'calibration'),
     (r'^(fix_column_defects|fix_row_defects|skip_cosmeticcorrection|cosmetic_correction_'
      r'|banding_reduction)', 'cosmetic'),
@@ -258,7 +258,7 @@ RULES = [
      r'|stretch|autostf|shadowclipping|shadow_enhance|highlight_enhance|gamma|curves)',
      'enh_light'),
     (r'^(enhancements_(selective_color|saturation|less_saturation|normalize_channels'
-     r'|adjust_channels|adjust_[RGB]|color_calibration|ha_mapping|highlight_color'
+     r'|adjust_channels|adjust_[RGB]|gold_blue|color_calibration|ha_mapping|highlight_color'
      r'|narrowband_mapping)|run_foraxx_mapping|foraxx_palette|run_enhancements_narrowband_mapping'
      r'|run_orangeblue_colors|run_orange_hue_shift|run_hue_shift|leave_some_green'
      r'|run_narrowband_SCNR|remove_magenta_color)', 'enh_color'),
