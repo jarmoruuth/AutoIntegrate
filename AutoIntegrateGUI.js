@@ -4340,7 +4340,7 @@ getAutoContinuePrefix(batch_narrowband_palette_mode)
       if (this.ppar.win_prefix != "") {
             return null;
       }
-      if (!batch_narrowband_palette_mode && !this.engine.autocontinueExtractsDualBand()) {
+      if (!batch_narrowband_palette_mode && !this.engine.autocontinueExtractsNarrowband()) {
             return null;
       }
       if (!this.util.findWindowFromArray(this.global.final_windows) &&
@@ -4378,7 +4378,7 @@ newAutoContinueButton(parent, toolbutton)
             this.getFilesFromTreebox(parent);
             this.updateWindowPrefix();
             var batch_narrowband_palette_mode = false;
-            if (this.isbatchNarrowbandPaletteMode() || this.engine.isDualBandExtraction()) {
+            if (this.isbatchNarrowbandPaletteMode() || this.engine.narrowbandExtractionChannels() != "") {
                   let has_narrowband = this.engine.autocontinueHasNarrowband();
                   batch_narrowband_palette_mode = this.isbatchNarrowbandPaletteMode() && has_narrowband;
                   if (this.par.use_narrowband_multiple_mappings.val && !has_narrowband &&
@@ -4500,7 +4500,7 @@ newAutoContinueButton(parent, toolbutton)
       "<i>GCext</i> = Gradient Corrected image, for example manual DBE is run on image. Postfix can be _CG _ABE or _DBE." +
       "</p>" +
       "<p>" +
-      "If Extract channels is Dual-band (Ha/OIII) then H and O channels are extracted from Integration_RGB image. " +
+      "If Extract channels is Dual-band (Ha/OIII), HSO or HOS then narrowband channels are extracted from Integration_RGB image. " +
       "This can be used to try narrowband palettes after running with default options. If window prefix is not given and " +
       "there are old images then prefix nb_ or, with multiple mappings, multi_ is used." +
       "</p>" +

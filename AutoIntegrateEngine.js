@@ -13576,47 +13576,59 @@ dualBandOExpression(g, b, ha, ha_median)
       return expression;
 }
 
-// True if AutoContinue should extract H and O channels from the integrated color image.
-// Images that are made from narrowband channels are not extracted again.
-isDualBandExtractionFromRGB(win)
+// Narrowband channels that Extract channels option creates from a color image, or an empty
+// string if it does not create narrowband channels. HSO and HOS are in R, G, B order.
+narrowbandExtractionChannels()
 {
-      return this.isDualBandExtraction() &&
+      if (this.isDualBandExtraction()) {
+            return "HO";
+      }
+      var mapping = this.par.extract_channel_mapping.val;
+      return mapping == "HSO" || mapping == "HOS" ? mapping : "";
+}
+
+// True if AutoContinue should extract narrowband channels from the integrated color image.
+// Images that are made from narrowband channels are not extracted again.
+isNarrowbandExtractionFromRGB(win)
+{
+      return this.narrowbandExtractionChannels() != "" &&
              win != null &&
              win.mainView.image.isColor &&
              this.util.getKeywordValue(win, "AutoIntegrateNarrowband") != "true";
 }
 
 // True if start images found by autocontinueHasNarrowband are extracted from a color image
-autocontinueExtractsDualBand()
+autocontinueExtractsNarrowband()
 {
       return this.preprocessed_images == this.global.start_images.RGB &&
-             this.isDualBandExtractionFromRGB(this.util.findWindow(this.RGB_color_id));
+             this.isNarrowbandExtractionFromRGB(this.util.findWindow(this.RGB_color_id));
 }
 
-// Extract H and O channels from a linear integrated color image that is made from dual-band
-// images. This is the same as extracting channels from each light file, but it can be used in
+// Extract narrowband channels from a linear integrated color image. This is the same as extracting channels from each light file, but it can be used in
 // AutoContinue to try narrowband palettes without integrating the images again.
 // Source image is not changed.
-extractDualBandFromRGB(RGB_id)
+extractNarrowbandFromRGB(RGB_id)
 {
-      this.util.addProcessingStepAndStatusInfo("Extract H and O channels from " + RGB_id);
+      var channels = this.narrowbandExtractionChannels();
+      this.util.addProcessingStepAndStatusInfo("Extract " + channels.split("").join(", ") + " channels from " + RGB_id);
 
       var source = this.util.findWindow(RGB_id);
       var ids = [ 'R', 'G', 'B' ].map((channel) => this.extractRGBchannel(RGB_id, channel, true));
-      var rWin = this.util.findWindow(ids[0]);
+      if (this.isDualBandExtraction()) {
+            // Combine G and B into O channel
+            var P = new PixelMath;
+            P.expression = this.dualBandOExpression("$T", ids[2], ids[0], this.util.findWindow(ids[0]).mainView.image.median());
+            P.useSingleExpression = true;
+            P.createNewImage = false;
+            P.truncate = true;
 
-      var P = new PixelMath;
-      P.expression = this.dualBandOExpression("$T", ids[2], ids[0], rWin.mainView.image.median());
-      P.useSingleExpression = true;
-      P.createNewImage = false;
-      P.truncate = true;
-
-      var gWin = this.util.findWindow(ids[1]);
-      gWin.mainView.beginProcess(UndoFlag.NoSwapFile);
-      P.executeOn(gWin.mainView);
-      gWin.mainView.endProcess();
-      this.printAndSaveProcessValues(P, "extract O", RGB_id);
-      this.util.closeOneWindowById(ids[2]);
+            var gWin = this.util.findWindow(ids[1]);
+            gWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+            P.executeOn(gWin.mainView);
+            gWin.mainView.endProcess();
+            this.printAndSaveProcessValues(P, "extract O", RGB_id);
+            this.util.closeOneWindowById(ids[2]);
+      }
 
       var setChannel = (win, channel) => {
             win.keywords = source.keywords;
@@ -13627,11 +13639,12 @@ extractDualBandFromRGB(RGB_id)
             win.show();
             return win.mainView.id;
       };
-      this.H_id = setChannel(rWin, "H");
-      this.O_id = setChannel(gWin, "O");
+      for (var i = 0; i < channels.length; i++) {
+            this[channels[i] + "_id"] = setChannel(this.util.findWindow(ids[i]), channels[i]);
+      }
       this.RGB_color_id = null;
 
-      // Continue in the same way as from integrated H and O images
+      // Continue in the same way as from integrated narrowband images
       this.is_color_files = false;
       this.is_rgb_files = false;
       this.is_narrowband_files = true;
@@ -13945,8 +13958,8 @@ findStartImages(auto_continue, check_base_name, can_update_preview)
             if (this.checkOSCfilter(win)) {
                   this.is_color_files = true;
             }
-            if (auto_continue && this.isDualBandExtractionFromRGB(win)) {
-                  // H and O channels are extracted in createChannelImages
+            if (auto_continue && this.isNarrowbandExtractionFromRGB(win)) {
+                  // Narrowband channels are extracted in createChannelImages
                   this.checkWinFilePathForOutputDir(win);
                   this.process_narrowband = true;
             }
@@ -14257,15 +14270,15 @@ createChannelImages(parent, auto_continue)
                   this.util.addProcessingStep("Close or rename old images before continuing.");
                   return this.retval.ERROR;
             }
-            if (this.autocontinueExtractsDualBand()) {
+            if (this.autocontinueExtractsNarrowband()) {
                   if (this.util.findWindow(this.util.ensure_win_prefix("Integration_RGB")) != null) {
                         // Combined narrowband image would get the same name as the start image
                         this.util.addProcessingStep("Start image has the same window prefix, processing not started!");
-                        this.autocontinue_error = "<p>H and O channels cannot be extracted because image " + this.RGB_color_id + " has the same window prefix.</p>" +
+                        this.autocontinue_error = "<p>Narrowband channels cannot be extracted because image " + this.RGB_color_id + " has the same window prefix.</p>" +
                                                   "<p>Change Window Prefix.</p>";
                         return this.retval.ERROR;
                   }
-                  this.extractDualBandFromRGB(this.RGB_color_id);
+                  this.extractNarrowbandFromRGB(this.RGB_color_id);
             }
       } else {
             if (this.preprocessed_images != this.global.start_images.NONE
@@ -16885,8 +16898,8 @@ narrowbandPaletteBatchFinalImage(palette_name, winId, enhancements)
 // and there is no S image. Start images are from the last call to autocontinueHasNarrowband.
 autocontinueMissingSChannel()
 {
-      if (this.autocontinueExtractsDualBand()) {
-            return true;
+      if (this.autocontinueExtractsNarrowband()) {
+            return !this.narrowbandExtractionChannels().includes("S");
       }
       if (this.preprocessed_images != this.global.start_images.L_R_G_B || this.H_id == null || this.O_id == null) {
             return false;
