@@ -848,6 +848,13 @@ livePreviewOptions()
                   }
             },
             {
+                  name: "Gold and blue", param: this.par.enhancements_gold_blue,
+                  enabled: () => this.livePreviewTargetWin() != null && this.livePreviewTargetWin().mainView.image.isColor,
+                  run: (previewWin) => {
+                        this.engine.enhancements.runGoldBlue(previewWin);
+                  }
+            },
+            {
                   name: "Adjust channels", param: this.par.enhancements_adjust_channels,
                   needs_mask: () => this.par.enhancements_adjust_channels_mask.val,
                   run: (previewWin, maskWin) => {
@@ -1138,6 +1145,47 @@ createEnhancementsControls(parent)
       this.narrowbandOptions2_sizer.add( this.fix_narrowband_star_color_CheckBox );
       this.narrowbandOptions2_sizer.add( this.no_star_fix_mask_CheckBox );
 
+      var goldBlueTooltip = "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. " +
+                            "Background and stars keep their colors.</p>" +
+                            "<p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. " +
+                            "It works with and without stars.</p>" +
+                            "<p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and " +
+                            "a negative value more gold.</p>" +
+                            "<p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>";
+      this.enhancementsGoldBlueCheckBox = this.guitools.newCheckBox(parent, "Gold and blue", this.par.enhancements_gold_blue, goldBlueTooltip,
+                                                () => { this.livePreviewUpdate(); });
+      var goldBlueUpdated = (user_changed) => { this.livePreviewSliderChanged(this.enhancementsGoldBlueCheckBox, user_changed); };
+      var goldBlueParams = [ this.par.enhancements_gold_blue_gold, this.par.enhancements_gold_blue_blue, this.par.enhancements_gold_blue_balance ];
+      this.enhancementsGoldBlueGold = this.guitools.newNumericControl2(parent, "Gold", this.par.enhancements_gold_blue_gold, 0, 2, goldBlueTooltip, goldBlueUpdated);
+      this.enhancementsGoldBlueBlue = this.guitools.newNumericControl2(parent, "Blue", this.par.enhancements_gold_blue_blue, 0, 2, goldBlueTooltip, goldBlueUpdated);
+      this.enhancementsGoldBlueBalance = this.guitools.newNumericControl2(parent, "OIII balance", this.par.enhancements_gold_blue_balance, -1, 1, goldBlueTooltip, goldBlueUpdated);
+      var goldBlueControls = [ this.enhancementsGoldBlueGold, this.enhancementsGoldBlueBlue, this.enhancementsGoldBlueBalance ];
+      let goldBlueLabelWidth = this.enhancementsGoldBlueBalance.label.font.width("OIII balance:M");
+      goldBlueControls.forEach((control) => control.label.setFixedWidth(goldBlueLabelWidth));
+
+      var enhancementsGoldBlueResetButton = new ToolButton(parent);
+      enhancementsGoldBlueResetButton.icon = new Bitmap(":/images/icons/reset.png");
+      enhancementsGoldBlueResetButton.toolTip = "<p>Reset gold and blue values to defaults.</p>";
+      enhancementsGoldBlueResetButton.onClick = () => {
+            for (let i = 0; i < goldBlueParams.length; i++) {
+                  goldBlueParams[i].val = goldBlueParams[i].def;
+                  goldBlueControls[i].setValue(goldBlueParams[i].val);
+            }
+            goldBlueUpdated();
+      };
+
+      this.enhancementsGoldBlueCheckSizer = new HorizontalSizer;
+      this.enhancementsGoldBlueCheckSizer.spacing = 4;
+      this.enhancementsGoldBlueCheckSizer.add( this.enhancementsGoldBlueCheckBox );
+      this.enhancementsGoldBlueCheckSizer.add( enhancementsGoldBlueResetButton );
+      this.enhancementsGoldBlueCheckSizer.addStretch();
+
+      this.enhancementsGoldBlueSizer = new VerticalSizer;
+      this.enhancementsGoldBlueSizer.margin = 6;
+      this.enhancementsGoldBlueSizer.spacing = 4;
+      this.enhancementsGoldBlueSizer.add( this.enhancementsGoldBlueCheckSizer );
+      goldBlueControls.forEach((control) => this.enhancementsGoldBlueSizer.add( control ));
+
       var narrowbandEnhancementsLabeltoolTip = 
             "<p>" +
             "Enhancements options to be applied on narrowband images. "+
@@ -1150,7 +1198,8 @@ createEnhancementsControls(parent)
             "<li>Remove green cast/Leave some green</li>" +
             "<li>Remove magenta color</li>" +
             "<li>Fix star colors</li>" +
-            "</ol>";
+            "</ol>" +
+            "<p>Gold and blue is run later, just before Adjust channels and Color curves.</p>";
       this.narrowbandEnhancementsOptionsSizer = new HorizontalSizer;
       //this.narrowbandEnhancementsOptionsSizer.margin = 6;
       //this.narrowbandEnhancementsOptionsSizer.spacing = 4;
@@ -1897,7 +1946,7 @@ createEnhancementsControls(parent)
       this.enhancements_image_no_copy_CheckBox = this.guitools.newCheckBox(parent, "No copy", this.par.enhancements_apply_no_copy_image, 
             "<p>Do not make a copy of the image for Apply.</p>" );
       this.enhancements_live_preview_CheckBox = this.guitools.newCheckBox(parent, "Live preview", this.par.enhancements_live_preview,
-            "<p>Update the preview when options with a slider are changed, like curves, gamma, adjust channels, color curves, " +
+            "<p>Update the preview when options with a slider are changed, like curves, gamma, gold and blue, adjust channels, color curves, " +
             "adjust shadows, ExponentialTransform, LocalContrastTransformation, UnsharpMask and clarity. Moving a slider checks its option.</p>" +
             "<p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. " +
             "Other checked options are not included in the live preview. " +
@@ -2048,6 +2097,7 @@ createEnhancementsControls(parent)
       this.echancementsNarrowbandControl.sizer.margin = 6;
       this.echancementsNarrowbandControl.sizer.spacing = 4;
       this.echancementsNarrowbandControl.sizer.add( this.narrowbandEnhancementsOptionsSizer );
+      this.echancementsNarrowbandControl.sizer.add( this.enhancementsGoldBlueSizer );
       this.echancementsNarrowbandControl.sizer.addStretch();
       this.echancementsNarrowbandControl.visible = false;
 

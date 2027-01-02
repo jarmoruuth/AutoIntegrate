@@ -556,6 +556,288 @@ runAdjustChannels(imgWin, maskWin)
       }
 }
 
+// Smooth an array with three box filters, close to a Gaussian filter
+goldBlueSmooth(data, width, height, sigma)
+{
+      var radius = Math.max(1, Math.round(sigma));
+      var src = Float32Array.from(data);
+      var dst = new Float32Array(src.length);
+      var pass = (count, length, step, next) => {
+            for (let line = 0; line < count; line++) {
+                  let start = line * next;
+                  let sum = 0;
+                  for (let i = -radius; i <= radius; i++) {
+                        sum += src[start + Math.min(length - 1, Math.max(0, i)) * step];
+                  }
+                  for (let i = 0; i < length; i++) {
+                        dst[start + i * step] = sum / (2 * radius + 1);
+                        sum += src[start + Math.min(length - 1, i + radius + 1) * step] - src[start + Math.max(0, i - radius) * step];
+                  }
+            }
+            [ src, dst ] = [ dst, src ];
+      };
+      for (let n = 0; n < 3; n++) {
+            pass(height, width, 1, width);
+            pass(width, height, width, 1);
+      }
+      return src;
+}
+
+goldBluePercentiles(values, percentiles)
+{
+      if (values.length == 0) {
+            return percentiles.map(() => 0);
+      }
+      var sorted = Float32Array.from(values).sort();
+      return percentiles.map((p) => sorted[Math.round(p * (sorted.length - 1))]);
+}
+
+// Tell how much O changes independently from H, compared to noise. If O only follows H, for example
+// because O has just leaked Ha light, the value is small. Pixels are grouped by H, and in
+// each group the typical O is subtracted.
+goldBlueOxygenSignal(h, o, o_noise, selected)
+{
+      var index = [];
+      for (let i = 0; i < h.length; i++) {
+            if (selected[i]) index.push(i);
+      }
+      index.sort((a, b) => h[a] - h[b]);
+      var group_size = Math.max(50, Math.ceil(index.length / 40));
+      var residuals = [];
+      for (let start = 0; start < index.length; start += group_size) {
+            let group = index.slice(start, start + group_size);
+            let median = this.goldBluePercentiles(group.map((i) => o[i]), [ 0.5 ])[0];
+            group.forEach((i) => residuals.push(o[i] - median));
+      }
+      var range = this.goldBluePercentiles(residuals, [ 0.1, 0.9 ]);
+      return (range[1] - range[0]) / Math.max(o_noise, 0.0005);
+}
+
+// Calculate color map for gold and blue colors from small H and O images without stars.
+//
+// Color comes from the OIII share O/(H+O) compared to the median share in the nebula. Values
+// above it get blue and values below it gold, in the middle there is no color.
+//
+// Returned arrays are
+//   color  -1 is full gold, 1 is full blue
+//   amount how much of the original color is replaced, zero in the background
+//   level  brightness without stars
+goldBlueColorMap(H, O, width, height, balance)
+{
+      var size = H.length;
+      var edge = Math.min(width, height);
+      var valid = [];
+      for (let i = 0; i < size; i++) {
+            if (H[i] > 0.0001 || O[i] > 0.0001) valid.push(i);       // skip black borders
+      }
+      var of_valid = (data) => valid.map((i) => data[i]);
+
+      // Remove the sky level
+      var h_sky = this.goldBluePercentiles(of_valid(H), [ 0.01 ])[0];
+      var o_sky = this.goldBluePercentiles(of_valid(O), [ 0.01 ])[0];
+      var h = this.goldBlueSmooth(H.map((v) => Math.max(0, v - h_sky)), width, height, 0.003 * edge);
+      var o = this.goldBlueSmooth(O.map((v) => Math.max(0, v - o_sky)), width, height, 0.003 * edge);
+      var level = this.goldBlueSmooth(H.map((v, i) => (v + O[i]) / 2), width, height, 0.003 * edge);
+
+      // Nebula is brighter than background
+      var [ low, high ] = this.goldBluePercentiles(of_valid(level), [ 0.2, 0.995 ]);
+      var bright = level.map((v) => (v - low) / Math.max(high - low, 0.001));
+      var limits = (x, x0, x1) => {
+            x = Math.min(1, Math.max(0, (x - x0) / (x1 - x0)));
+            return x * x * (3 - 2 * x);
+      };
+      var is_valid = new Uint8Array(size);
+      valid.forEach((i) => { is_valid[i] = 1; });
+      var nebula = bright.map((v, i) => is_valid[i] && v > 0.3 ? 1 : 0);
+
+      var share = (i, center) => (o[i] + 0.02 * center) / (h[i] + o[i] + 0.02);
+      var nebula_index = valid.filter((i) => nebula[i]);
+      // Percentiles are weighted by brightness, otherwise a large faint area decides the colors
+      var nebula_share = (center, percentiles) => {
+            let values = Float32Array.from(nebula_index, (i) => share(i, center));
+            let order = Array.from(values.keys()).sort((a, b) => values[a] - values[b]);
+            let weight = (n) => Math.min(1, bright[nebula_index[n]]);
+            let total = order.reduce((sum, n) => sum + weight(n), 0);
+            let result = [];
+            let sum = 0;
+            for (let n of order) {
+                  sum += weight(n);
+                  while (result.length < percentiles.length && sum >= percentiles[result.length] * total) {
+                        result.push(values[n]);
+                  }
+            }
+            while (result.length < percentiles.length) {
+                  result.push(0.5);
+            }
+            return result;
+      };
+      var center = nebula_share(0.5, [ 0.5 ])[0];
+      var [ p10, p50, p90 ] = nebula_share(center, [ 0.1, 0.5, 0.9 ]);
+      var spread = Math.max(p90 - p10, 0.03);
+
+      // Without a real OIII signal the color map would show only noise, then use only gold
+      var diff = [];
+      for (let y = 0; y < height; y++) {
+            for (let i = y * width + 1; i < (y + 1) * width; i++) {
+                  if (is_valid[i] && is_valid[i - 1]) diff.push(Math.abs(O[i] - O[i - 1]));
+            }
+      }
+      var noise = 1.05 * this.goldBluePercentiles(diff, [ 0.5 ])[0];
+      var signal = this.goldBlueOxygenSignal(h, o, noise, nebula);
+      var reliable = Math.min(1, Math.max(0, (signal - 6) / 12));
+
+      // Large stars are left in the image, do not change their color
+      var wide = this.goldBlueSmooth(level, width, height, 0.02 * edge);
+
+      var limit = p50 + (0.15 - 0.5 * balance) * spread;
+      var color = new Float32Array(size);
+      var amount = new Float32Array(size);
+      for (let i = 0; i < size; i++) {
+            let x = Math.min(1, Math.max(-1, 2 * (share(i, p50) - limit) / spread));
+            x = Math.sign(x) * Math.pow(Math.abs(x), 0.8);
+            if (x > 0) {
+                  x = x * limits(bright[i], 0.3, 0.65);      // less blue in faint areas
+            }
+            color[i] = reliable * x - (1 - reliable) * 0.7;
+            // Also faint Ha outside the nebula gets gold color, otherwise it would stay red
+            let red = (h[i] + h_sky - o[i] - o_sky) / Math.max(high - low, 0.001);
+            amount[i] = is_valid[i] ? Math.max(limits(bright[i], 0.15, 0.4), limits(red, 0.02, 0.35)) : 0;
+            amount[i] *= 1 - limits(level[i] - wide[i], 0.2, 0.35);
+      }
+      // Use more smoothing in faint areas, otherwise there is a visible border between the nebula and the background
+      var color_wide = this.goldBlueSmooth(color, width, height, 0.02 * edge);
+      var amount_wide = this.goldBlueSmooth(amount, width, height, 0.015 * edge);
+      color = this.goldBlueSmooth(color, width, height, 0.004 * edge);
+      amount = this.goldBlueSmooth(amount, width, height, 0.004 * edge);
+      for (let i = 0; i < size; i++) {
+            let detail = limits(bright[i], 0.2, 0.6);
+            color[i] = detail * color[i] + (1 - detail) * color_wide[i];
+            amount[i] = detail * amount[i] + (1 - detail) * Math.min(amount_wide[i], 1.5 * amount[i]);
+      }
+      return { color: color, amount: amount, level: level, signal: signal, reliable: reliable, center: p50, spread: p90 - p10 };
+}
+
+// Gold and blue colors for images that have H in the R channel and O in the B channel, like HOO.
+// Areas with more OIII than in the nebula on average get blue and other parts of the nebula gold.
+enhancementsGoldBlue(imgWin)
+{
+      this.addEnhancementsStep("Gold and blue, gold " + this.par.enhancements_gold_blue_gold.val + ", blue " + this.par.enhancements_gold_blue_blue.val + ", OIII balance " + this.par.enhancements_gold_blue_balance.val);
+      if (!imgWin.mainView.image.isColor) {
+            this.util.addWarningStatus("Gold and blue needs a color image, option is ignored");
+            return;
+      }
+      var node = this.flowchart.flowchartOperation("PixelMath:gold and blue");
+      if (this.global.get_flowchart_data) {
+            return;
+      }
+      var info = this.runGoldBlue(imgWin);
+      console.writeln("Gold and blue, OIII signal " + info.signal.toFixed(1) + ", median OIII share " + info.center.toFixed(3) + ", range " + info.spread.toFixed(3));
+      if (info.reliable < 1) {
+            this.util.addWarningStatus("Gold and blue, image has only little OIII signal that differs from Ha, blue color is reduced");
+      }
+      this.engine.engine_end_process(node);
+}
+
+// Run gold and blue without logging. The color map is calculated from a small image and it is smooth, so
+// noise and stars do not affect the colors and there are no hard edges between colors.
+runGoldBlue(imgWin)
+{
+      var image = imgWin.mainView.image;
+      var smallWin = null;
+      var mapWin = null;
+      try {
+            smallWin = new ImageWindow(image.width, image.height, image.numberOfChannels, 32, true, true, "AutoIntegrate_gold_blue_tmp");
+            smallWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+            smallWin.mainView.image.assign(image);
+            smallWin.mainView.endProcess();
+
+            var factor = Math.floor(Math.max(image.width, image.height) / 900);
+            if (factor > 1) {
+                  this.engine.runBinning(smallWin, factor);
+            }
+
+            // Remove small stars with a median filter
+            var P = new MorphologicalTransformation;
+            P.operator = MorphologicalTransformation.Median;
+            P.numberOfIterations = 1;
+            P.amount = 1;
+            P.structureSize = 7;
+            P.structureWayTable = [ // mask
+               [[
+                  0x00,0x00,0x01,0x01,0x01,0x00,0x00,
+                  0x00,0x01,0x01,0x01,0x01,0x01,0x00,
+                  0x01,0x01,0x01,0x01,0x01,0x01,0x01,
+                  0x01,0x01,0x01,0x01,0x01,0x01,0x01,
+                  0x01,0x01,0x01,0x01,0x01,0x01,0x01,
+                  0x00,0x01,0x01,0x01,0x01,0x01,0x00,
+                  0x00,0x00,0x01,0x01,0x01,0x00,0x00
+               ]]
+            ];
+            smallWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+            P.executeOn(smallWin.mainView, false);
+            smallWin.mainView.endProcess();
+
+            var width = smallWin.mainView.image.width;
+            var height = smallWin.mainView.image.height;
+            var rect = new Rect(0, 0, width, height);
+            var H = new Float32Array(width * height);
+            var O = new Float32Array(width * height);
+            smallWin.mainView.image.getSamples(H, rect, 0);
+            smallWin.mainView.image.getSamples(O, rect, 2);
+
+            var map = this.goldBlueColorMap(H, O, width, height, this.par.enhancements_gold_blue_balance.val);
+
+            mapWin = new ImageWindow(width, height, 3, 32, true, true, "AutoIntegrate_gold_blue_map");
+            mapWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+            mapWin.mainView.image.setSamples(map.color.map((v) => (v + 1) / 2), rect, 0);
+            mapWin.mainView.image.setSamples(map.amount, rect, 1);
+            mapWin.mainView.image.setSamples(map.level, rect, 2);
+            mapWin.mainView.endProcess();
+            if (width != image.width || height != image.height) {
+                  var R = new Resample;
+                  R.mode = Resample.AbsolutePixels;
+                  R.absoluteMode = Resample.ForceWidthAndHeight;
+                  R.xSize = image.width;
+                  R.ySize = image.height;
+                  R.interpolation = Resample.Bilinear;
+                  R.noGUIMessages = true;
+                  mapWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+                  R.executeOn(mapWin.mainView, false);
+                  mapWin.mainView.endProcess();
+            }
+
+            // y is brightness, k is the amount of new color without stars and s is the color strength. Strength
+            // is limited in bright areas so that the hue does not change when a channel would get over one.
+            var id = mapWin.mainView.id;
+            var common = "y = ($T[0] + $T[2]) / 2; c = 2*" + id + "[0] - 1; " +
+                         "k = " + id + "[1] * (1 - min(1, max(0, (y - " + id + "[2] - 0.06) / 0.15))); " +
+                         "s = min(iif(c < 0, -c*" + this.par.enhancements_gold_blue_gold.val + ", c*" + this.par.enhancements_gold_blue_blue.val + "), " +
+                         "(1 - y) / max(0.45*y, 0.0001), 1.5); ";
+            var channel = (ch, gold, blue) => common + "(1 - k)*$T[" + ch + "] + k*y*(1 + s*iif(c < 0, " + gold + ", " + blue + "))";
+
+            var M = new PixelMath;
+            M.expression = channel(0, 0.45, -0.38);
+            M.expression1 = channel(1, 0.05, 0.03);
+            M.expression2 = channel(2, -0.6, 0.36);
+            M.symbols = "y, c, k, s";
+            M.useSingleExpression = false;
+            M.createNewImage = false;
+            M.rescale = false;
+            M.truncate = true;
+            imgWin.mainView.beginProcess(UndoFlag.NoSwapFile);
+            M.executeOn(imgWin.mainView, false);
+            imgWin.mainView.endProcess();
+            return map;
+      } finally {
+            if (smallWin != null) {
+                  smallWin.forceClose();
+            }
+            if (mapWin != null) {
+                  mapWin.forceClose();
+            }
+      }
+}
+
 // Color curves, move colors towards blue or yellow with CIE b* curve and towards green or
 // magenta with CIE a* curve, and change color strength with CIE c* curve. Only light parts of the image are changed.
 enhancementsColorCurves(imgWin, maskWin)
@@ -2187,6 +2469,10 @@ enhancementsProcessing(parent, id, apply_directly)
       if (this.par.enhancements_normalize_channels.val) {
             this.enhancementsNormalizeImage(enhancementsWin);
             this.enhancementsOptionCompleted(this.par.enhancements_normalize_channels);
+      }
+      if (this.par.enhancements_gold_blue.val) {
+            this.enhancementsGoldBlue(enhancementsWin);
+            this.enhancementsOptionCompleted(this.par.enhancements_gold_blue);
       }
       if (this.par.enhancements_adjust_channels.val) {
             this.enhancementsAdjustChannels(enhancementsWin, this.engine.mask_win);

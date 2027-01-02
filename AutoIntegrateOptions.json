@@ -1,6 +1,6 @@
 {
  "version": "AutoIntegrate v1.91.0",
- "generated": "Sat Jan 02 2027 01:50:32 GMT+0200 (FLE Standard Time)",
+ "generated": "Sat Jan 02 2027 14:04:24 GMT+0200 (FLE Standard Time)",
  "options": [
   {
    "key": "local_normalization",
@@ -14530,7 +14530,7 @@
     {
      "kind": "checkbox",
      "label": "Live preview",
-     "tooltip": "<p>Update the preview when options with a slider are changed, like curves, gamma, adjust channels, color curves, adjust shadows, ExponentialTransform, LocalContrastTransformation, UnsharpMask and clarity. Moving a slider checks its option.</p><p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. Other checked options are not included in the live preview. The target image is not changed. Use Apply to change the target image.</p>",
+     "tooltip": "<p>Update the preview when options with a slider are changed, like curves, gamma, gold and blue, adjust channels, color curves, adjust shadows, ExponentialTransform, LocalContrastTransformation, UnsharpMask and clarity. Moving a slider checks its option.</p><p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. Other checked options are not included in the live preview. The target image is not changed. Use Apply to change the target image.</p>",
      "values": null,
      "min": null,
      "max": null,
@@ -14550,7 +14550,7 @@
    "in_gui": true,
    "kind": "checkbox",
    "label": "Live preview",
-   "tooltip": "<p>Update the preview when options with a slider are changed, like curves, gamma, adjust channels, color curves, adjust shadows, ExponentialTransform, LocalContrastTransformation, UnsharpMask and clarity. Moving a slider checks its option.</p><p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. Other checked options are not included in the live preview. The target image is not changed. Use Apply to change the target image.</p>",
+   "tooltip": "<p>Update the preview when options with a slider are changed, like curves, gamma, gold and blue, adjust channels, color curves, adjust shadows, ExponentialTransform, LocalContrastTransformation, UnsharpMask and clarity. Moving a slider checks its option.</p><p>Live preview shows all checked options that have a slider, applied in the same order as Apply to a copy of the target image. Other checked options are not included in the live preview. The target image is not changed. Use Apply to change the target image.</p>",
    "values": null,
    "min": null,
    "max": null
@@ -17004,6 +17004,150 @@
    "values": null,
    "min": null,
    "max": null
+  },
+  {
+   "key": "enhancements_gold_blue",
+   "name": "Enh gold and blue",
+   "type": "B",
+   "def": false,
+   "tip": "",
+   "applies": "narrowband",
+   "controls": [
+    {
+     "kind": "checkbox",
+     "label": "Gold and blue",
+     "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+     "values": null,
+     "min": null,
+     "max": null,
+     "tab": "Enhancements",
+     "section": "Narrowband enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Narrowband enhancements"
+   ],
+   "in_gui": true,
+   "kind": "checkbox",
+   "label": "Gold and blue",
+   "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+   "values": null,
+   "min": null,
+   "max": null
+  },
+  {
+   "key": "enhancements_gold_blue_gold",
+   "name": "Enh gold and blue gold",
+   "type": "R",
+   "def": 0.7,
+   "tip": "",
+   "applies": "narrowband",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Gold",
+     "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+     "values": null,
+     "min": 0,
+     "max": 2,
+     "tab": "Enhancements",
+     "section": "Narrowband enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Narrowband enhancements"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Gold",
+   "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+   "values": null,
+   "min": 0,
+   "max": 2
+  },
+  {
+   "key": "enhancements_gold_blue_blue",
+   "name": "Enh gold and blue blue",
+   "type": "R",
+   "def": 0.7,
+   "tip": "",
+   "applies": "narrowband",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "Blue",
+     "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+     "values": null,
+     "min": 0,
+     "max": 2,
+     "tab": "Enhancements",
+     "section": "Narrowband enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Narrowband enhancements"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "Blue",
+   "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+   "values": null,
+   "min": 0,
+   "max": 2
+  },
+  {
+   "key": "enhancements_gold_blue_balance",
+   "name": "Enh gold and blue OIII balance",
+   "type": "R",
+   "def": 0.3,
+   "tip": "",
+   "applies": "narrowband",
+   "controls": [
+    {
+     "kind": "number",
+     "label": "OIII balance",
+     "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+     "values": null,
+     "min": -1,
+     "max": 1,
+     "tab": "Enhancements",
+     "section": "Narrowband enhancements",
+     "expert": false,
+     "located": true
+    }
+   ],
+   "expert": false,
+   "tabs": [
+    "Enhancements"
+   ],
+   "sections": [
+    "Narrowband enhancements"
+   ],
+   "in_gui": true,
+   "kind": "number",
+   "label": "OIII balance",
+   "tooltip": "<p>Color the nebula with gold and blue. Areas that have more OIII than the nebula on average get blue, other parts of the nebula get gold. Background and stars keep their colors.</p><p>Use this with images that have Ha in the red channel and OIII in the blue channel, like HOO, HOO Helix and HOO Gold palettes. It works with and without stars.</p><p>Gold and Blue change the strength of each color. OIII balance changes how much of the nebula is blue, a positive value gives more blue and a negative value more gold.</p><p>Note that colors are relative. Blue means more OIII than in other parts of the same nebula, there can still be more Ha than OIII.</p>",
+   "values": null,
+   "min": -1,
+   "max": 1
   },
   {
    "key": "enhancements_color_curves",

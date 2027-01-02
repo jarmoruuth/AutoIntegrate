@@ -258,7 +258,7 @@ RULES = [
      r'|stretch|autostf|shadowclipping|shadow_enhance|highlight_enhance|gamma|curves)',
      'enh_light'),
     (r'^(enhancements_(selective_color|saturation|less_saturation|normalize_channels'
-     r'|adjust_channels|adjust_[RGB]|color_calibration|ha_mapping|highlight_color'
+     r'|adjust_channels|adjust_[RGB]|gold_blue|color_calibration|ha_mapping|highlight_color'
      r'|narrowband_mapping)|run_foraxx_mapping|foraxx_palette|run_enhancements_narrowband_mapping'
      r'|run_orangeblue_colors|run_orange_hue_shift|run_hue_shift|leave_some_green'
      r'|run_narrowband_SCNR|remove_magenta_color)', 'enh_color'),
