@@ -520,7 +520,7 @@ this.par = {
       starxterminator_large_overlap: { val: false, def: false, name : "StarXTerminator large overlap", type : 'B' },
       crop_tolerance: { val: 2, def: 2, name : "Crop tolerance", type : 'I' },
       crop_use_rejection_low: { val: true, def: true, name : "Crop use rejection low", type : 'B' },
-      crop_rejection_low_limit: { val: 0.2, def: 0.2, name : "Crop rejection low limit", type : 'R' },
+      crop_rejection_low_limit: { val: 'Auto', def: 'Auto', name : "Crop limit", type : 'S', oldname : "Crop rejection low limit", oldtype : 'R' },
       crop_check_limit: { val: 5, def: 5, name : "Crop check limit", type : 'R' },
       image_stretching: { val: this.image_stretching_choice_values[0], def: this.image_stretching_choice_values[0], name : "Image stretching", type : 'S' },
       stretching_sky_analysis: { val: true, def: true, name : "Auto stretching uses sky analysis", type : 'B' },
@@ -1109,6 +1109,10 @@ setParameterValue(param, val) {
                   param.val = "Nebula";
                   return;
             }
+      }
+      if (param.type == 'S' && param.oldtype == 'R' && typeof val == "number") {
+            // Old numeric value, remove extra digits of a 32-bit value
+            val = String(Math.round(val * 10000) / 10000);
       }
       param.val = val;
       param.auto_selected = false;   // Value set explicitly, not an automatically selected tool

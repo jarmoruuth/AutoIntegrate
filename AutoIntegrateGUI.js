@@ -5762,7 +5762,7 @@ AutoIntegrateDialog()
       this.imageintegration_clipping_CheckBox = this.guitools.newCheckBox(this, "No ImageIntegration clipping", this.par.skip_imageintegration_clipping, 
             "<p>Do not use clipping in ImageIntegration</p>" );
       this.crop_to_common_area_CheckBox = this.guitools.newCheckBox(this, "Crop to common area", this.par.crop_to_common_area, 
-            "<p>Crop all channels to the area covered by most of the images. By default about 80% of the images must cover the area, counted from the images of all filters together. " +
+            "<p>Crop all channels to the area covered by most of the images. By default about 80% of the images, or 50% for Seestar, must cover the area, counted from the images of all filters together. " +
             "The limit can be changed in the <i>Crop settings</i> section.</p>" +
             "<p>Crop information is saved as a crop preview in the AutoCropInfo image. AutoContinue uses " +
             "the AutoCropInfo image to crop the images. The crop area can be adjusted by changing the crop preview.</p>" );
@@ -7114,10 +7114,19 @@ AutoIntegrateDialog()
       this.CropToleranceLabel = this.guitools.newLabel(this, "Tolerance", "Number of consecutive bad pixels allowed before detecting crop edge.");
       this.CropToleranceSpinBox = this.guitools.newSpinBox(this, this.par.crop_tolerance, 0, 100, this.CropToleranceLabel.toolTip);
       this.cropUseRejectionLowCheckBox = this.guitools.newCheckBox(this, "Use rejection low", this.par.crop_use_rejection_low, "Use rejection_low from ImageIntegration instead of integrated data to calculate crop amount.");
-      this.cropRejectionLowLimitEdit = this.guitools.newNumericEdit(this, "Limit", this.par.crop_rejection_low_limit, 0, 1, 
+      this.cropRejectionLowLimitLabel = this.guitools.newLabel(this, "Limit",
             "<p>Limit value for detecting crop edges. It is the share of images that can be missing at the edge of the cropped area. " +
             "With 0.2 about 80% of the images must cover the area, with 0 all images must cover it. Images of all filters are counted together.</p>" +
+            "<p>With Auto the value is 0.5 for Seestar images and 0.2 for other images. Seestar images have a narrow field and often " +
+            "field rotation, so a lower limit crops a large part of the image. With a higher limit there is more noise near the edges.</p>" +
+            "<p>Select a value from the list or write a value from 0 to 1.</p>" +
             "<p>This value is used only if rejection low is selected.</p>");
+      this.cropRejectionLowLimitComboBox = this.guitools.newComboBoxpalette(this, this.par.crop_rejection_low_limit,
+            [ "Auto", "0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7" ], this.cropRejectionLowLimitLabel.toolTip);
+      // With the default width the first letter of the text is partly hidden
+      this.cropRejectionLowLimitComboBox.setMinWidth(13 * this.font.width("0"));
+      this.cropRejectionLowLimitComboBox.editText = this.par.crop_rejection_low_limit.val;
+      this.cropRejectionLowLimitSizer = this.guitools.newHorizontalSizer(0, true, [this.cropRejectionLowLimitLabel, this.cropRejectionLowLimitComboBox]);
       this.cropCheckLimitEdit = this.guitools.newNumericEdit(this, "Warning limit", this.par.crop_check_limit, 0, 100, 
             "<p>Warning limit value in percentages. If image is cropped more than the warning limit percentage a warning message is printed at the end of processing.</p>" +
             "<p>After a warning you should manually check the cropping area.</p>");
@@ -7126,7 +7135,7 @@ AutoIntegrateDialog()
 
       this.CropToleranceGroupBoxLabel = this.guitools.newSectionLabel(this, "Crop settings");
       this.CropSizer = this.guitools.newHorizontalSizer(6, true, [this.cropUseRejectionLowCheckBox, 
-                                                  this.CropToleranceSizer, this.cropRejectionLowLimitEdit, this.cropCheckLimitEdit]);
+                                                  this.CropToleranceSizer, this.cropRejectionLowLimitSizer, this.cropCheckLimitEdit]);
 
       this.GCStarXSizer = this.guitools.createGradientCorrectionSizer(this, 2);
 

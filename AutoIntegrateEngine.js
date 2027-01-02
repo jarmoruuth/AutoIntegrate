@@ -4060,6 +4060,7 @@ findBestSSWEIGHT(parent, names_and_weights, filename_postfix)
       var middle_best_image = null;
       var middle_best_ssweight = 0;
       var middle_best_naxis = 0;
+      var rotation_files = [];      // for findFieldRotationReference
 
       this.global.best_ssweight = 0;
       this.global.best_image = null;
@@ -4174,12 +4175,19 @@ findBestSSWEIGHT(parent, names_and_weights, filename_postfix)
             }
             if (accept_file) {
                   newFileNames[newFileNames.length] = fileNames[i];
+                  rotation_files.push({ name: filePath, ssweight: Number(ssweight), naxis1: naxis1, angle: this.getFieldRotation(keywords) });
             }
       }
       if (newFileNames.length == 0) {
             this.util.throwFatalError("No files found for processing.");
       }
-      if (middle_best_image != null && middle_best_image != this.global.best_image) {
+      var rotation_reference = this.findFieldRotationReference(rotation_files);
+      if (rotation_reference != null) {
+            this.util.addProcessingStep("Using image from the middle of the field rotation as the reference image " + rotation_reference.name +
+                                        ", ssweight " + rotation_reference.ssweight + " (best " + this.global.best_ssweight + ")");
+            this.global.best_image = rotation_reference.name;
+            this.global.best_ssweight = rotation_reference.ssweight;
+      } else if (middle_best_image != null && middle_best_image != this.global.best_image) {
             // SSWEIGHT values have no fixed scale, so compare to the best image
             if (middle_best_naxis == best_ssweight_naxis && middle_best_ssweight >= 0.8 * this.global.best_ssweight) {
                   this.util.addProcessingStep("Using best image from the middle of the files " + middle_best_image +
@@ -9191,15 +9199,104 @@ runGCProcess(win, replaceTarget, postfix, from_lights)
       return GC_id;
 }
 
+// Check from keywords if an image is from Seestar. In some files, for example from S30 Pro,
+// only the CREATOR keyword has the Seestar name.
+isSeestarKeywords(keywords)
+{
+      for (var i = 0; keywords && i < keywords.length; i++) {
+            switch (keywords[i].name) {
+                  case "INSTRUME":
+                  case "TELESCOP":
+                  case "CREATOR":
+                        if (/seestar/i.test(keywords[i].strippedValue)) {
+                              return true;
+                        }
+                        break;
+                  default:
+                        break;
+            }
+      }
+      return false;
+}
+
+// Return field rotation angle (parallactic angle) in degrees for a Seestar image, or null
+// if it is not known or Seestar is used in equatorial mode. The angle is calculated from
+// the keywords so it is available before star alignment.
+getFieldRotation(keywords)
+{
+      if (!this.isSeestarKeywords(keywords)) {
+            return null;
+      }
+      var values = {};
+      for (var i = 0; i < keywords.length; i++) {
+            values[keywords[i].name] = keywords[i].strippedValue.trim();
+      }
+      if (values["EQMODE"] == "1" || !values["DATE-OBS"]) {
+            return null;
+      }
+      var num = [ "SITELAT", "SITELONG", "RA", "DEC" ].map((name) => values[name] ? Number(values[name]) : NaN);
+      var time = Date.parse(values["DATE-OBS"].substring(0, 19) + "Z");
+      if (!num.every(isFinite) || !isFinite(time)) {
+            return null;
+      }
+      var rad = Math.PI / 180;
+      var days = (time - Date.UTC(2000, 0, 1, 12)) / 86400000;
+      var hour_angle = ((280.46061837 + 360.98564736629 * days + num[1] - num[2]) % 360) * rad;
+      var lat = num[0] * rad;
+      var dec = num[3] * rad;
+      return Math.atan2(Math.sin(hour_angle),
+                        Math.tan(lat) * Math.cos(dec) - Math.sin(dec) * Math.cos(hour_angle)) / rad;
+}
+
+// Find a star alignment reference image from the middle of the field rotation. All images are
+// rotated to match the reference image, so a reference from the start or end of the
+// session leaves a much smaller area that is covered by most of the images.
+// Files is an array of { name, ssweight, naxis1, angle }. Returns an element of the array,
+// or null if field rotation is not known, it is small, or images in the middle have a low ssweight.
+findFieldRotationReference(files)
+{
+      var naxis1 = Math.max(...files.map((f) => f.naxis1));
+      files = files.filter((f) => f.naxis1 == naxis1);
+      if (files.length < 3 || files.some((f) => f.angle == null)) {
+            return null;
+      }
+      // Angles relative to the first image so that there is no jump at 180 degrees
+      var relative = (f) => {
+            var diff = (f.angle - files[0].angle) % 360;
+            return diff > 180 ? diff - 360 : diff < -180 ? diff + 360 : diff;
+      };
+      var sorted = files.map((f) => ({ file: f, angle: relative(f) })).sort((a, b) => a.angle - b.angle);
+      var range = sorted[sorted.length - 1].angle - sorted[0].angle;
+      console.writeln("Calculated field rotation between images is " + range.toFixed(1) + " degrees");
+      if (range < 2) {
+            return null;
+      }
+      var best_ssweight = Math.max(...files.map((f) => f.ssweight));
+      var middle = (sorted.length - 1) / 2;
+      // Look first close to the middle and then from a wider area
+      for (var share of [ 0.2, 0.5 ]) {
+            var best = null;
+            for (var i = 0; i < sorted.length; i++) {
+                  if (Math.abs(i - middle) <= Math.max(1, share * sorted.length / 2)
+                      && (best == null || sorted[i].file.ssweight > best.ssweight))
+                  {
+                        best = sorted[i].file;
+                  }
+            }
+            // SSWEIGHT values have no fixed scale, so compare to the best image
+            if (best.ssweight >= 0.8 * best_ssweight) {
+                  return best;
+            }
+      }
+      console.writeln("Images from the middle of the field rotation have too low ssweight, using best image");
+      return null;
+}
+
 // Return Seestar filter name from image keywords, or null if image is not from Seestar.
 // Filter is LP for the dual band light pollution filter and IRCUT for the UV/IR cut filter.
 getSeestarFilter(win)
 {
-      var instrument = this.util.getKeywordValue(win, "INSTRUME");
-      var telescope = this.util.getKeywordValue(win, "TELESCOP");
-      if ((instrument == null || instrument.search(/seestar/i) == -1)
-          && (telescope == null || telescope.search(/seestar/i) == -1))
-      {
+      if (!this.isSeestarKeywords(win.keywords)) {
             return null;
       }
       var filter = this.util.getKeywordValue(win, "FILTER");
@@ -17187,172 +17284,141 @@ make_full_image_list()
       return All_images;
 }
 
+// Set the crop limit value for images in the crop integration. With Auto, a higher limit is
+// used for Seestar. The images have a narrow field and field rotation, so with
+// the normal limit a large part of the image is cropped. Seestar has a color camera so all
+// channels have the same coverage. With mono filters a high limit could leave one
+// filter almost without images at the edge.
+setCropLimit(images)
+{
+      var txt = String(this.par.crop_rejection_low_limit.val).trim();
+      var limit = txt == '' ? NaN : Number(txt.replace(',', '.'));
+      if (!(limit >= 0 && limit <= 1)) {
+            if (txt.toUpperCase() != 'AUTO') {
+                  this.util.addWarningStatus("Invalid crop limit '" + txt + "', it must be Auto or a number from 0 to 1. Using Auto.");
+            }
+            var seestar = images.every((image) => this.isSeestarKeywords(this.getFileKeywords(image[1])));
+            limit = seestar ? 0.5 : 0.2;
+            console.writeln("Crop limit Auto, using " + limit + (seestar ? " for Seestar images" : ""));
+      }
+      // Rejection map has 32-bit values, so a value that is equal to the limit can be a bit larger
+      this.crop_limit_value = limit + 0.000001;
+}
+
 pointIsValidCrop(p)
 {
       if (this.par.crop_use_rejection_low.val) {
-            return p <= this.par.crop_rejection_low_limit.val;
+            return p <= this.crop_limit_value;
       } else {
             return p > 0.0;
       }
 }
 
-// Find borders starting from a mid point and going up/down
-find_up_down(image,col)
+// Find the largest rectangle that has only valid points. The image is divided into small
+// blocks to keep this fast, findBounding_box does the final check with single pixels.
+// Returns [left_col, right_col, top_row, bottom_row] or null if there are no valid blocks.
+findLargestValidBox(image)
 {
-      let row_mid = Math.floor(image.height / 2);
-      let row_up = 0;
-      let cnt = 0;
-      for (let row=row_mid; row>=0; row--) {
-            let p = image.sample(col, row);
-            if (!this.pointIsValidCrop(p)) {
-                  cnt++;
-                  console.writeln("find up: non-valid pixel at col ", col, " row ", row, " cnt ", cnt, " p ", p);
-            } else {
-                  cnt = 0;
-            }
-            if (cnt > this.par.crop_tolerance.val) {
-                  row_up = row+1;
-                  console.writeln("find up: over tolerance value ", this.par.crop_tolerance.val, " crop edge at row ", row_up, " (", row_up, " pixels from top)");
-                  break;
-            }
-      }
-      let row_down = image.height-1;
-      cnt = 0;
-      for (let row=row_mid; row<image.height; row++) {
-            let p = image.sample(col, row);
-            if (!this.pointIsValidCrop(p)) {
-                  cnt++;
-                  console.writeln("find down: non-valid pixel at col ", col, " row ", row, " cnt ", cnt, " p ", p);
-            } else {
-                  cnt = 0;
-            }
-            if (cnt > this.par.crop_tolerance.val) {
-                  row_down = row-1;
-                  console.writeln("find down: over tolerance value ", this.par.crop_tolerance.val, " crop edge at row ", row_down, " (", image.height-1-row_down, " pixels from bottom)");
-                  break;
+      let size = Math.max(2, Math.ceil(Math.max(image.width, image.height) / 1000));
+      let cols = Math.floor(image.width / size);
+      let rows = Math.floor(image.height / size);
+      let invalid = new Uint8Array(cols * rows);
+      let samples = new Float32Array(image.width * size);
+      let max_invalid = 0.1 * size * size;      // single bad pixels are accepted
+
+      for (let row = 0; row < rows; row++) {
+            image.getSamples(samples, new Rect(0, row * size, image.width, (row + 1) * size), 0);
+            for (let col = 0; col < cols; col++) {
+                  let count = 0;
+                  for (let y = 0; y < size; y++) {
+                        let start = y * image.width + col * size;
+                        for (let x = start; x < start + size; x++) {
+                              if (!this.pointIsValidCrop(samples[x])) {
+                                    count++;
+                              }
+                        }
+                  }
+                  invalid[row * cols + col] = count > max_invalid ? 1 : 0;
             }
       }
-      if (this.par.debug.val) console.writeln("DEBUG find_up_down: at col ", col," extent up=", row_up, ", down=", row_down);
-      return [row_up, row_down];
+
+      // Only invalid blocks that are connected to the image border limit the crop area (value 2),
+      // for example bad pixels inside the image are ignored.
+      let stack = [];
+      let mark = (row, col) => {
+            if (row >= 0 && row < rows && col >= 0 && col < cols && invalid[row * cols + col] == 1) {
+                  invalid[row * cols + col] = 2;
+                  stack.push(row * cols + col);
+            }
+      };
+      for (let row = 0; row < rows; row++) {
+            mark(row, 0);
+            mark(row, cols - 1);
+      }
+      for (let col = 0; col < cols; col++) {
+            mark(0, col);
+            mark(rows - 1, col);
+      }
+      while (stack.length > 0) {
+            let pos = stack.pop();
+            let row = Math.floor(pos / cols);
+            let col = pos % cols;
+            mark(row - 1, col);
+            mark(row + 1, col);
+            mark(row, col - 1);
+            mark(row, col + 1);
+      }
+
+      // For each row, height has the number of valid blocks upwards from that row. The largest
+      // rectangle that ends to the row is found using a stack of increasing heights.
+      let height = new Int32Array(cols + 1);    // last one is always zero
+      let best_area = 0;
+      let box = null;
+      for (let row = 0; row < rows; row++) {
+            let open = [];
+            for (let col = 0; col <= cols; col++) {
+                  if (col < cols) {
+                        height[col] = invalid[row * cols + col] == 2 ? 0 : height[col] + 1;
+                  }
+                  let start = col;
+                  while (open.length > 0 && open[open.length - 1].height >= height[col]) {
+                        let last = open.pop();
+                        start = last.start;
+                        let area = last.height * (col - start);
+                        if (area > best_area) {
+                              best_area = area;
+                              box = [start, col, row + 1 - last.height, row + 1];
+                        }
+                  }
+                  open.push({ start: start, height: height[col] });
+            }
+      }
+      if (box == null) {
+            return null;
+      }
+      // Blocks do not cover the last pixels if image size is not a multiple of the block size
+      return [ box[0] * size,
+               box[1] == cols ? image.width - 1 : box[1] * size - 1,
+               box[2] * size,
+               box[3] == rows ? image.height - 1 : box[3] * size - 1 ];
 }
 
-// Find borders starting from a mid point and going left/right
-find_left_right(image,row)
-{
-      let col_mid = Math.floor(image.width / 2);
-      let col_left = 0;
-      let cnt = 0;
-      for (let col=col_mid; col>=0; col--) {
-            let p = image.sample(col, row);
-            if (!this.pointIsValidCrop(p)) {
-                  cnt++;
-                  console.writeln("find left: non-valid pixel at col ", col, " row ", row, " cnt ", cnt, " p ", p);
-            } else {
-                  cnt = 0;
-            }
-            if (cnt > this.par.crop_tolerance.val) {
-                  col_left = col+1;
-                  console.writeln("find left: over tolerance value ", this.par.crop_tolerance.val, " crop edge at col ", col_left, " (", col_left, " pixels from left)");
-                  break;
-            }
-      }
-      let col_right = image.width-1;
-      cnt = 0;
-      for (let col=col_mid; col<image.width; col++) {
-            let p= image.sample(col, row);
-            if (!this.pointIsValidCrop(p)) {
-                  cnt++;
-                  console.writeln("find right: non-valid pixel at col ", col, " row ", row, " cnt ", cnt);
-            } else {
-                  cnt = 0;
-            }
-            if (cnt > this.par.crop_tolerance.val) {
-                  col_right = col-1;
-                  console.writeln("find right: over tolerance value ", this.par.crop_tolerance.val, " crop edge at col ", col_right, " (", image.width-1-col_right, " pixels from right)");
-                  break;
-            }
-      }
-      if (this.par.debug.val) console.writeln("DEBUG find_left_right: at row ", row," extent left=", col_left, ", right=", col_right);
-      return [col_left, col_right];
-}
-
-findMaximalBoundingBox(lowClipImage)
-{
-      let col_mid = Math.floor(lowClipImage.width / 2);
-      let row_mid = Math.floor(lowClipImage.height / 2);
-      if (this.par.debug.val) {
-            console.writeln("DEBUG findMaximalBoundingBox col_mid=",col_mid,",row_mid=",row_mid);
-      }
-
-      // Check that the starting point is valid
-      let p = lowClipImage.sample(col_mid, row_mid);
-      if (!this.pointIsValidCrop(p)) {
-            col_mid = Math.floor(lowClipImage.width / 2) + 10;
-            row_mid = Math.floor(lowClipImage.height / 2) + 10;
-            p = lowClipImage.sample(col_mid, row_mid);
-      }
-      if (!this.pointIsValidCrop(p)) {
-            col_mid = Math.floor(lowClipImage.width / 2) - 10;
-            row_mid = Math.floor(lowClipImage.height / 2) - 10;
-            p = lowClipImage.sample(col_mid, row_mid);
-      }
-      if (!this.pointIsValidCrop(p)) {
-            // Could also accept a % of rejection
-            return { box: null, crop_errors: "Middle pixel not valid in integration of lowest value for Crop, possibly not enough overlap" };
-      }
-
-      // Find extent of black area at mid points (the black points nearest to the border)
-      var [top,bottom] = this.find_up_down(lowClipImage,col_mid);
-      var [left,right] = this.find_left_right(lowClipImage,row_mid);
-
-      if (this.par.debug.val) {
-            console.writeln("DEBUG findMaximalBoundingBox top=",top,",bottom=",bottom,",left=",left,",right=",right);
-      }
-
-      return { box: [top,bottom,left,right], crop_errors: '' };
-}
-
-// Find the bounding box of the area without rejected image, starting from the
-// middle point.
+// Find the bounding box of the area without rejected image.
 
 /* 
  * Assumptions:
- * It is assumed that the valid area obeys the following assumptions:
- * - The valid area is the area where all images are contributing (integrated value >0)
+ * - The valid area is the area where enough images are contributing
  *   (if needed remove badly aligned images before processing using Blink)
- * - The point at the center of the image is always valid (otherwise the process fails).
- * - The valid area is contiguous and no line from the center of the image to any valid point
- *   crosses an invalid area (a pretty reasonable assumption for any usable image),
- *   but CosmeticCorrection may have to be applied in some case.
- * - The valid area will be rectangular and parallel to the borders of the image.
- * With these assumptions there is generally not a single possible rectangular area
- * (think of an image inside a circle of valid points), the algorithm assumes that the valid area is 
- * "reasonable", that is a few percent smaller than the full image. In extreme cases
- * the selected area will work but may not be optimal. This should not be the case
- * for any common image.
+ * - The point at the center of the image is always inside the area (otherwise the process fails).
+ * - The crop area is rectangular and parallel to the borders of the image.
  * 
  * Algorithm: 
- * Because the center point must be included, the maximum border are at the last
- * valid point going up/down and left/right from the center point. This defines
- * the initial top,bottom,left and right.
- * These top,bottom,left and right lines will be moved inwards as needed to ensure that
- * the four corners are valid point.
- * There is a loop that:
- * - Find the points at the intersection of top,bottom,left and right.
- * - Check if the points are valid
- * - Move the two adjacent lines of top,bottom,left or right inwards if the point is
- *   invalid and redo a test.
- * Each point is tested and moved in turn while they are invalid. When the four points 
- * are valid, then the smallest top,bottom,left and right are considered valid.
- * Because we are limited by both the intersection of the center lines and the valid 
- * corners, the algorithm works for border that are oblique lines, concave lines or convex
- * lines.
+ * Find the largest rectangle that fits into the valid area. With field rotation the valid area
+ * is a polygon with many corners so there are many possible rectangles.
  * A final pass is done on each side to handle possible wiggles (pretty irregular borders
  * with some invalid points inside the bounding box). Each border is reduced until
  * the full border is valid.  This handles small irregularities (up to 100 pixels)
  * that are contiguous to a border.
- * NOTE: The previous algorithm used the rejection map, this may be more reliable but creates
- * more intermediate images, is slower in some cases and result in an inconvenient crop reference image.
 */
 findBounding_box(lowClipImageWindow)
 {
@@ -17363,133 +17429,19 @@ findBounding_box(lowClipImageWindow)
       console.noteln("Finding valid bounding box for image ", lowClipImageWindow.mainView.id, 
             " (", image.width, "x" , image.height + ")");
 
-      let res = this.findMaximalBoundingBox(image);
-      let box = res.box;
       let full_box = [0, image.width-1, 0, image.height-1];
+      let box = this.findLargestValidBox(image);
       if (box == null) {
-            return { success: false, box: full_box, crop_errors: res.crop_errors };
+            return { success: false, box: full_box, crop_errors: "Crop failed, no valid area found for crop." };
       }
-      let [top_row,bottom_row,left_col,right_col] = box;
+      let [left_col, right_col, top_row, bottom_row] = box;
+      if (this.par.debug.val) console.writeln("DEBUG findBounding_box - largest box ", JSON.stringify(box));
 
-      // Initialize the points at the maximum possible extend of the image,
-      // typically some or all will be invalid (not black).
-           
-      // Find the first valid point moving inwards
-     
-      let left_top_valid = false;
-      let right_top_valid = false;
-      let left_bottom_valid = false;
-      let right_bottom_valid = false;
-
-      // Points are reused in the loop below with moveTo, they are not
-      // JavaScript objects and creating a lot of them is slow to clean up.
-      let left_top = new Point(left_col,top_row);
-      let right_top = new Point(right_col,top_row);
-      let left_bottom = new Point(left_col, bottom_row);
-      let right_bottom = new Point(right_col,bottom_row);
-
-      left_top_valid = this.pointIsValidCrop(image.sample(left_top));
-      right_top_valid =  this.pointIsValidCrop(image.sample(right_top));
-      left_bottom_valid =  this.pointIsValidCrop(image.sample(left_bottom));
-      right_bottom_valid =  this.pointIsValidCrop(image.sample(right_bottom));
-
-      let corner = 0;
-      let all_valid = true;
-      for (;;)
-      {  
-            switch (corner) {
-
-                  case (0):
-                        {
-                              // If not yet valid, check if the current point is valid
-                              if (!left_top_valid) {
-                                    left_top.moveTo(left_col,top_row);
-                                    left_top_valid = this.pointIsValidCrop(image.sample(left_top)); 
-                                    // if invalid move the corner inwards
-                                    if (!left_top_valid)
-                                    {
-                                          all_valid= false;
-                                          left_col = left_col+1;
-                                          top_row = top_row+1;
-                                    }
-                              }
-                        }
-                        break;
-
-                  case (1):
-                        {
-                              // If not yet valid, check if the current point is valid
-                              if (!right_bottom_valid) {
-                                    right_bottom.moveTo(right_col,bottom_row);
-                                    right_bottom_valid = this.pointIsValidCrop(image.sample(right_bottom)); 
-                                    // if invalid move the corner inwards
-                                    if (!right_bottom_valid)
-                                    {
-                                          all_valid= false;
-                                          right_col = right_col-1;
-                                          bottom_row = bottom_row-1;
-                                    }
-                              }
-                        }
-                        break;
-
-                  case (2):
-                        {
-                              // If not yet valid, check if the current point is valid
-                              //
-                              if (!left_bottom_valid) {
-                                    left_bottom.moveTo(left_col,bottom_row);
-                                    left_bottom_valid = this.pointIsValidCrop(image.sample(left_bottom)); 
-                                    // if invalid move the corner inwards
-                                    if (!left_bottom_valid)
-                                    {
-                                          all_valid= false;
-                                          left_col = left_col+1;
-                                          bottom_row = bottom_row-1;
-                                    }
-                              }
-                        }
-                        break;
-
-                  case (3):
-                        {
-                              // If not yet valid, check if the current point is valid
-                              //
-                              if (!right_top_valid) {
-                                    right_top.moveTo(right_col,top_row);
-                                    right_top_valid = this.pointIsValidCrop(image.sample(right_top)); 
-                                    // if invalid move the corner inwards
-                                    if (!right_top_valid)
-                                    {
-                                          all_valid= false;
-                                          right_col = right_col-1;
-                                          top_row = top_row+1;
-                                    }
-                              }
-                        }
-                        break;
-             } // switch
-
-            if (left_col >= right_col || top_row >= bottom_row) {
-                  // Borders moved past each other
-                  return { success: false, box: full_box, crop_errors: "Crop failed, no valid area found for crop." };
-            }
-
-            corner ++;
-            // Check end of cycle
-            if (corner>3) {
-                  if (all_valid) {
-                        break;
-                  }
-                  corner = 0;
-                  all_valid = true;
-            }
-
-      } // for
-
-      // Show the valid points for this.par.debug.val - NOTE: The borders may be smaller as once a point is found as valid, it is not
-      // recalculated.
-      if (this.par.debug.val) console.writeln("DEBUG findBounding_box - valid points LT=",left_top,",RT=",right_top,",LB=",left_bottom,",RB=",right_bottom)
+      let col_mid = Math.floor(image.width / 2);
+      let row_mid = Math.floor(image.height / 2);
+      if (col_mid < left_col || col_mid > right_col || row_mid < top_row || row_mid > bottom_row) {
+            return { success: false, box: full_box, crop_errors: "Middle of the image is not in the valid area for Crop, possibly not enough overlap" };
+      }
 
       // Check that the while line at the border is valid, in case the border is wiggly
       let [original_left_col, original_right_col, original_top_row, original_bottom_row] = [left_col, right_col, top_row, bottom_row];
@@ -17511,7 +17463,7 @@ findBounding_box(lowClipImageWindow)
             }
 
             let all_valid = true;
-            let non_valid_count_limit = 1;
+            let non_valid_count_limit = this.par.crop_tolerance.val - 1;
 
             // Check if left most column is entirely valid
             let left_col_valid = true;
@@ -17809,6 +17761,8 @@ createCropInformationEx()
             this.crop_lowClipImageName = this.ppar.win_prefix + this.global.crop_info_image_name;
             return;
       }
+
+      this.setCropLimit(images);
 
       var res = this.runImageIntegrationForCrop(images);
 
